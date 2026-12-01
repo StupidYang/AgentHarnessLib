@@ -82,6 +82,8 @@ export interface DeepDiveArticle {
   titleEn: string;
   titleZh: string;
   url: string;
+  officialZhUrl?: string;
+  readingHtmlUrl?: string;
   extraUrl?: { label: string; url: string };
   mustRead?: boolean;
   difficulty: Difficulty;

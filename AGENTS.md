@@ -43,7 +43,7 @@ scripts/
 ### Step 1：确认元数据与唯一 ID
 - 命名规范：`<vendor>-<short-slug>`（仅小写字母、数字和连字符，例如 `openai-codex-v2`、`anthropic-evals-2027`）。
 - `sortOrder`：严格使用 6 位整数 `YYYYMM`（例如 `202612`），决定时间线排序。
-- `url`：必须是一手官方 `https://` 原文地址（若有 GitHub 仓库或配套课程，填进 `extraUrl`）。
+- `url`：必须是一手官方 `https://` 原文地址（若有 GitHub 仓库或配套课程，填进 `extraUrl`）。只收 OpenAI、Anthropic、Google 的一手技术资料，含官方团队署名的原论文。核对同一资料有官方中文版时填 `officialZhUrl`；PDF 或摘要页有对应一手 HTML 正文时可填 `readingHtmlUrl`。官方中文、浏览器机翻和本站导读分别标清；另行发布完整译本前先核对所用版本的改编许可。
 - `tags`：必须从 `src/types.ts` 的 `TopicTag` 中选取 1–4 个最贴切的标签。
 
 ### Step 2：撰写高质量中文精讲

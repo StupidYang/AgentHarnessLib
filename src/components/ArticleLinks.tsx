@@ -1,4 +1,4 @@
-import { ArrowRight, ExternalLink } from 'lucide-react';
+import { ArrowRight, ExternalLink, Languages } from 'lucide-react';
 import type { DeepDiveArticle } from '../types';
 
 export function ArticleLinks({
@@ -16,13 +16,13 @@ export function ArticleLinks({
         <button
           type="button"
           className="btn-secondary article-link"
-          aria-label={`中文精讲：${article.titleZh}`}
+          aria-label={`中文导读：${article.titleZh}`}
           onClick={(event) => {
             event.stopPropagation();
             onOpen();
           }}
         >
-          中文精讲 <ArrowRight size={14} aria-hidden="true" />
+          中文导读 <ArrowRight size={14} aria-hidden="true" />
         </button>
       )}
       <a
@@ -35,6 +35,30 @@ export function ArticleLinks({
       >
         阅读原文 <ExternalLink size={14} aria-hidden="true" />
       </a>
+      {article.officialZhUrl ? (
+        <a
+          className="btn-secondary article-link article-source-link"
+          href={article.officialZhUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`官方中文：${article.titleZh}（新标签页）`}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <Languages size={14} aria-hidden="true" /> 官方中文
+        </a>
+      ) : (
+        <details onClick={(event) => event.stopPropagation()}>
+          <summary className="btn-secondary article-link" style={{ cursor: 'pointer' }}>
+            <Languages size={14} aria-hidden="true" /> 用浏览器读中文
+          </summary>
+          <div style={{ marginTop: 8, maxWidth: 380, fontSize: 13, color: 'var(--text-secondary)' }}>
+            <a href={article.readingHtmlUrl ?? article.url} target="_blank" rel="noopener noreferrer">
+              打开英文网页 <ExternalLink size={12} aria-hidden="true" />
+            </a>
+            ，然后用浏览器地址栏的翻译按钮选「中文（简体）」。这是浏览器机翻，不是站内译本。
+          </div>
+        </details>
+      )}
       {showCompanion && article.extraUrl && (
         <a
           className="btn-secondary article-link"

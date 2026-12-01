@@ -59,6 +59,19 @@ for (const [expectedVendor, file] of articleFiles) {
       fail(`${file}: article "${id}" is missing a valid https:// url`);
     }
 
+    for (const field of ['officialZhUrl', 'readingHtmlUrl']) {
+      const match = block.match(new RegExp(`\\n    ${field}: '([^']+)'`));
+      if (!block.includes(`    ${field}:`)) continue;
+      try {
+        const target = new URL(match?.[1] ?? '');
+        if (target.protocol !== 'https:' || target.username || target.password || target.href === urlMatch?.[1]) {
+          fail(`${file}: article "${id}" has invalid ${field}`);
+        }
+      } catch {
+        fail(`${file}: article "${id}" has invalid ${field}`);
+      }
+    }
+
     const sortMatch = block.match(/sortOrder: (\d+)/);
     if (!sortMatch || !/^202\d(0[1-9]|1[0-2])$/.test(sortMatch[1])) {
       fail(`${file}: article "${id}" has invalid sortOrder "${sortMatch?.[1]}" (expected YYYYMM)`);

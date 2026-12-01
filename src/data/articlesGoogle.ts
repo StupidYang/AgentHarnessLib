@@ -168,6 +168,7 @@ export const GOOGLE_ARTICLES: DeepDiveArticle[] = [
     titleEn: 'Harness²: Recursive Agent Harnessing for an Open World',
     titleZh: 'Harness²：面向开放世界的递归 Agent Harness 自动演进',
     url: 'https://arxiv.org/abs/2610.14224',
+    readingHtmlUrl: 'https://arxiv.org/html/2610.14224v1',
     extraUrl: { label: 'GitHub 开源仓库', url: 'https://github.com/google-research/harness2' },
     mustRead: true,
     difficulty: '专家',

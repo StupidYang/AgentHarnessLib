@@ -461,6 +461,7 @@ export const ANTHROPIC_ARTICLES: DeepDiveArticle[] = [
     titleEn: 'Best practices for Claude Code',
     titleZh: 'Claude Code 最佳实践（持续更新 · 确定性控制参考）',
     url: 'https://www.anthropic.com/engineering/claude-code-best-practices',
+    officialZhUrl: 'https://code.claude.com/docs/zh-CN/best-practices',
     difficulty: '入门',
     readMinutes: 9,
     tags: ['agent-loop', 'context-engineering', 'evals-observability'],

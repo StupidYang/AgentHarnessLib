@@ -236,7 +236,7 @@ export const LibraryPage: React.FC<Props> = ({
         <div>
           <h2>OpenAI · Anthropic · Google 文献中文精讲库（共 {ALL_ARTICLES.length} 篇）</h2>
           <p>
-            点「阅读原文」直接打开对应的官方文章或论文；点「中文精讲」看核心要点、配图和工程 Checklist。
+            有官方中文版就点「官方中文」；否则用「用浏览器读中文」查看整页翻译方法。「中文导读」是本站解读，不是全文译本。
           </p>
         </div>
       </div>
