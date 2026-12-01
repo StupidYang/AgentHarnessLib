@@ -1,11 +1,22 @@
 import React from 'react';
-import { ArrowLeft, ArrowRight, CheckCircle2, Circle, ExternalLink, Lightbulb } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Circle,
+  Code2,
+  ExternalLink,
+  Lightbulb,
+  Play,
+  Terminal,
+} from 'lucide-react';
+import { DiagramRenderer } from '../components/DiagramRenderer';
+import { CodeBlock, InlineText } from '../components/RichText';
 import { getArticleById } from '../data/articles';
 import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
 import { VENDOR_META } from '../data/meta';
 import type { PageRoute } from '../types';
-import { DiagramRenderer } from '../components/DiagramRenderer';
-import { InlineText } from '../components/RichText';
 
 interface Props {
   lessonId?: string;
@@ -35,7 +46,7 @@ export const FundamentalsPage: React.FC<Props> = ({
     <div className="docs-layout">
       {/* Sidebar */}
       <aside className="docs-sidebar">
-        <div className="sidebar-title">Harness 101 基础课程（{FUNDAMENTAL_LESSONS.length} 节）</div>
+        <div className="sidebar-title">从 0 到 1 搭建 Nano Harness（{FUNDAMENTAL_LESSONS.length} 步）</div>
         {FUNDAMENTAL_LESSONS.map((item) => {
           const active = item.id === lesson.id;
           const done = completedIds.has(`lesson:${item.id}`);
@@ -49,7 +60,17 @@ export const FundamentalsPage: React.FC<Props> = ({
                 {done ? <CheckCircle2 size={15} /> : <Circle size={15} />}
               </span>
               <span>
-                <span style={{ fontSize: 11.5, opacity: 0.75, marginRight: 6 }}>{item.number}</span>
+                <span
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    marginRight: 6,
+                    color: active ? 'var(--accent)' : 'var(--text-muted)',
+                  }}
+                >
+                  Step {item.number}
+                </span>
                 {item.title}
               </span>
             </button>
@@ -60,9 +81,11 @@ export const FundamentalsPage: React.FC<Props> = ({
       {/* Main Content */}
       <article className="card prose" style={{ padding: '28px 32px' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 12 }}>
-          <span className="badge badge-core">第 {lesson.number} 课 / 共 {FUNDAMENTAL_LESSONS.length} 课</span>
-          <span className="badge badge-neutral">{lesson.difficulty}</span>
-          <span className="badge badge-neutral">预计阅读 {lesson.duration}</span>
+          <span className="badge badge-core" style={{ fontFamily: 'var(--font-mono)' }}>
+            <Code2 size={12} /> STEP {lesson.number} / {FUNDAMENTAL_LESSONS.length - 1}
+          </span>
+          <span className="badge badge-neutral">{lesson.stage}</span>
+          <span className="badge badge-neutral">{lesson.difficulty} · {lesson.duration}</span>
           <button
             className="icon-btn"
             style={{
@@ -74,113 +97,142 @@ export const FundamentalsPage: React.FC<Props> = ({
             onClick={() => onToggleComplete(completionKey)}
           >
             {isDone ? <CheckCircle2 size={15} /> : <Circle size={15} />}
-            {isDone ? '已完成本课' : '标记为已学完'}
+            {isDone ? '已完成本步搭建' : '标记为已跑通'}
           </button>
         </div>
 
-        <h1 style={{ margin: '0 0 8px', fontSize: 28, lineHeight: 1.25 }}>{lesson.title}</h1>
+        <h1 style={{ margin: '0 0 8px', fontSize: 28, lineHeight: 1.25 }}>
+          Step {lesson.number}：{lesson.title}
+        </h1>
         <p style={{ fontSize: 15.5, color: 'var(--text-secondary)', marginBottom: 18 }}>
           {lesson.subtitle}
         </p>
 
-        <div className="callout callout-insight">
-          <div className="callout-title" style={{ color: 'var(--accent)' }}>
-            <Lightbulb size={15} /> 本课核心问题
-          </div>
-          <div style={{ fontSize: 14, color: 'var(--text)' }}>{lesson.coreQuestion}</div>
+        <div className="callout callout-warning" role="note">
+          <div className="callout-title"><AlertTriangle size={15} /> 仅在隔离的练习环境运行</div>
+          有些示例会让模型执行命令、读写文件或把日志落盘。请使用无真实凭据和业务文件的一次性沙箱或虚拟机，不要在工作仓库运行。课程里的关键词规则与审批演示不等于操作系统级隔离。
         </div>
 
-        <p style={{ fontSize: 15, color: 'var(--text)', lineHeight: 1.8 }}>{lesson.summary}</p>
+        {/* What You Build + Why */}
+        <div className="grid-2" style={{ marginBottom: 18 }}>
+          <div className="callout callout-practice" style={{ margin: 0 }}>
+            <div className="callout-title" style={{ color: 'var(--ok-text)' }}>
+              <Play size={14} /> 这一步你要亲手造出什么
+            </div>
+            <div style={{ fontSize: 13.8, color: 'var(--text)' }}>
+              <InlineText text={lesson.whatYouBuild} />
+            </div>
+          </div>
+          <div className="callout callout-insight" style={{ margin: 0 }}>
+            <div className="callout-title" style={{ color: 'var(--accent)' }}>
+              <Lightbulb size={15} /> 为什么要加这一层？
+            </div>
+            <div style={{ fontSize: 13.8, color: 'var(--text)' }}>
+              <InlineText text={lesson.whyThisLayer} />
+            </div>
+          </div>
+        </div>
 
-        {/* Architecture Diagram */}
-        <DiagramRenderer
-          id={lesson.diagramId}
-          title={`第 ${lesson.number} 课核心原理图`}
-          caption={lesson.diagramCaption}
-        />
+        {/* Terminal Preview */}
+        <div className="code-card" style={{ marginBottom: 22 }}>
+          <div className="code-card-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Terminal size={14} color="var(--openai)" />
+              <strong style={{ fontSize: 13 }}>终端效果示意（模型输出会变化）</strong>
+            </div>
+            <span className="code-lang">TERMINAL</span>
+          </div>
+          <div className="code-card-body">
+            <pre>
+              <code>
+                {lesson.terminalPreview.split('\n').map((line, idx) => (
+                  <span key={idx} className="code-line">
+                    <span className="code-text">{line || ' '}</span>
+                  </span>
+                ))}
+              </code>
+            </pre>
+          </div>
+        </div>
 
-        {/* Core Concepts */}
-        <h3>核心概念词典（中英对照）</h3>
-        <div className="grid-3" style={{ marginBottom: 20 }}>
-          {lesson.concepts.map((c) => (
+        {/* Full Runnable Code Blocks */}
+        <h3>本课示例代码</h3>
+        {lesson.codeBlocks.map((block, idx) => (
+          <CodeBlock key={idx} block={block} />
+        ))}
+
+        {/* Key Design Decisions */}
+        <h3>关键代码拆解（为什么要这样写）</h3>
+        <ul>
+          {lesson.keyPoints.map((kp, idx) => (
+            <li key={idx}>
+              <InlineText text={kp} />
+            </li>
+          ))}
+        </ul>
+
+        {/* Local Verify Steps */}
+        <h3>本地运行与亲手验收</h3>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 22 }}>
+          {lesson.verifySteps.map((vs, idx) => (
             <div
-              key={c.term}
+              key={idx}
               style={{
-                background: 'var(--bg)',
-                border: '1px solid var(--border)',
+                padding: '12px 16px',
                 borderRadius: 10,
-                padding: 14,
+                border: '1px solid var(--border-strong)',
+                background: 'var(--bg)',
               }}
             >
-              <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 2 }}>{c.term}</div>
-              <div style={{ fontSize: 11.5, color: 'var(--accent)', fontFamily: 'var(--font-mono)', marginBottom: 8 }}>
-                {c.en}
+              <div
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  color: 'var(--openai)',
+                  marginBottom: 5,
+                }}
+              >
+                $ {vs.command}
               </div>
-              <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                {c.explanation}
+              <div style={{ fontSize: 13.5, color: 'var(--text-secondary)' }}>
+                <strong>预期现象：</strong>
+                <InlineText text={vs.expected} />
               </div>
             </div>
           ))}
         </div>
 
-        {/* Deep Explain */}
-        {lesson.deepExplain.map((sec) => (
-          <section key={sec.heading}>
-            <h3>{sec.heading}</h3>
-            {sec.paragraphs.map((p, idx) => (
-              <p key={idx}><InlineText text={p} /></p>
-            ))}
-            {sec.bullets && (
-              <ul>
-                {sec.bullets.map((b, idx) => (
-                  <li key={idx}><InlineText text={b} /></li>
-                ))}
-              </ul>
-            )}
-          </section>
-        ))}
+        {/* Architecture Diagram */}
+        <DiagramRenderer
+          id={lesson.diagramId}
+          title={`Step ${lesson.number} 架构演进图`}
+          caption={lesson.diagramCaption}
+        />
 
-        {/* Anti-patterns vs Best Practices */}
-        <h3>常见误区 vs 推荐工程实践</h3>
-        <div className="table-wrap" style={{ marginBottom: 24 }}>
-          <table>
-            <thead>
-              <tr>
-                <th style={{ width: '48%', color: 'var(--anthropic)' }}>常见反模式（容易踩坑）</th>
-                <th style={{ width: '52%', color: 'var(--ok-text)' }}>Harness 推荐做法</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lesson.antiPatterns.map((row, idx) => (
-                <tr key={idx}>
-                  <td><InlineText text={row.bad} /></td>
-                  <td><InlineText text={row.good} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Related Deep Dives */}
-        <h3>延伸精读：关联的大厂一手文献</h3>
-        <div className="grid-2" style={{ marginBottom: 28 }}>
-          {lesson.relatedArticleIds.map((aid) => {
-            const art = getArticleById(aid);
+        {/* Vendor Bridges */}
+        <h3>直通大厂：你刚写的这段代码，在 OpenAI / Anthropic / Google 生产环境如何演进？</h3>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 28 }}>
+          {lesson.vendorBridges.map((bridge) => {
+            const art = getArticleById(bridge.articleId);
             if (!art) return null;
             return (
               <div
-                key={art.id}
+                key={bridge.articleId}
                 className="card card-interactive"
-                style={{ padding: 14 }}
+                style={{ padding: '14px 18px' }}
                 onClick={() => onNavigate({ page: 'library', articleId: art.id })}
               >
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 }}>
-                  <span className={`badge badge-${art.vendor}`}>{VENDOR_META[art.vendor].name}</span>
-                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{art.date}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
+                  <span className={`badge badge-${bridge.vendor}`}>
+                    {VENDOR_META[bridge.vendor].name}
+                  </span>
+                  <strong style={{ fontSize: 14.5 }}>{art.titleZh}</strong>
                   <ExternalLink size={13} style={{ marginLeft: 'auto', color: 'var(--text-muted)' }} />
                 </div>
-                <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>{art.titleZh}</div>
-                <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>{art.oneLiner}</div>
+                <div style={{ fontSize: 13.5, color: 'var(--text-secondary)' }}>
+                  <InlineText text={bridge.howItScales} />
+                </div>
               </div>
             );
           })}
@@ -202,7 +254,7 @@ export const FundamentalsPage: React.FC<Props> = ({
               className="btn-secondary"
               onClick={() => onNavigate({ page: 'fundamentals', lessonId: prevLesson.id })}
             >
-              <ArrowLeft size={15} /> 上一课：{prevLesson.title}
+              <ArrowLeft size={15} /> 上一步：Step {prevLesson.number} {prevLesson.title}
             </button>
           ) : (
             <span />
@@ -212,14 +264,14 @@ export const FundamentalsPage: React.FC<Props> = ({
               className="btn-primary"
               onClick={() => onNavigate({ page: 'fundamentals', lessonId: nextLesson.id })}
             >
-              下一课：{nextLesson.title} <ArrowRight size={15} />
+              下一步：Step {nextLesson.number} {nextLesson.title} <ArrowRight size={15} />
             </button>
           ) : (
             <button
               className="btn-primary"
               onClick={() => onNavigate({ page: 'roadmap' })}
             >
-              进入完整学习路线与图谱 <ArrowRight size={15} />
+              查看完整学习路线与知识图谱 <ArrowRight size={15} />
             </button>
           )}
         </div>

@@ -70,7 +70,7 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
         <div className="stats-grid">
           <div className="stat-box">
             <div className="stat-num" style={{ color: 'var(--accent)' }}>{FUNDAMENTAL_LESSONS.length} 节</div>
-            <div className="stat-label">Harness 101 概念基础课</div>
+            <div className="stat-label">Nano Harness 基础教程</div>
           </div>
           <div className="stat-box">
             <div className="stat-num" style={{ color: 'var(--openai)' }}>{HANDS_ON_LABS.length} 关</div>
@@ -176,8 +176,8 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
       {/* Harness 101 Overview */}
       <div className="section-head">
         <div>
-          <h2>基础教学：Agent Harness 101（{FUNDAMENTAL_LESSONS.length} 课打通底层逻辑）</h2>
-          <p>先按顺序通读这 {FUNDAMENTAL_LESSONS.length} 课建立体系化认知，再结合代码 Lab 与三家一手论文深挖。</p>
+          <h2>基础教学：Agent Harness 101（{FUNDAMENTAL_LESSONS.length} 课从环境准备到 CLI）</h2>
+          <p>建议按顺序完成这 {FUNDAMENTAL_LESSONS.length} 课建立体系化认知，再结合代码 Lab 与三家一手论文深挖。</p>
         </div>
         <button
           className="btn-secondary"

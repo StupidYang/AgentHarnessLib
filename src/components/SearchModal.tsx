@@ -19,7 +19,7 @@ export const SearchModal: React.FC<Props> = ({ open, onClose, onNavigate }) => {
     const term = q.trim().toLowerCase();
     const lessons = FUNDAMENTAL_LESSONS.filter((l) => {
       if (!term) return true;
-      return `${l.title} ${l.subtitle} ${l.summary}`.toLowerCase().includes(term);
+      return `${l.title} ${l.subtitle} ${l.whatYouBuild}`.toLowerCase().includes(term);
     }).slice(0, 4);
 
     const labs = HANDS_ON_LABS.filter((lab) => {

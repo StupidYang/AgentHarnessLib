@@ -13,7 +13,7 @@ src/
   styles/theme.css              # 浅色/深色主题 CSS 变量与全局样式
   data/
     meta.ts                     # 厂商元信息（VENDOR_META）与主题标签（TOPIC_LABELS）
-    fundamentals.ts             # Harness 101 概念基础课（第 01–07 课）
+    fundamentals.ts             # Nano Harness 基础教程（Step 00–11）
     labs.ts                     # 从 0 到 1 手写 Nano Harness 实战（s01–s08）
     articlesOpenAI.ts           # OpenAI 一手文献中文精讲
     articlesAnthropic.ts        # Anthropic 一手文献中文精讲

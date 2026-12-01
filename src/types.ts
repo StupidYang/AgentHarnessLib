@@ -100,28 +100,35 @@ export interface DeepDiveArticle {
 
 export interface FundamentalLesson {
   id: string;
-  number: string; // '01' .. '07'
+  number: string; // '00' .. '11'
+  stage: string;
   title: string;
   subtitle: string;
   duration: string;
   difficulty: Difficulty;
-  coreQuestion: string;
-  summary: string;
+  /** What concrete runnable capability you finish building in this step */
+  whatYouBuild: string;
+  /** Real terminal session preview showing the result */
+  terminalPreview: string;
+  /** Why this layer is needed (concise, concrete) */
+  whyThisLayer: string;
+  /** Incremental architecture diagram */
   diagramId: DiagramId;
   diagramCaption: string;
-  concepts: {
-    term: string;
-    en: string;
-    explanation: string;
+  /** Complete, zero-stub, copy-paste runnable code blocks */
+  codeBlocks: CodeBlockData[];
+  /** Key design decisions explained line-by-line */
+  keyPoints: string[];
+  /** Exact commands to run and verify it works locally */
+  verifySteps: {
+    command: string;
+    expected: string;
   }[];
-  deepExplain: {
-    heading: string;
-    paragraphs: string[];
-    bullets?: string[];
-  }[];
-  antiPatterns: {
-    bad: string;
-    good: string;
+  /** How this minimal code maps to OpenAI / Anthropic / Google production systems */
+  vendorBridges: {
+    vendor: Vendor;
+    articleId: string;
+    howItScales: string;
   }[];
   relatedArticleIds: string[];
 }
