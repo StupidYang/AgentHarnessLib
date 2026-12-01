@@ -886,3 +886,26 @@ tr:last-child td {
     background: var(--bg-elevated);
   }
 }
+
+.article-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.article-link {
+  padding: 7px 12px;
+  min-height: 36px;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.article-source-link {
+  color: var(--accent);
+}
+
+.article-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

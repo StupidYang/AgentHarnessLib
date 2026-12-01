@@ -9,6 +9,7 @@ import {
   Sparkles,
   Star,
 } from 'lucide-react';
+import { ArticleLinks } from '../components/ArticleLinks';
 import { DIAGRAM_COUNT, DiagramRenderer } from '../components/DiagramRenderer';
 import { ALL_ARTICLES } from '../data/articles';
 import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
@@ -246,6 +247,10 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
             <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)' }}>
               {article.oneLiner}
             </p>
+            <ArticleLinks
+              article={article}
+              onOpen={() => onNavigate({ page: 'library', articleId: article.id })}
+            />
           </div>
         ))}
       </div>

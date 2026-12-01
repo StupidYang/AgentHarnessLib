@@ -5,13 +5,13 @@ import {
   BookOpen,
   CheckCircle2,
   Circle,
-  ExternalLink,
   Lightbulb,
   Search,
   Sparkles,
   Star,
   Wrench,
 } from 'lucide-react';
+import { ArticleLinks } from '../components/ArticleLinks';
 import { DiagramRenderer } from '../components/DiagramRenderer';
 import { InlineText } from '../components/RichText';
 import { ALL_ARTICLES, getArticleById } from '../data/articles';
@@ -83,26 +83,6 @@ export const LibraryPage: React.FC<Props> = ({
           </button>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <a
-              href={selectedArticle.url}
-              target="_blank"
-              rel="noreferrer"
-              className="icon-btn"
-              style={{ textDecoration: 'none' }}
-            >
-              阅读英文一手原文 <ExternalLink size={14} />
-            </a>
-            {selectedArticle.extraUrl && (
-              <a
-                href={selectedArticle.extraUrl.url}
-                target="_blank"
-                rel="noreferrer"
-                className="icon-btn"
-                style={{ textDecoration: 'none' }}
-              >
-                {selectedArticle.extraUrl.label} <ExternalLink size={14} />
-              </a>
-            )}
             <button
               className="icon-btn"
               style={{
@@ -144,6 +124,7 @@ export const LibraryPage: React.FC<Props> = ({
           >
             原文标题：{selectedArticle.titleEn}
           </div>
+          <ArticleLinks article={selectedArticle} showCompanion />
 
           <p style={{ fontSize: 15.5, color: 'var(--text)', lineHeight: 1.8 }}>
             {selectedArticle.oneLiner}
@@ -255,7 +236,7 @@ export const LibraryPage: React.FC<Props> = ({
         <div>
           <h2>OpenAI · Anthropic · Google 文献中文精讲库（共 {ALL_ARTICLES.length} 篇）</h2>
           <p>
-            每一篇均提供中文标题翻译、一手原文直达、核心要点提炼、原创架构配图与工程落地 Checklist。
+            点「阅读原文」直接打开对应的官方文章或论文；点「中文精讲」看核心要点、配图和工程 Checklist。
           </p>
         </div>
       </div>
@@ -386,6 +367,10 @@ export const LibraryPage: React.FC<Props> = ({
                     </span>
                   ))}
                 </div>
+                <ArticleLinks
+                  article={article}
+                  onOpen={() => onNavigate({ page: 'library', articleId: article.id })}
+                />
               </div>
             );
           })}
