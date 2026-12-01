@@ -1,0 +1,169 @@
+export type Vendor = 'openai' | 'anthropic' | 'google';
+
+export type TopicTag =
+  | 'agent-loop'
+  | 'protocol-runtime'
+  | 'context-engineering'
+  | 'tools-mcp'
+  | 'long-running'
+  | 'memory'
+  | 'evals-observability'
+  | 'multi-agent'
+  | 'auto-evolution';
+
+export type Difficulty = '入门' | '进阶' | '专家';
+
+export type DiagramId =
+  | 'harness-anatomy'
+  | 'openai-codex-loop'
+  | 'openai-app-server'
+  | 'openai-repo-guardrails'
+  | 'openai-improvement-loop'
+  | 'openai-arc-benchmark'
+  | 'openai-agents-api'
+  | 'anthropic-workflow-vs-agent'
+  | 'anthropic-context-goldilocks'
+  | 'anthropic-mcp-code-exec'
+  | 'anthropic-long-running-relay'
+  | 'anthropic-evals-pyramid'
+  | 'anthropic-planner-gen-eval'
+  | 'anthropic-memory-dreaming'
+  | 'anthropic-deterministic-hooks'
+  | 'google-adk-compiled-view'
+  | 'google-cloud-memory-scopes'
+  | 'google-harness2-loop'
+  | 'enterprise-fusion';
+
+export interface CodeBlockData {
+  title: string;
+  lang: string;
+  filename?: string;
+  code: string;
+  caption?: string;
+}
+
+export interface HandsOnLab {
+  id: string;
+  code: string; // 's01' .. 's08'
+  stage: string;
+  title: string;
+  motto: string;
+  difficulty: Difficulty;
+  duration: string;
+  problem: string;
+  mechanism: string;
+  diagramId?: DiagramId;
+  codeBlocks: CodeBlockData[];
+  walkthrough: string[];
+  vendorBridges: {
+    vendor: Vendor;
+    articleId: string;
+    howItScales: string;
+  }[];
+  relatedLessonIds: string[];
+}
+
+export interface ArticleSection {
+  heading: string;
+  body: string[];
+  bullets?: string[];
+  callout?: {
+    type: 'insight' | 'warning' | 'practice';
+    title: string;
+    content: string;
+  };
+}
+
+export interface DeepDiveArticle {
+  id: string;
+  vendor: Vendor;
+  date: string; // YYYY.MM or '入门基准'
+  sortOrder: number; // YYYYMM for chronological sorting
+  titleEn: string;
+  titleZh: string;
+  url: string;
+  extraUrl?: { label: string; url: string };
+  mustRead?: boolean;
+  difficulty: Difficulty;
+  readMinutes: number;
+  tags: TopicTag[];
+  oneLiner: string;
+  keyTakeaways: string[];
+  diagramId?: DiagramId;
+  diagramCaption?: string;
+  sections: ArticleSection[];
+  engineeringChecklist: string[];
+  relatedLessonIds: string[];
+}
+
+export interface FundamentalLesson {
+  id: string;
+  number: string; // '01' .. '07'
+  title: string;
+  subtitle: string;
+  duration: string;
+  difficulty: Difficulty;
+  coreQuestion: string;
+  summary: string;
+  diagramId: DiagramId;
+  diagramCaption: string;
+  concepts: {
+    term: string;
+    en: string;
+    explanation: string;
+  }[];
+  deepExplain: {
+    heading: string;
+    paragraphs: string[];
+    bullets?: string[];
+  }[];
+  antiPatterns: {
+    bad: string;
+    good: string;
+  }[];
+  relatedArticleIds: string[];
+}
+
+export interface RoadmapStage {
+  id: string;
+  stageCode: string; // 'L1' .. 'L4'
+  title: string;
+  subtitle: string;
+  goal: string;
+  estimatedTime: string;
+  milestone: string;
+  items: {
+    id: string;
+    type: 'lesson' | 'article';
+    targetId: string;
+    label: string;
+    why: string;
+  }[];
+}
+
+export interface GraphNode {
+  id: string;
+  label: string;
+  sublabel: string;
+  category: 'core' | Vendor;
+  stage: 'L1' | 'L2' | 'L3' | 'L4';
+  x: number; // 0..1000 SVG coordinate
+  y: number; // 0..640 SVG coordinate
+  linkType: 'lesson' | 'article';
+  targetId: string;
+  summary: string;
+}
+
+export interface GraphEdge {
+  from: string;
+  to: string;
+  label?: string;
+}
+
+export type PageRoute =
+  | { page: 'home' }
+  | { page: 'fundamentals'; lessonId?: string }
+  | { page: 'labs'; labId?: string }
+  | { page: 'roadmap' }
+  | { page: 'compare' }
+  | { page: 'library'; articleId?: string; vendor?: Vendor | 'all'; tag?: TopicTag | 'all' };

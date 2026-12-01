@@ -1,0 +1,97 @@
+# AGENTS.md — AgentHarnessLib 持续更新与维护指引
+
+本文档是写给**后续维护本站的 AI Agent（以及人类贡献者）**的标准操作规范（SOP）。
+本站定位为：**Agent Harness 基础教学 + 从 0 到 1 手写代码实战 + OpenAI / Anthropic / Google 一手公开资料持续中文精讲**，通过 GitHub Actions 自动构建并发布到 GitHub Pages。
+
+---
+
+## 一、仓库结构地图
+
+```text
+src/
+  types.ts                      # 全站核心类型定义（DeepDiveArticle / FundamentalLesson / HandsOnLab / DiagramId）
+  styles/theme.css              # 浅色/深色主题 CSS 变量与全局样式
+  data/
+    meta.ts                     # 厂商元信息（VENDOR_META）与主题标签（TOPIC_LABELS）
+    fundamentals.ts             # Harness 101 概念基础课（第 01–07 课）
+    labs.ts                     # 从 0 到 1 手写 Nano Harness 实战（s01–s08）
+    articlesOpenAI.ts           # OpenAI 一手文献中文精讲
+    articlesAnthropic.ts        # Anthropic 一手文献中文精讲
+    articlesGoogle.ts           # Google / Google Research 一手文献中文精讲
+    articles.ts                 # 汇总 ALL_ARTICLES 与时间序 CHRONOLOGICAL_ARTICLES
+    roadmap.ts                  # 四阶段学习路线（ROADMAP_STAGES）与知识图谱（GRAPH_NODES / GRAPH_EDGES）
+  components/
+    DiagramRenderer.tsx         # 全部原创主题自适应 SVG 架构图（务必同步更新 DIAGRAM_COUNT）
+    KnowledgeGraph.tsx          # 交互式知识图谱组件
+    RichText.tsx                # InlineText（支持 `code` 与 **bold**）与 CodeBlock 代码块组件
+    SearchModal.tsx             # 全局搜索弹窗
+  pages/                        # HomePage / FundamentalsPage / LabsPage / RoadmapPage / ComparePage / LibraryPage
+scripts/
+  check-data.mjs                # 自动化数据完整性与防跨厂商配图校验脚本
+.github/workflows/
+  deploy.yml                    # push main 自动校验、构建并部署 GitHub Pages
+```
+
+> **重要**：全站的文章数、厂商数、基础课数、实战数、配图数均已改为**运行时动态计算**，新增内容时**不要**在任何页面里手写死数字。
+
+---
+
+## 二、新增一篇 OpenAI / Anthropic / Google 前沿精讲的标准 SOP
+
+当用户丢给你一篇新博客、白皮书或 arXiv 论文链接时，按以下 6 步执行：
+
+### Step 1：确认元数据与唯一 ID
+- 命名规范：`<vendor>-<short-slug>`（仅小写字母、数字和连字符，例如 `openai-codex-v2`、`anthropic-evals-2027`）。
+- `sortOrder`：严格使用 6 位整数 `YYYYMM`（例如 `202612`），决定时间线排序。
+- `url`：必须是一手官方 `https://` 原文地址（若有 GitHub 仓库或配套课程，填进 `extraUrl`）。
+- `tags`：必须从 `src/types.ts` 的 `TopicTag` 中选取 1–4 个最贴切的标签。
+
+### Step 2：撰写高质量中文精讲
+追加到对应厂商的数据文件（`articlesOpenAI.ts` / `articlesAnthropic.ts` / `articlesGoogle.ts`）：
+- `titleZh`：准确、克制、工程味足的中文翻译标题；`titleEn` 保留英文原题。
+- `oneLiner`：1–2 句话讲清核心贡献与定位。
+- `keyTakeaways`：3 条干货提炼（读者 3 分钟就能抓核心）。
+- `sections`：2–4 个结构化章节，正文与列表项支持行内 `` `code` `` 和 `**加粗**`（由 `<InlineText />` 自动渲染），重点洞见或避坑提醒使用 `callout`（`insight` / `warning` / `practice`）。
+- `engineeringChecklist`：3–4 条可直接照做的工程自查条目。
+- `relatedLessonIds`：关联到 `fundamentals.ts` 中已存在的课程 ID。
+
+### Step 3：配图规范（严禁跨厂商混用）
+- 若新文章属于已有同厂商架构的延续，可复用**同一厂商**语义一致的 `diagramId`；
+- 若新文章提出了全新的架构/协议/工作流，请：
+  1. 在 `src/types.ts` 的 `DiagramId` 联合类型中注册新 ID（以 `<vendor>-` 开头）；
+  2. 在 `src/components/DiagramRenderer.tsx` 中新增对应 `case` 分支，并同步递增 `DIAGRAM_COUNT`；
+  3. **SVG 编写铁律**：
+     - 统一 `viewBox="0 0 820 <height>"`；
+     - **严禁写死亮色十六进制色值**（如 `#fff` 背景或 `#000` 文字），必须使用 CSS 变量（`var(--bg-elevated)`、`var(--text)`、`var(--text-secondary)`、`var(--openai)`、`var(--anthropic)`、`var(--google)`、`var(--accent)` 等），确保浅色与深色模式都清晰可读；
+     - 箭头统一复用 `<ArrowDefs />` 中定义的 marker。
+
+### Step 4：判断是否同步路线、图谱与对比矩阵
+- **必读/里程碑级新范式**（`mustRead: true`）：
+  - 视情况将其加入 `src/data/roadmap.ts` 对应阶段的 `ROADMAP_STAGES`；
+  - 若需更新三家路线总结，同步微调 `src/pages/ComparePage.tsx` 中的 `COMPARE_ROWS`；
+  - 若加入 `GRAPH_NODES`，注意画布为 `1120 × 675`，左侧 `x < 170` 为阶段标签保留区，节点宽度 `166`、高度 `54`，务必确保不与相邻节点重叠。
+
+### Step 5：本地强制三连验收（缺一不可）
+在提交代码前，必须运行以下全部命令且 **0 Error、0 Warning**：
+
+```bash
+npm run check:data
+npm run lint
+npm run build
+```
+
+### Step 6：提交并推送 GitHub 自动发布
+```bash
+git add -A
+git commit -m "docs(<vendor>): add deep-dive for <title>"
+git push origin main
+```
+推送到 `main` 后，`.github/workflows/deploy.yml` 会自动执行校验、构建并部署到 GitHub Pages。
+
+---
+
+## 三、新增一关「动手实战 Lab」的 SOP
+
+1. 在 `src/data/labs.ts` 的 `HANDS_ON_LABS` 数组末尾追加新对象（`code: 's09'` 等）；
+2. 每关必须包含：`motto`（一句话核心格言）、`problem`（解决的痛点）、`mechanism`（最小增量机制）、至少 1 个精简可读的 `codeBlocks`、以及至少 1 条指向 `ALL_ARTICLES` 的 `vendorBridges`（把极简代码桥接到三大厂生产方案）；
+3. 同样执行 `npm run check:data && npm run lint && npm run build` 验收后推送 `main`。

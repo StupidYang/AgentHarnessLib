@@ -1,0 +1,396 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  BookOpen,
+  CheckCircle2,
+  Circle,
+  ExternalLink,
+  Lightbulb,
+  Search,
+  Sparkles,
+  Star,
+  Wrench,
+} from 'lucide-react';
+import { DiagramRenderer } from '../components/DiagramRenderer';
+import { InlineText } from '../components/RichText';
+import { ALL_ARTICLES, getArticleById } from '../data/articles';
+import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
+import { TOPIC_LABELS, VENDOR_META } from '../data/meta';
+import type { PageRoute, TopicTag, Vendor } from '../types';
+
+interface Props {
+  articleId?: string;
+  initialVendor?: Vendor | 'all';
+  initialTag?: TopicTag | 'all';
+  onNavigate: (route: PageRoute) => void;
+  completedIds: Set<string>;
+  onToggleComplete: (key: string) => void;
+}
+
+export const LibraryPage: React.FC<Props> = ({
+  articleId,
+  initialVendor = 'all',
+  initialTag = 'all',
+  onNavigate,
+  completedIds,
+  onToggleComplete,
+}) => {
+  const [vendor, setVendor] = useState<Vendor | 'all'>(initialVendor);
+  const [tag, setTag] = useState<TopicTag | 'all'>(initialTag);
+  const [mustOnly, setMustOnly] = useState(false);
+  const [query, setQuery] = useState('');
+
+  const vendorCounts = useMemo(
+    () => ({
+      openai: ALL_ARTICLES.filter((a) => a.vendor === 'openai').length,
+      anthropic: ALL_ARTICLES.filter((a) => a.vendor === 'anthropic').length,
+      google: ALL_ARTICLES.filter((a) => a.vendor === 'google').length,
+    }),
+    []
+  );
+
+  const selectedArticle = articleId ? getArticleById(articleId) : undefined;
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return ALL_ARTICLES.filter((a) => {
+      if (vendor !== 'all' && a.vendor !== vendor) return false;
+      if (tag !== 'all' && !a.tags.includes(tag)) return false;
+      if (mustOnly && !a.mustRead) return false;
+      if (q) {
+        const hay = `${a.titleZh} ${a.titleEn} ${a.oneLiner} ${a.keyTakeaways.join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [vendor, tag, mustOnly, query]);
+
+  if (selectedArticle) {
+    const completionKey = `article:${selectedArticle.id}`;
+    const isDone = completedIds.has(completionKey);
+    const vMeta = VENDOR_META[selectedArticle.vendor];
+
+    return (
+      <div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, flexWrap: 'wrap', gap: 10 }}>
+          <button
+            className="btn-secondary"
+            style={{ padding: '7px 13px', fontSize: 13.5 }}
+            onClick={() => onNavigate({ page: 'library' })}
+          >
+            <ArrowLeft size={15} /> 返回全部 {ALL_ARTICLES.length} 篇文献精讲库
+          </button>
+
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <a
+              href={selectedArticle.url}
+              target="_blank"
+              rel="noreferrer"
+              className="icon-btn"
+              style={{ textDecoration: 'none' }}
+            >
+              阅读英文一手原文 <ExternalLink size={14} />
+            </a>
+            {selectedArticle.extraUrl && (
+              <a
+                href={selectedArticle.extraUrl.url}
+                target="_blank"
+                rel="noreferrer"
+                className="icon-btn"
+                style={{ textDecoration: 'none' }}
+              >
+                {selectedArticle.extraUrl.label} <ExternalLink size={14} />
+              </a>
+            )}
+            <button
+              className="icon-btn"
+              style={{
+                borderColor: isDone ? 'var(--ok-border)' : undefined,
+                background: isDone ? 'var(--ok-bg)' : undefined,
+                color: isDone ? 'var(--ok-text)' : undefined,
+              }}
+              onClick={() => onToggleComplete(completionKey)}
+            >
+              {isDone ? <CheckCircle2 size={15} /> : <Circle size={15} />}
+              {isDone ? '已精读打卡' : '标记为已精读'}
+            </button>
+          </div>
+        </div>
+
+        <article className="card prose" style={{ padding: '30px 34px' }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+            <span className={`badge badge-${selectedArticle.vendor}`}>{vMeta.name}</span>
+            <span className="badge badge-neutral">{selectedArticle.date}</span>
+            <span className="badge badge-neutral">{selectedArticle.difficulty}</span>
+            <span className="badge badge-neutral">精读约 {selectedArticle.readMinutes} 分钟</span>
+            {selectedArticle.mustRead && (
+              <span className="badge badge-must">
+                <Star size={11} /> 优先精读
+              </span>
+            )}
+          </div>
+
+          <h1 style={{ margin: '0 0 6px', fontSize: 28, lineHeight: 1.25 }}>
+            {selectedArticle.titleZh}
+          </h1>
+          <div
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontSize: 13.5,
+              color: 'var(--text-muted)',
+              marginBottom: 16,
+            }}
+          >
+            原文标题：{selectedArticle.titleEn}
+          </div>
+
+          <p style={{ fontSize: 15.5, color: 'var(--text)', lineHeight: 1.8 }}>
+            {selectedArticle.oneLiner}
+          </p>
+
+          {/* Key Takeaways Box */}
+          <div className="callout callout-insight" style={{ marginTop: 18 }}>
+            <div className="callout-title" style={{ color: 'var(--accent)' }}>
+              <Sparkles size={15} /> 核心要点速览（3 分钟抓重点）
+            </div>
+            <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
+              {selectedArticle.keyTakeaways.map((kt, idx) => (
+                <li key={idx} style={{ color: 'var(--text)', fontSize: 14, marginBottom: 6 }}>
+                  <InlineText text={kt} />
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Architecture Diagram */}
+          {selectedArticle.diagramId && (
+            <DiagramRenderer
+              id={selectedArticle.diagramId}
+              title={`${vMeta.name} 方案核心原理图解`}
+              caption={selectedArticle.diagramCaption}
+            />
+          )}
+
+          {/* Deep Dive Sections */}
+          {selectedArticle.sections.map((sec) => (
+            <section key={sec.heading}>
+              <h3>{sec.heading}</h3>
+              {sec.body.map((p, idx) => (
+                <p key={idx}><InlineText text={p} /></p>
+              ))}
+              {sec.bullets && (
+                <ul>
+                  {sec.bullets.map((b, idx) => (
+                    <li key={idx}><InlineText text={b} /></li>
+                  ))}
+                </ul>
+              )}
+              {sec.callout && (
+                <div className={`callout callout-${sec.callout.type}`}>
+                  <div className="callout-title">
+                    {sec.callout.type === 'warning' ? (
+                      <AlertTriangle size={15} />
+                    ) : sec.callout.type === 'practice' ? (
+                      <Wrench size={15} />
+                    ) : (
+                      <Lightbulb size={15} />
+                    )}
+                    {sec.callout.title}
+                  </div>
+                  <div style={{ fontSize: 13.8, color: 'var(--text)' }}>
+                    <InlineText text={sec.callout.content} />
+                  </div>
+                </div>
+              )}
+            </section>
+          ))}
+
+          {/* Engineering Checklist */}
+          <div className="callout callout-practice" style={{ marginTop: 24 }}>
+            <div className="callout-title" style={{ color: 'var(--ok-text)' }}>
+              <CheckCircle2 size={15} /> 工程落地自查清单（Checklist）
+            </div>
+            <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>
+              {selectedArticle.engineeringChecklist.map((item, idx) => (
+                <li key={idx} style={{ color: 'var(--text)', fontSize: 14, marginBottom: 5 }}>
+                  <InlineText text={item} />
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Related Fundamental Lessons */}
+          {selectedArticle.relatedLessonIds.length > 0 && (
+            <div style={{ marginTop: 26, paddingTop: 18, borderTop: '1px solid var(--border)' }}>
+              <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 10, color: 'var(--text-secondary)' }}>
+                关联的 Harness 101 基础课：
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                {selectedArticle.relatedLessonIds.map((lid) => {
+                  const lesson = FUNDAMENTAL_LESSONS.find((l) => l.id === lid);
+                  if (!lesson) return null;
+                  return (
+                    <button
+                      key={lid}
+                      className="btn-secondary"
+                      style={{ padding: '7px 13px', fontSize: 13 }}
+                      onClick={() => onNavigate({ page: 'fundamentals', lessonId: lid })}
+                    >
+                      <BookOpen size={14} /> 第 {lesson.number} 课：{lesson.title}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </article>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="section-head" style={{ marginTop: 0 }}>
+        <div>
+          <h2>OpenAI · Anthropic · Google 文献中文精讲库（共 {ALL_ARTICLES.length} 篇）</h2>
+          <p>
+            每一篇均提供中文标题翻译、一手原文直达、核心要点提炼、原创架构配图与工程落地 Checklist。
+          </p>
+        </div>
+      </div>
+
+      {/* Filter Bar */}
+      <div className="filter-bar">
+        <div style={{ position: 'relative', flex: 1, minWidth: 220 }}>
+          <Search
+            size={15}
+            style={{
+              position: 'absolute',
+              left: 11,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: 'var(--text-muted)',
+            }}
+          />
+          <input
+            className="search-input"
+            style={{ width: '100%' }}
+            placeholder="搜索标题、关键词（如 KV-Cache、Dreaming、App Server、MCP）..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {(
+            [
+              ['all', `全部厂商 (${ALL_ARTICLES.length})`],
+              ['openai', `OpenAI (${vendorCounts.openai})`],
+              ['anthropic', `Anthropic (${vendorCounts.anthropic})`],
+              ['google', `Google (${vendorCounts.google})`],
+            ] as [Vendor | 'all', string][]
+          ).map(([val, label]) => (
+            <button
+              key={val}
+              className={`chip ${vendor === val ? 'active' : ''}`}
+              onClick={() => setVendor(val)}
+            >
+              {label}
+            </button>
+          ))}
+          <button
+            className={`chip ${mustOnly ? 'active' : ''}`}
+            onClick={() => setMustOnly((v) => !v)}
+          >
+            ★ 仅看优先精读
+          </button>
+        </div>
+      </div>
+
+      {/* Topic Tags Filter */}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 20 }}>
+        <button
+          className={`chip ${tag === 'all' ? 'active' : ''}`}
+          onClick={() => setTag('all')}
+        >
+          全部主题
+        </button>
+        {(Object.keys(TOPIC_LABELS) as TopicTag[]).map((t) => (
+          <button
+            key={t}
+            className={`chip ${tag === t ? 'active' : ''}`}
+            onClick={() => setTag(t)}
+          >
+            {TOPIC_LABELS[t]}
+          </button>
+        ))}
+      </div>
+
+      {/* Article Cards */}
+      {filtered.length === 0 ? (
+        <div className="card" style={{ textAlign: 'center', padding: 48, color: 'var(--text-muted)' }}>
+          没有找到匹配的文献，试试清空筛选条件或更换搜索词。
+        </div>
+      ) : (
+        <div className="grid-2">
+          {filtered.map((article) => {
+            const done = completedIds.has(`article:${article.id}`);
+            return (
+              <div
+                key={article.id}
+                className="card card-interactive"
+                onClick={() => onNavigate({ page: 'library', articleId: article.id })}
+              >
+                <div style={{ display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+                  <span className={`badge badge-${article.vendor}`}>
+                    {VENDOR_META[article.vendor].name}
+                  </span>
+                  <span className="badge badge-neutral">{article.date}</span>
+                  {article.mustRead && (
+                    <span className="badge badge-must">
+                      <Star size={11} /> 优先精读
+                    </span>
+                  )}
+                  <span
+                    style={{
+                      marginLeft: 'auto',
+                      fontSize: 12,
+                      color: done ? 'var(--ok-text)' : 'var(--text-muted)',
+                      fontWeight: done ? 700 : 400,
+                    }}
+                  >
+                    {done ? '✓ 已精读' : `${article.difficulty} · ${article.readMinutes} 分钟`}
+                  </span>
+                </div>
+
+                <h3 style={{ margin: '0 0 4px', fontSize: 17 }}>{article.titleZh}</h3>
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: 'var(--text-muted)',
+                    fontFamily: 'var(--font-mono)',
+                    marginBottom: 8,
+                  }}
+                >
+                  {article.titleEn}
+                </div>
+                <p style={{ margin: '0 0 12px', fontSize: 13.5, color: 'var(--text-secondary)' }}>
+                  {article.oneLiner}
+                </p>
+
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {article.tags.map((t) => (
+                    <span key={t} className="badge badge-neutral" style={{ fontSize: 11.5 }}>
+                      {TOPIC_LABELS[t]}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};

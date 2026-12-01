@@ -1,0 +1,146 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = process.cwd();
+const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+
+const errors = [];
+const warn = (msg) => console.warn(`  [WARN] ${msg}`);
+const fail = (msg) => errors.push(msg);
+
+// 1. Collect DiagramIds implemented in DiagramRenderer.tsx
+const diagramSrc = read('src/components/DiagramRenderer.tsx');
+const diagramCases = [...diagramSrc.matchAll(/case '([a-z0-9-]+)':/g)].map((m) => m[1]);
+const diagramSet = new Set(diagramCases);
+const countMatch = diagramSrc.match(/export const DIAGRAM_COUNT\s*=\s*(\d+)/);
+if (!countMatch || Number(countMatch[1]) !== diagramSet.size) {
+  fail(
+    `DIAGRAM_COUNT (${countMatch?.[1] ?? 'missing'}) does not match actual SVG case count (${diagramSet.size}) in DiagramRenderer.tsx`
+  );
+}
+
+// 2. Collect Lessons
+const lessonsSrc = read('src/data/fundamentals.ts');
+const lessonIds = [...lessonsSrc.matchAll(/\n  \{\n    id: '([a-z0-9-]+)',/g)].map((m) => m[1]);
+const lessonSet = new Set(lessonIds);
+if (lessonIds.length !== lessonSet.size) fail('Duplicate lesson IDs in src/data/fundamentals.ts');
+
+// 3. Collect Labs
+const labsSrc = read('src/data/labs.ts');
+const labIds = [...labsSrc.matchAll(/\n  \{\n    id: '([a-z0-9-]+)',/g)].map((m) => m[1]);
+const labSet = new Set(labIds);
+if (labIds.length !== labSet.size) fail('Duplicate lab IDs in src/data/labs.ts');
+
+// 4. Collect Articles across all vendor files
+const articleFiles = [
+  ['openai', 'src/data/articlesOpenAI.ts'],
+  ['anthropic', 'src/data/articlesAnthropic.ts'],
+  ['google', 'src/data/articlesGoogle.ts'],
+];
+
+const articleIds = [];
+const articleVendorMap = new Map();
+
+for (const [expectedVendor, file] of articleFiles) {
+  const src = read(file);
+  const blocks = src.split(/\n  \{\n    id: '/).slice(1);
+  for (const block of blocks) {
+    const id = block.split("'")[0];
+    articleIds.push(id);
+    articleVendorMap.set(id, expectedVendor);
+
+    const vendorMatch = block.match(/vendor: '([a-z]+)'/);
+    if (!vendorMatch || vendorMatch[1] !== expectedVendor) {
+      fail(`${file}: article "${id}" has vendor "${vendorMatch?.[1]}", expected "${expectedVendor}"`);
+    }
+
+    const urlMatch = block.match(/url: '(https?:\/\/[^']+)'/);
+    if (!urlMatch || !urlMatch[1].startsWith('https://')) {
+      fail(`${file}: article "${id}" is missing a valid https:// url`);
+    }
+
+    const sortMatch = block.match(/sortOrder: (\d+)/);
+    if (!sortMatch || !/^202\d(0[1-9]|1[0-2])$/.test(sortMatch[1])) {
+      fail(`${file}: article "${id}" has invalid sortOrder "${sortMatch?.[1]}" (expected YYYYMM)`);
+    }
+
+    const diagMatch = block.match(/diagramId: '([a-z0-9-]+)'/);
+    if (diagMatch) {
+      const diag = diagMatch[1];
+      if (!diagramSet.has(diag)) {
+        fail(`${file}: article "${id}" references unknown diagramId "${diag}"`);
+      }
+      const otherVendors = ['openai', 'anthropic', 'google'].filter((v) => v !== expectedVendor);
+      for (const ov of otherVendors) {
+        if (diag.startsWith(`${ov}-`)) {
+          fail(`${file}: article "${id}" (${expectedVendor}) reuses another vendor's diagram "${diag}"`);
+        }
+      }
+    }
+
+    const relLessonsMatch = block.match(/relatedLessonIds: \[([\s\S]*?)\]/);
+    if (relLessonsMatch) {
+      for (const m of relLessonsMatch[1].matchAll(/'([a-z0-9-]+)'/g)) {
+        if (!lessonSet.has(m[1])) {
+          fail(`${file}: article "${id}" references unknown relatedLessonId "${m[1]}"`);
+        }
+      }
+    }
+  }
+}
+
+const articleSet = new Set(articleIds);
+if (articleIds.length !== articleSet.size) fail('Duplicate article IDs detected across vendor files');
+
+// 5. Validate Lesson -> Article links & diagramIds
+for (const m of lessonsSrc.matchAll(/diagramId: '([a-z0-9-]+)'/g)) {
+  if (!diagramSet.has(m[1])) fail(`fundamentals.ts references unknown diagramId "${m[1]}"`);
+}
+for (const block of lessonsSrc.matchAll(/relatedArticleIds: \[([\s\S]*?)\]/g)) {
+  for (const m of block[1].matchAll(/'([a-z0-9-]+)'/g)) {
+    if (!articleSet.has(m[1])) fail(`fundamentals.ts references unknown relatedArticleId "${m[1]}"`);
+  }
+}
+
+// 6. Validate Labs -> Article / Lesson / Diagram links
+for (const m of labsSrc.matchAll(/diagramId: '([a-z0-9-]+)'/g)) {
+  if (!diagramSet.has(m[1])) fail(`labs.ts references unknown diagramId "${m[1]}"`);
+}
+for (const m of labsSrc.matchAll(/articleId: '([a-z0-9-]+)'/g)) {
+  if (!articleSet.has(m[1])) fail(`labs.ts references unknown articleId "${m[1]}"`);
+}
+for (const block of labsSrc.matchAll(/relatedLessonIds: \[([\s\S]*?)\]/g)) {
+  for (const m of block[1].matchAll(/'([a-z0-9-]+)'/g)) {
+    if (!lessonSet.has(m[1])) fail(`labs.ts references unknown relatedLessonId "${m[1]}"`);
+  }
+}
+
+// 7. Validate Roadmap & Knowledge Graph references
+const roadmapSrc = read('src/data/roadmap.ts');
+for (const m of roadmapSrc.matchAll(/type: '(lesson|article)',\s*targetId: '([a-z0-9-]+)'/g)) {
+  const [, type, tid] = m;
+  if (type === 'lesson' && !lessonSet.has(tid)) fail(`roadmap.ts references unknown lesson "${tid}"`);
+  if (type === 'article' && !articleSet.has(tid)) fail(`roadmap.ts references unknown article "${tid}"`);
+}
+for (const m of roadmapSrc.matchAll(/linkType: '(lesson|article)',\s*targetId: '([a-z0-9-]+)'/g)) {
+  const [, type, tid] = m;
+  if (type === 'lesson' && !lessonSet.has(tid)) fail(`GRAPH_NODES references unknown lesson "${tid}"`);
+  if (type === 'article' && !articleSet.has(tid)) fail(`GRAPH_NODES references unknown article "${tid}"`);
+}
+
+const graphNodeIds = new Set([...roadmapSrc.matchAll(/id: '(n-[a-z0-9-]+)'/g)].map((m) => m[1]));
+for (const m of roadmapSrc.matchAll(/from: '(n-[a-z0-9-]+)',\s*to: '(n-[a-z0-9-]+)'/g)) {
+  if (!graphNodeIds.has(m[1])) fail(`GRAPH_EDGES references unknown from node "${m[1]}"`);
+  if (!graphNodeIds.has(m[2])) fail(`GRAPH_EDGES references unknown to node "${m[2]}"`);
+}
+
+if (errors.length > 0) {
+  console.error('❌ Knowledge base data validation FAILED:\n');
+  for (const err of errors) console.error(`  - ${err}`);
+  process.exit(1);
+}
+
+console.log(
+  `✅ Data check passed: ${lessonSet.size} lessons, ${labSet.size} labs, ${articleSet.size} articles, ${diagramSet.size} SVG diagrams, ${graphNodeIds.size} graph nodes — 0 broken links.`
+);
+void warn;
