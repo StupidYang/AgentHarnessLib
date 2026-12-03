@@ -1,8 +1,14 @@
+import { lessonCompletionKey } from '../data/progress';
 import React from 'react';
 import { ArrowRight, CheckCircle2, Circle, Flag, Target } from 'lucide-react';
 import { KnowledgeGraph } from '../components/KnowledgeGraph';
+import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
 import { ROADMAP_STAGES } from '../data/roadmap';
 import type { GraphNode, PageRoute } from '../types';
+
+const lessonById = new Map(FUNDAMENTAL_LESSONS.map((lesson) => [lesson.id, lesson]));
+const itemKey = (type: 'lesson' | 'article', id: string) =>
+  type === 'lesson' ? lessonCompletionKey(id) : `article:${id}`;
 
 interface Props {
   onNavigate: (route: PageRoute) => void;
@@ -48,7 +54,7 @@ export const RoadmapPage: React.FC<Props> = ({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
         {ROADMAP_STAGES.map((stage) => {
           const doneCount = stage.items.filter((it) =>
-            completedIds.has(`${it.type}:${it.targetId}`)
+            completedIds.has(itemKey(it.type, it.targetId))
           ).length;
           const pct = Math.round((doneCount / stage.items.length) * 100);
 
@@ -97,8 +103,9 @@ export const RoadmapPage: React.FC<Props> = ({
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {stage.items.map((item) => {
-                  const key = `${item.type}:${item.targetId}`;
+                  const key = itemKey(item.type, item.targetId);
                   const checked = completedIds.has(key);
+                  const lesson = item.type === 'lesson' ? lessonById.get(item.targetId) : undefined;
                   return (
                     <div
                       key={item.id}
@@ -139,7 +146,7 @@ export const RoadmapPage: React.FC<Props> = ({
                               opacity: checked ? 0.8 : 1,
                             }}
                           >
-                            {item.label}
+                            {lesson ? `Step ${lesson.number}：${lesson.title}` : item.label}
                           </strong>
                         </div>
                         <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{item.why}</div>

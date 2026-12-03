@@ -10,9 +10,9 @@ export const FUNDAMENTAL_LESSONS: FundamentalLesson[] = [
     duration: '5 分钟',
     difficulty: '入门',
     whatYouBuild:
-      '创建 `nano-harness/` 目录，配好极简 `package.json`，写出后面 7 步共同依赖的 `llm.ts`（支持标准 Tool Calling 的原生 `fetch` 封装，兼容 OpenAI / DeepSeek / OpenRouter / 本地 Ollama）。',
+      '创建 `nano-harness/` 目录，配好极简 `package.json`，写出后续练习共同依赖的 `llm.ts`（支持标准 Tool Calling 的原生 `fetch` 封装，兼容 OpenAI / DeepSeek / OpenRouter / 本地 Ollama）。',
     terminalPreview: `$ mkdir nano-harness && cd nano-harness
-$ npm init -y && npm i -D tsx typescript @types/node
+$ npm install   # 先把下方 package.json 和 llm.ts 保存到此目录
 $ export LLM_API_KEY="sk-..."
 $ export LLM_BASE_URL="https://api.openai.com/v1"   # 或 DeepSeek / OpenRouter 地址
 $ export LLM_MODEL="gpt-4.1-mini"                   # 任意支持 function calling 的模型
@@ -32,13 +32,18 @@ $ npx tsx llm.ts
   "name": "nano-harness",
   "type": "module",
   "scripts": {
+    "s00": "tsx llm.ts",
     "s01": "tsx s01_loop.ts",
     "s02": "tsx s02_tools.ts",
     "s03": "tsx s03_hooks.ts",
-    "s04": "tsx s04_context.ts",
-    "s05": "tsx s05_relay.ts",
-    "s06": "tsx s06_subagent.ts",
-    "s07": "tsx s07_eval.ts"
+    "s04": "tsx s04_skills.ts",
+    "s05": "tsx s04_context.ts",
+    "s06": "tsx s06_background.ts",
+    "s07": "tsx s05_relay.ts",
+    "s08": "tsx s06_subagent.ts",
+    "s09": "tsx s09_mcp.ts",
+    "s10": "tsx s07_eval.ts",
+    "s11": "tsx nano-codex.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
@@ -51,8 +56,9 @@ $ npx tsx llm.ts
         title: '2. 写出 45 行原生 LLM 客户端（后续各步复用它）',
         lang: 'typescript',
         filename: 'nano-harness/llm.ts',
-        caption: '不依赖任何 SDK，直接返回 assistant message 与 usage（方便后面第 04 步真实统计 Token 和缓存命中）。',
-        code: `export interface ToolDef {
+        caption: '不依赖任何 SDK，直接返回 assistant message 与 usage（方便后续真实统计 Token 和缓存命中）。',
+        code: `import { pathToFileURL } from "node:url";
+export interface ToolDef {
   type: "function";
   function: {
     name: string;
@@ -109,20 +115,31 @@ export async function callLLM(params: {
 }
 
 // 直接运行 npx tsx llm.ts 做连通性自检
-if (import.meta.url === \`file://\${process.argv[1]}\`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const r = await callLLM({ messages: [{ role: "user", content: "只回复 pong" }] });
   console.log("✅ LLM 连接正常，模型返回：", r.message.content);
 }`,
+      },
+      {
+        title: '3. Windows PowerShell：安装并验证',
+        lang: 'bash',
+        filename: 'PowerShell',
+        caption: '先将上方两个文件存到 nano-harness 目录并进入它；以下变量仅对当前终端及其子进程生效。请改用自己的密钥和兼容端点，不要把密钥写进源码。',
+        code: `npm install
+$Env:LLM_API_KEY = '替换成你的 API Key'
+$Env:LLM_BASE_URL = 'https://api.openai.com/v1'
+$Env:LLM_MODEL = 'gpt-4.1-mini'
+npx tsx llm.ts`,
       },
     ],
     keyPoints: [
       '只用原生 `fetch` 调标准 `/v1/chat/completions`，换模型只需改 `LLM_BASE_URL` 和 `LLM_MODEL`，没有任何 SDK 绑定。',
       '返回值同时透出 `finishReason` 和 `usage`，后面每一步都能真实观测循环退出条件与 Token 消耗。',
-      '整个 `nano-harness` 教程完全遵循增量演进：从 `s01_loop.ts` 到 `s07_eval.ts`，每一关只加一个核心 Harness 机制，核心循环始终保持极简清晰。',
+      '整个 `nano-harness` 教程完全遵循增量演进：从 Step 01 的 `s01_loop.ts` 到 Step 11 的 `nano-codex.ts`，每一关只加一个核心 Harness 机制，核心循环始终保持极简清晰。',
     ],
     verifySteps: [
       {
-        command: 'npm install && npx tsx llm.ts',
+        command: 'npx tsx llm.ts',
         expected: '终端输出 `✅ LLM 连接正常，模型返回：pong`，说明底座通了，立刻进入 Step 01！',
       },
     ],
@@ -301,7 +318,8 @@ await runAgent(task);`,
         lang: 'typescript',
         filename: 'nano-harness/s02_tools.ts',
         caption: '注意 edit_file 的 ACI 防呆设计：如果 oldText 匹配 0 次或多次，直接报错提示模型补足上下文，杜绝误改！',
-        code: `import fs from "node:fs";
+        code: `import { pathToFileURL } from "node:url";
+import fs from "node:fs";
 import path from "node:path";
 import { execSync } from "node:child_process";
 import { callLLM, type ChatMessage, type ToolDef } from "./llm.ts";
@@ -475,7 +493,7 @@ export function createDefaultRegistry() {
   return reg;
 }
 
-if (import.meta.url === \`file://\${process.argv[1]}\`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const reg = createDefaultRegistry();
   const messages: ChatMessage[] = [
     { role: "system", content: "你是严谨的工程师。定位代码优先用 grep_search，局部修改优先用 edit_file。" },
@@ -554,7 +572,8 @@ if (import.meta.url === \`file://\${process.argv[1]}\`) {
         lang: 'typescript',
         filename: 'nano-harness/s03_hooks.ts',
         caption: '复用 s02_tools.ts 的 ToolRegistry，只在外围包一层 executeWithHarness()——完全不改工具实现！',
-        code: `import readline from "node:readline/promises";
+        code: `import { pathToFileURL } from "node:url";
+import readline from "node:readline/promises";
 import { execSync } from "node:child_process";
 import { callLLM, type ChatMessage } from "./llm.ts";
 import { createDefaultRegistry, type ToolRegistry } from "./s02_tools.ts";
@@ -612,7 +631,7 @@ export async function executeWithHarness(reg: ToolRegistry, name: string, rawArg
   return result + hookMsg;
 }
 
-if (import.meta.url === \`file://\${process.argv[1]}\`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const reg = createDefaultRegistry();
   const messages: ChatMessage[] = [
     { role: "system", content: "你是严谨的 TypeScript 工程师。" },
@@ -697,7 +716,8 @@ if (import.meta.url === \`file://\${process.argv[1]}\`) {
         lang: 'typescript',
         filename: 'nano-harness/s04_skills.ts',
         caption: '即使你仓库沉淀了 50 个团队技能，开局上下文也只增加几十行轻量目录，零膨胀！',
-        code: `import fs from "node:fs";
+        code: `import { pathToFileURL } from "node:url";
+import fs from "node:fs";
 import path from "node:path";
 import { callLLM, type ChatMessage } from "./llm.ts";
 import { createDefaultRegistry } from "./s02_tools.ts";
@@ -763,7 +783,7 @@ export function attachSkills(reg: ReturnType<typeof createDefaultRegistry>) {
   return { skills, systemAddon: [loadProjectInstructions(), catalog].filter(Boolean).join("\\n\\n") };
 }
 
-if (import.meta.url === \`file://\${process.argv[1]}\`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // 自动创建一个示例 skill 方便你立刻体验
   fs.mkdirSync("skills/git-commit", { recursive: true });
   fs.writeFileSync(
@@ -850,7 +870,8 @@ if (import.meta.url === \`file://\${process.argv[1]}\`) {
         lang: 'typescript',
         filename: 'nano-harness/s04_context.ts',
         caption: '注意：STABLE_SYSTEM_PROMPT 严禁放秒级时间戳！变化信息一律放动态后缀，确保多轮吃满服务端 KV-Cache。',
-        code: `import fs from "node:fs";
+        code: `import { pathToFileURL } from "node:url";
+import fs from "node:fs";
 import { callLLM, type ChatMessage } from "./llm.ts";
 import { createDefaultRegistry } from "./s02_tools.ts";
 import { executeWithHarness } from "./s03_hooks.ts";
@@ -918,7 +939,7 @@ export function compileWorkingContext(
   return { messages: compiled, rawChars, compiledChars };
 }
 
-if (import.meta.url === \`file://\${process.argv[1]}\`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const reg = createDefaultRegistry();
   const store = new SessionStore(\`sess_\${Date.now()}\`);
   store.append(0, {
@@ -1007,7 +1028,8 @@ if (import.meta.url === \`file://\${process.argv[1]}\`) {
         lang: 'typescript',
         filename: 'nano-harness/s06_background.ts',
         caption: '用 spawn 替代 execSync，结合 notifications 队列实现真正的异步并发体验。',
-        code: `import { spawn } from "node:child_process";
+        code: `import { pathToFileURL } from "node:url";
+import { spawn } from "node:child_process";
 import { callLLM, type ChatMessage } from "./llm.ts";
 import { createDefaultRegistry } from "./s02_tools.ts";
 import { executeWithHarness } from "./s03_hooks.ts";
@@ -1057,7 +1079,7 @@ export class BackgroundManager {
   }
 }
 
-if (import.meta.url === \`file://\${process.argv[1]}\`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const reg = createDefaultRegistry();
   const bg = new BackgroundManager();
 
@@ -1452,7 +1474,8 @@ for (let turn = 1; turn <= 8; turn++) {
         lang: 'typescript',
         filename: 'nano-harness/s09_mcp.ts',
         caption: '标准 MCP 协议就三步：initialize 握手 → tools/list 发现 Schema → tools/call 代理执行！',
-        code: `import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+        code: `import { pathToFileURL } from "node:url";
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import readline from "node:readline";
 import type { ToolRegistry } from "./s02_tools.ts";
 
@@ -1535,7 +1558,7 @@ export class StdioMcpClient {
 }
 
 // 演示用法：一行挂载官方 MCP Server（例如 npx -y @modelcontextprotocol/server-everything）
-if (import.meta.url === \`file://\${process.argv[1]}\`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { createDefaultRegistry } = await import("./s02_tools.ts");
   const reg = createDefaultRegistry();
   const client = new StdioMcpClient("npx", ["-y", "@modelcontextprotocol/server-everything"]);
@@ -1577,7 +1600,7 @@ if (import.meta.url === \`file://\${process.argv[1]}\`) {
     number: '10',
     stage: '阶段五：评测闭环与终极总装',
     title: '实现自动化 Eval 评测器（正负样本 + pass@k / pass^k）',
-    subtitle: '把“改完 Prompt 感觉变好了”变成可量化的回归门禁：20 分钟搭起真实 Eval 套件并算清生产稳定率',
+    subtitle: '用两个样例检查文件创建与拒绝行为，输出 pass@k / pass^k；示例只打印报告，不会阻断发布。',
     duration: '12 分钟',
     difficulty: '专家',
     whatYouBuild:

@@ -1,3 +1,4 @@
+import { lessonCompletionKey } from '../data/progress';
 import React from 'react';
 import {
   AlertTriangle,
@@ -39,7 +40,7 @@ export const FundamentalsPage: React.FC<Props> = ({
   const prevLesson = FUNDAMENTAL_LESSONS[currentIdx - 1];
   const nextLesson = FUNDAMENTAL_LESSONS[currentIdx + 1];
 
-  const completionKey = `lesson:${lesson.id}`;
+  const completionKey = lessonCompletionKey(lesson.id);
   const isDone = completedIds.has(completionKey);
 
   return (
@@ -49,7 +50,7 @@ export const FundamentalsPage: React.FC<Props> = ({
         <div className="sidebar-title">从 0 到 1 搭建 Nano Harness（{FUNDAMENTAL_LESSONS.length} 步）</div>
         {FUNDAMENTAL_LESSONS.map((item) => {
           const active = item.id === lesson.id;
-          const done = completedIds.has(`lesson:${item.id}`);
+          const done = completedIds.has(lessonCompletionKey(item.id));
           return (
             <button
               key={item.id}

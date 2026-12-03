@@ -1,3 +1,4 @@
+import { visibleCompletionCount } from './data/progress';
 import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
@@ -164,7 +165,7 @@ export const App: React.FC = () => {
 
           <div className="topbar-actions">
             <span className="progress-pill" title="已完成的课程、实战与精讲数量">
-              <CheckCircle2 size={13} /> {completedIds.size}/{totalItems}
+              <CheckCircle2 size={13} /> {visibleCompletionCount(completedIds)}/{totalItems}
             </span>
             <button
               className="icon-btn"

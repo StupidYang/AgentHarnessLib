@@ -147,6 +147,36 @@ for (const m of roadmapSrc.matchAll(/from: '(n-[a-z0-9-]+)',\s*to: '(n-[a-z0-9-]
   if (!graphNodeIds.has(m[2])) fail(`GRAPH_EDGES references unknown to node "${m[2]}"`);
 }
 
+
+const lessonBlocks = lessonsSrc.split(/\n  \{\n    id: '/).slice(1);
+const lessonNumbers = new Map(lessonBlocks.map((block) => [
+  block.split("'")[0],
+  block.match(/number: '(\d{2})'/)?.[1],
+]));
+const setupPackage = lessonBlocks[0]?.match(/filename: 'nano-harness\/package\.json',[\s\S]*?code: `([^`]+)`/)?.[1];
+if (!setupPackage) {
+  fail('Missing Step 00 package.json example');
+} else {
+  const { scripts } = JSON.parse(setupPackage);
+  for (const block of lessonBlocks) {
+    const number = block.match(/number: '(\d{2})'/)?.[1];
+    const entry = block.match(/terminalPreview: `[\s\S]*?\$ npx tsx ([\w.-]+\.ts)/)?.[1];
+    const filename = block.match(/filename: 'nano-harness\/([\w.-]+\.ts)'/)?.[1];
+    if (!number || !entry || entry !== filename || scripts?.['s' + number] !== 'tsx ' + entry) {
+      fail('Step ' + number + ' has mismatched sample filename, launch command or package script');
+    }
+  }
+}
+const roadmapLessonTargets = [...roadmapSrc.matchAll(/type: 'lesson',\s*targetId: '([a-z0-9-]+)'/g)].map((m) => m[1]);
+for (const id of lessonSet) {
+  if (roadmapLessonTargets.filter((target) => target === id).length !== 1) {
+    fail('Roadmap must include lesson "' + id + '" exactly once');
+  }
+}
+for (const m of roadmapSrc.matchAll(/sublabel: 'Step (\d{2})[^']*',(?:(?!\n  \},)[\s\S])*?linkType: 'lesson',\s*targetId: '([a-z0-9-]+)'/g)) {
+  if (lessonNumbers.get(m[2]) !== m[1]) fail('Graph step label mismatches lesson "' + m[2] + '"');
+}
+
 if (errors.length > 0) {
   console.error('❌ Knowledge base data validation FAILED:\n');
   for (const err of errors) console.error(`  - ${err}`);

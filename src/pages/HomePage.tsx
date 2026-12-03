@@ -1,3 +1,4 @@
+import { lessonCompletionKey, visibleCompletionCount } from '../data/progress';
 import React from 'react';
 import {
   ArrowRight,
@@ -82,7 +83,7 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
           </div>
           <div className="stat-box">
             <div className="stat-num" style={{ color: 'var(--google)' }}>{DIAGRAM_COUNT} 张</div>
-            <div className="stat-label">原创 SVG 图解 · 打卡 {completedIds.size}/{totalTrackable}</div>
+            <div className="stat-label">原创 SVG 图解 · 打卡 {visibleCompletionCount(completedIds)}/{totalTrackable}</div>
           </div>
         </div>
       </section>
@@ -189,7 +190,7 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
 
       <div className="grid-3">
         {FUNDAMENTAL_LESSONS.map((lesson) => {
-          const done = completedIds.has(`lesson:${lesson.id}`);
+          const done = completedIds.has(lessonCompletionKey(lesson.id));
           return (
             <div
               key={lesson.id}
