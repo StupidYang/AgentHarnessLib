@@ -27,10 +27,10 @@
 | 任务 ID | 状态 | 目标仓库（活跃度） | 子系统 | 唯一新建文件 | 核心拆解问题 |
 | --- | --- | --- | --- | --- | --- |
 | **T-01** | ✅ 已上线 | `openai/codex` 🔥0d | `compaction` | `src/data/teardowns/codex-compaction.ts` | 本地/远端 V2/Token-Budget 三引擎 + 投机式异步预压缩 + 持锁 `prefix+suffix` 原子替换 |
-| **T-02** | ⬜ 待认领 | `openai/codex` 🔥0d | `memory` | `src/data/teardowns/codex-memories.ts` | `codex-rs/memories/` Phase 1 Rollout 抽取 → Phase 2 巩固写入 `MEMORY.md` → Read 注入 |
-| **T-03** | ⬜ 待认领 | `openai/codex` 🔥0d | `subagent` | `src/data/teardowns/codex-subagent.ts` | `agents_store.rs` / `spawn.rs` 子代理派生、跨 fork ID 别名保留与父子状态回收 |
-| **T-04** | ⬜ 待认领 | `openai/codex` 🔥0d | `runtime-protocol` | `src/data/teardowns/codex-app-server.ts` | `codex-rs/app-server/` 双向 JSON-RPC、Thread/Turn/Item 状态机与审批挂起恢复 |
-| **T-05** | ⬜ 待认领 | `openai/codex` 🔥0d | `sandbox` | `src/data/teardowns/codex-sandbox.ts` | macOS Seatbelt / Linux Landlock+seccomp / Windows 沙箱实现与权限边界 |
+| **T-02** | ✅ 已上线 | `openai/codex` 🔥0d | `memory` | `src/data/teardowns/codex-memories.ts` | `codex-rs/memories/` Phase 1 Rollout 抽取 → Phase 2 Git Diff 驱动巩固写入 `MEMORY.md` → Read 注入 |
+| **T-03** | ✅ 已上线 | `openai/codex` 🔥0d | `subagent` | `src/data/teardowns/codex-subagent.ts` | `core/src/agent/control/` RAII 派生守卫、权限交集、可卸载 `Mailboxes` 与共享预算 |
+| **T-04** | ✅ 已上线 | `openai/codex` 🔥0d | `runtime-protocol` | `src/data/teardowns/codex-app-server.ts` | `codex-rs/app-server/` 多传输双向 JSON-RPC、细粒度串行化与反向审批回调通道 |
+| **T-05** | ✅ 已上线 | `openai/codex` 🔥0d | `sandbox` | `src/data/teardowns/codex-sandbox.ts` | macOS Seatbelt / Linux Bubblewrap+Seccomp / Windows Restricted Token 与托管网络代理 |
 | **T-06** | ⬜ 待认领 | `anomalyco/opencode` 🔥0d | `subagent` | `src/data/teardowns/opencode-subagent.ts` | `build` / `plan` 双模式切换、文件化 shell 输出存储与原生 Subagent 会话隔离 |
 | **T-07** | ⬜ 待认领 | `deepseek-ai/deepseek-harness` 🔥4d | `compaction` | `src/data/teardowns/deepseek-compaction.ts` | 不可变日志 + `surfaceOp` 替换检查点、并发锁与 `toolResultPruner` 源码深拆 |
 | **T-08** | ⬜ 待认领 | `google-gemini/gemini-cli` 🔥1d | `compaction` | `src/data/teardowns/gemini-cli-context.ts` | 超大上下文压缩、Session Checkpointing 与工具超时/截断机制 |
