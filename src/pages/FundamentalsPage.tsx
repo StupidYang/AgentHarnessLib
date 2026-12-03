@@ -83,7 +83,7 @@ export const FundamentalsPage: React.FC<Props> = ({
       <article className="card prose" style={{ padding: '28px 32px' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 12 }}>
           <span className="badge badge-core" style={{ fontFamily: 'var(--font-mono)' }}>
-            <Code2 size={12} /> STEP {lesson.number} / {FUNDAMENTAL_LESSONS.length - 1}
+            <Code2 size={12} /> Step {lesson.number} · 共 {FUNDAMENTAL_LESSONS.length} 步
           </span>
           <span className="badge badge-neutral">{lesson.stage}</span>
           <span className="badge badge-neutral">{lesson.difficulty} · {lesson.duration}</span>
@@ -98,7 +98,7 @@ export const FundamentalsPage: React.FC<Props> = ({
             onClick={() => onToggleComplete(completionKey)}
           >
             {isDone ? <CheckCircle2 size={15} /> : <Circle size={15} />}
-            {isDone ? '已完成本步搭建' : '标记为已跑通'}
+            {isDone ? '已完成本步' : '标记为已跑通'}
           </button>
         </div>
 
@@ -110,15 +110,15 @@ export const FundamentalsPage: React.FC<Props> = ({
         </p>
 
         <div className="callout callout-warning" role="note">
-          <div className="callout-title"><AlertTriangle size={15} /> 仅在隔离的练习环境运行</div>
-          有些示例会让模型执行命令、读写文件或把日志落盘。请使用无真实凭据和业务文件的一次性沙箱或虚拟机，不要在工作仓库运行。课程里的关键词规则与审批演示不等于操作系统级隔离。
+          <div className="callout-title"><AlertTriangle size={15} /> 仅在隔离练习环境中运行</div>
+          部分示例允许模型执行 Shell 命令、读写本地文件或落盘日志。请在不含真实凭据与业务代码的一次性容器或虚拟机中运行，切勿在工作仓库直接执行；课内演示的关键词规则与终端审批不能替代操作系统级沙箱隔离。
         </div>
 
         {/* What You Build + Why */}
         <div className="grid-2" style={{ marginBottom: 18 }}>
           <div className="callout callout-practice" style={{ margin: 0 }}>
             <div className="callout-title" style={{ color: 'var(--ok-text)' }}>
-              <Play size={14} /> 这一步你要亲手造出什么
+              <Play size={14} /> 本步实现目标
             </div>
             <div style={{ fontSize: 13.8, color: 'var(--text)' }}>
               <InlineText text={lesson.whatYouBuild} />
@@ -126,7 +126,7 @@ export const FundamentalsPage: React.FC<Props> = ({
           </div>
           <div className="callout callout-insight" style={{ margin: 0 }}>
             <div className="callout-title" style={{ color: 'var(--accent)' }}>
-              <Lightbulb size={15} /> 为什么要加这一层？
+              <Lightbulb size={15} /> 为什么需要这一层
             </div>
             <div style={{ fontSize: 13.8, color: 'var(--text)' }}>
               <InlineText text={lesson.whyThisLayer} />
@@ -139,7 +139,7 @@ export const FundamentalsPage: React.FC<Props> = ({
           <div className="code-card-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Terminal size={14} color="var(--openai)" />
-              <strong style={{ fontSize: 13 }}>终端效果示意（模型输出会变化）</strong>
+              <strong style={{ fontSize: 13 }}>终端运行示意（实际模型输出会随调用波动）</strong>
             </div>
             <span className="code-lang">TERMINAL</span>
           </div>
@@ -157,13 +157,13 @@ export const FundamentalsPage: React.FC<Props> = ({
         </div>
 
         {/* Full Runnable Code Blocks */}
-        <h3>本课示例代码</h3>
+        <h3>本步示例代码</h3>
         {lesson.codeBlocks.map((block, idx) => (
           <CodeBlock key={idx} block={block} />
         ))}
 
         {/* Key Design Decisions */}
-        <h3>关键代码拆解（为什么要这样写）</h3>
+        <h3>关键实现与设计取舍</h3>
         <ul>
           {lesson.keyPoints.map((kp, idx) => (
             <li key={idx}>
@@ -173,7 +173,7 @@ export const FundamentalsPage: React.FC<Props> = ({
         </ul>
 
         {/* Local Verify Steps */}
-        <h3>本地运行与亲手验收</h3>
+        <h3>本地运行与验证步骤</h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 22 }}>
           {lesson.verifySteps.map((vs, idx) => (
             <div
@@ -197,7 +197,7 @@ export const FundamentalsPage: React.FC<Props> = ({
                 $ {vs.command}
               </div>
               <div style={{ fontSize: 13.5, color: 'var(--text-secondary)' }}>
-                <strong>预期现象：</strong>
+                <strong>预期输出与状态：</strong>
                 <InlineText text={vs.expected} />
               </div>
             </div>
@@ -212,7 +212,7 @@ export const FundamentalsPage: React.FC<Props> = ({
         />
 
         {/* Vendor Bridges */}
-        <h3>直通大厂：你刚写的这段代码，在 OpenAI / Anthropic / Google 生产环境如何演进？</h3>
+        <h3>生产级对照：这一机制在主流系统中如何演进</h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 28 }}>
           {lesson.vendorBridges.map((bridge) => {
             const art = getArticleById(bridge.articleId);

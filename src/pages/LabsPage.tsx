@@ -88,7 +88,7 @@ export const LabsPage: React.FC<Props> = ({
       <article className="card prose" style={{ padding: '28px 32px' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 12 }}>
           <span className="badge badge-core">
-            <Code2 size={12} /> 动手实战 {lab.code.toUpperCase()} / 共 {HANDS_ON_LABS.length} 关
+            <Code2 size={12} /> 动手实战 {lab.code.toUpperCase()} · 共 {HANDS_ON_LABS.length} 关
           </span>
           <span className="badge badge-neutral">{lab.stage}</span>
           <span className="badge badge-neutral">{lab.difficulty} · {lab.duration}</span>
@@ -134,7 +134,7 @@ export const LabsPage: React.FC<Props> = ({
         <div className="grid-2" style={{ marginBottom: 20 }}>
           <div className="callout callout-warning" style={{ margin: 0 }}>
             <div className="callout-title" style={{ color: 'var(--warn-text)' }}>
-              痛点问题（为什么需要加这一层？）
+              工程痛点（为什么需要这一机制）
             </div>
             <div style={{ fontSize: 13.8, color: 'var(--text)' }}>
               <InlineText text={lab.problem} />
@@ -142,7 +142,7 @@ export const LabsPage: React.FC<Props> = ({
           </div>
           <div className="callout callout-insight" style={{ margin: 0 }}>
             <div className="callout-title" style={{ color: 'var(--accent)' }}>
-              <Lightbulb size={15} /> 最小增量机制（不推翻主循环）
+              <Lightbulb size={15} /> 最小增量机制（保持主循环稳定）
             </div>
             <div style={{ fontSize: 13.8, color: 'var(--text)' }}>
               <InlineText text={lab.mechanism} />

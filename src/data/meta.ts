@@ -14,40 +14,41 @@ export const VENDOR_META: Record<
 > = {
   openai: {
     name: 'OpenAI',
-    tagline: '工程化 · 协议化 · 平台化',
-    metaphor: '标准化运行时协议（Item / Turn / Thread）+ 仓库级机械约束',
+    tagline: '运行时协议 · 仓库级护栏 · 托管基础设施',
+    metaphor: '以双向事件协议解耦多端交互，以仓库级自动化规则约束代理行为',
     colorClass: 'openai',
     summary:
-      '围绕 Codex Harness 全栈演进：从底层 Agent Loop 拆解出发，向上抽象出跨客户端双向 JSON-RPC 的 App Server 协议，向外延展到代码库 Linter/架构测试防熵增，最终通过开放底座与官方托管 Agents API 平台化。',
-    priorityReads: ['Harness engineering', 'Unlocking the Codex harness'],
-    engineeringValue: '运行时协议设计、沙箱与人机审批流、企业代码库防熵增',
+      '围绕 Codex 体系公开了从单轮循环到云端托管的完整栈：底层明确指令优先级、沙箱权限注入与前缀缓存；中层通过双向 JSON-RPC App Server（Thread / Turn / Item）解耦多端界面与审批流；工程侧强调计划入库、自定义 Linter 与架构测试，并进一步下沉为托管 Agents API。',
+    priorityReads: ['Harness engineering', 'Unlocking the Codex harness', 'Introducing the Agents API'],
+    engineeringValue: '多端共用的无头运行时协议、审批挂起与恢复、高频 AI 提交下的代码库治理',
   },
   anthropic: {
     name: 'Anthropic',
-    tagline: '全套方法论教材 · 实战拆解',
-    metaphor: '给 Agent 一台电脑（文件系统即上下文 + 独立验证器）',
+    tagline: '工具与上下文治理 · 长程接力 · 独立验收闭环',
+    metaphor: '以文件系统与代码沙箱为工作台，配合独立黑盒验收与离线记忆整理',
     colorClass: 'anthropic',
     summary:
-      '最系统化的 Harness 工程方法论体系：从划清 Workflow 与 Agent 边界起步，完整覆盖 ACI 工具设计、上下文工程、MCP 代码化执行、跨窗口长程接力、评测体系、独立端到端验证器以及带有“做梦”机制的记忆架构。',
+      '围绕 Claude Code 与 Claude Agent SDK 持续总结可复现的工程实践：从区分确定性 Workflow 与自主 Agent 起步，深入 ACI（Agent-Computer Interface）工具设计、上下文预算治理、MCP 沙箱代码化执行、跨窗口状态接力、多维评分器评测，以及生成与验收分离和离线 Dreaming 记忆整理。',
     priorityReads: [
       'Effective context engineering',
       'Code execution with MCP',
       'The components of agent memory',
     ],
-    engineeringValue: '工具设计、长程任务防烂尾、评测集搭建、记忆纠错闭环',
+    engineeringValue: '高信噪比工具契约设计、大规模 MCP 降耗、长任务跨窗口交接与防放水验收',
   },
   google: {
     name: 'Google',
-    tagline: '系统编译视角（ADK）+ 递归自演进（Harness²）',
-    metaphor: '上下文即编译视图（存储与视图分离）+ 递归自优化外骨骼',
+    tagline: '编译视图与状态分层（ADK）· 企业治理 · 递归调优',
+    metaphor: '持久化会话存储与单次编译视图分离，辅以多级状态作用域与组件化演进',
     colorClass: 'google',
     summary:
-      '兼具硬核系统工程与前沿研究：在 ADK 中把上下文工程当成编译器与存储系统（持久存储与工作视图解耦、KV-Cache 分区、作用域最小化）；在研究前沿推出 Harness²，探索开放世界下外围 Harness 的递归自动改写与沉淀。',
+      '兼顾多 Agent 生产框架与自动化调优研究：在 ADK 中将上下文管理建模为“持久化事件存储 + 有序编译视图”，明确区分 Session、State 与跨会话 Memory 作用域以保护 KV-Cache 并隔离多 Agent 状态；研究侧通过 Harness² 探索无标准答案任务下的外围组件递归调优。',
     priorityReads: [
       'Architecting efficient context-aware multi-agent framework',
+      'Conversational Context: Session, State, and Memory',
       'Harness²: Recursive Agent Harnessing',
     ],
-    engineeringValue: '多 Agent 状态与视图隔离、KV-Cache 分区、自动化调优思路',
+    engineeringValue: '多 Agent 状态与视图解耦、KV-Cache 稳定前缀设计、异步长操作与跨框架互操作',
   },
 };
 

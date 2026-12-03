@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = process.cwd();
-const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+// Normalize CRLF so the checks behave the same on Windows checkouts (core.autocrlf=true) and on CI.
+const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8').replace(/\r\n/g, '\n');
 
 const errors = [];
 const warn = (msg) => console.warn(`  [WARN] ${msg}`);

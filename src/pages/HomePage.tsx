@@ -33,12 +33,11 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
       {/* Hero */}
       <section className="hero">
         <div className="hero-eyebrow">
-          <Sparkles size={14} /> 基础教程 · 动手实战 · 一手文献与工程案例
+          <Sparkles size={14} /> 基础教程 · 代码实战 · 一手文献与工程案例
         </div>
-        <h1>Agent Harness 基础教学、动手实战与前沿精讲</h1>
+        <h1>Agent Harness 基础教程、代码实战与一手文献导读</h1>
         <p className="hero-desc">
-          从手写 Agent 循环开始，逐步加上工具、审批、上下文、后台任务与评测。再用
-          <strong>国内外一手文献与工程案例</strong> 对照实际实现，区分示例、实验结论和生产边界。
+          从原生接口手写最小 Agent Loop 出发，逐步补齐工具契约、权限审批、上下文编译、后台任务与自动化评测，再结合<strong>国内外一手公开文献与工程案例</strong>对照实现细节，明确区分教学示例、实验结论与生产边界。
         </p>
 
         <div className="hero-cta-row">
@@ -46,13 +45,13 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
             className="btn-primary"
             onClick={() => onNavigate({ page: 'fundamentals', lessonId: FUNDAMENTAL_LESSONS[0]?.id })}
           >
-            <BookOpen size={16} /> 从 Harness 101 开始
+            <BookOpen size={16} /> 从基础教程开始
           </button>
           <button
             className="btn-secondary"
             onClick={() => onNavigate({ page: 'labs', labId: HANDS_ON_LABS[0]?.id })}
           >
-            <Code2 size={16} /> 动手手写 Nano Harness
+            <Code2 size={16} /> 手写 Nano Harness 实战
           </button>
           <button
             className="btn-secondary"
@@ -70,12 +69,12 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
 
         <div className="stats-grid">
           <div className="stat-box">
-            <div className="stat-num" style={{ color: 'var(--accent)' }}>{FUNDAMENTAL_LESSONS.length} 节</div>
+            <div className="stat-num" style={{ color: 'var(--accent)' }}>{FUNDAMENTAL_LESSONS.length} 步</div>
             <div className="stat-label">Nano Harness 基础教程</div>
           </div>
           <div className="stat-box">
             <div className="stat-num" style={{ color: 'var(--openai)' }}>{HANDS_ON_LABS.length} 关</div>
-            <div className="stat-label">从 0 到 1 手写代码实战 Lab</div>
+            <div className="stat-label">从 0 到 1 机制实战 Lab</div>
           </div>
           <div className="stat-box">
             <div className="stat-num" style={{ color: 'var(--anthropic)' }}>{ALL_ARTICLES.length} 篇</div>
@@ -83,7 +82,7 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
           </div>
           <div className="stat-box">
             <div className="stat-num" style={{ color: 'var(--google)' }}>{DIAGRAM_COUNT} 张</div>
-            <div className="stat-label">原创 SVG 图解 · 打卡 {visibleCompletionCount(completedIds)}/{totalTrackable}</div>
+            <div className="stat-label">原创 SVG 架构图 · 已打卡 {visibleCompletionCount(completedIds)}/{totalTrackable}</div>
           </div>
         </div>
       </section>
@@ -91,11 +90,11 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
       {/* Three Vendors Philosophy */}
       <div className="section-head">
         <div>
-          <h2>三家顶级实验室的 Harness 路线分化</h2>
-          <p>同一道命题，三种极具启发性的工程范式——横向对比才能拼出完整企业级架构。</p>
+          <h2>OpenAI、Anthropic 与 Google 的 Harness 架构侧重</h2>
+          <p>围绕状态同步、上下文预算、工具扩展与质量验证，三家形成各有侧重的工程方案，适合结合业务约束对照参考。</p>
         </div>
         <button className="btn-secondary" onClick={() => onNavigate({ page: 'compare' })}>
-          <GitCompare size={15} /> 进入三家全景对比与时间线
+          <GitCompare size={15} /> 查看三家横向对比与时间线
         </button>
       </div>
 
@@ -110,7 +109,7 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <span className={`badge badge-${v}`}>{meta.name}</span>
-                <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{count} 篇精讲</span>
+                <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{count} 篇资料</span>
               </div>
               <h3 style={{ margin: '0 0 6px', fontSize: 17 }}>{meta.tagline}</h3>
               <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: '0 0 12px' }}>
@@ -125,12 +124,12 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
                   color: 'var(--text)',
                 }}
               >
-                <strong>核心隐喻：</strong>
+                <strong>架构重心：</strong>
                 {meta.metaphor}
               </div>
               <button type="button" className="btn-secondary" style={{ marginTop: 10 }}
                 onClick={() => onNavigate({ page: 'library', vendor: v })}>
-                浏览 {meta.name} 文献 <ArrowRight size={14} />
+                浏览 {meta.name} 资料 <ArrowRight size={14} />
               </button>
             </div>
           );
@@ -140,14 +139,14 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
       {/* Hands-On Labs Preview */}
       <div className="section-head">
         <div>
-          <h2>动手实战：从 0 到 1 手写 Nano Harness（{HANDS_ON_LABS.length} 关渐进式代码课）</h2>
-          <p>每关独立练一个机制，从工具分派到长程状态与评测；附对应的一手参考资料。</p>
+          <h2>动手实战：从 0 到 1 手写 Nano Harness（{HANDS_ON_LABS.length} 关独立机制练习）</h2>
+          <p>每关聚焦一项核心机制，在不推翻主循环的前提下逐步叠加工具分派、Hooks、上下文编译、长程接力与评测。</p>
         </div>
         <button
           className="btn-secondary"
           onClick={() => onNavigate({ page: 'labs', labId: HANDS_ON_LABS[0]?.id })}
         >
-          开始动手写代码 <ArrowRight size={15} />
+          进入实战 Lab <ArrowRight size={15} />
         </button>
       </div>
 
@@ -180,14 +179,14 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
       {/* Harness 101 Overview */}
       <div className="section-head">
         <div>
-          <h2>基础教学：Agent Harness 101（{FUNDAMENTAL_LESSONS.length} 课从环境准备到 CLI）</h2>
-          <p>建议按顺序完成这 {FUNDAMENTAL_LESSONS.length} 课建立体系化认知，再结合 Lab 和文献库深入阅读。</p>
+          <h2>基础教程：Nano Harness 渐进构建（共 {FUNDAMENTAL_LESSONS.length} 步）</h2>
+          <p>按顺序从原生 LLM 客户端搭到交互式 CLI，每步均附完整可运行代码、本地验证命令与生产级对照。</p>
         </div>
         <button
           className="btn-secondary"
           onClick={() => onNavigate({ page: 'fundamentals', lessonId: FUNDAMENTAL_LESSONS[0]?.id })}
         >
-          进入课程目录 <ArrowRight size={15} />
+          查看完整目录 <ArrowRight size={15} />
         </button>
       </div>
 
@@ -201,9 +200,9 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
               onClick={() => onNavigate({ page: 'fundamentals', lessonId: lesson.id })}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <span className="badge badge-core">第 {lesson.number} 课</span>
+                <span className="badge badge-core" style={{ fontFamily: 'var(--font-mono)' }}>Step {lesson.number}</span>
                 <span style={{ fontSize: 12, color: done ? 'var(--ok-text)' : 'var(--text-muted)', fontWeight: done ? 700 : 400 }}>
-                  {done ? '✓ 已学完' : `${lesson.difficulty} · ${lesson.duration}`}
+                  {done ? '✓ 已完成' : `${lesson.difficulty} · ${lesson.duration}`}
                 </span>
               </div>
               <h3 style={{ margin: '0 0 6px', fontSize: 16 }}>{lesson.title}</h3>
@@ -219,7 +218,7 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
         <div className="section-head">
           <div>
             <h2 id="engineering-cases">精选工程案例</h2>
-            <p>从压缩和检索到评测与知识归档。每篇附原文、适用条件和工程自查。</p>
+            <p>围绕上下文压缩重建、检索基线公平性、评测器校准、线上对照验证与经验归档，附原文链接、适用前提与工程自查。</p>
           </div>
         </div>
         <div className="grid-2">
@@ -237,8 +236,8 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
       {/* Must-Read Deep Dives */}
       <div className="section-head">
         <div>
-          <h2>优先精读：{mustReads.length} 篇代表性资料</h2>
-          <p>适合用来对照自己的运行时、工具、上下文与评测设计。</p>
+          <h2>优先精读：{mustReads.length} 篇核心文献</h2>
+          <p>覆盖编排选型、运行时协议、上下文编译、MCP 代码化执行、长程验证与记忆整理的关键一手资料。</p>
         </div>
         <button className="btn-secondary" onClick={() => onNavigate({ page: 'library' })}>
           查看全部 {ALL_ARTICLES.length} 篇 <ArrowRight size={15} />
@@ -281,14 +280,14 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
       {/* Enterprise Architecture Fusion Teaser */}
       <div className="section-head">
         <div>
-          <h2>架构师速查：如何博采三家之长搭建企业级 Agent 平台？</h2>
-          <p>把运行时、状态与视图、工具与质量卡点、记忆与演进四层拼完整。</p>
+          <h2>平台架构参考：企业级 Agent 运行时四层结构</h2>
+          <p>按客户端与协议层、会话存储与编译视图、工具沙箱与确定性护栏、评测与记忆闭环拆解核心职责。</p>
         </div>
       </div>
       <DiagramRenderer
         id="enterprise-fusion"
-        title="企业级自研 Agent 平台四层融合参考架构"
-        caption="建议优先精读：OpenAI App Server 原语 + Google ADK 编译视图与作用域隔离 + Anthropic Memory 与 Evals"
+        title="企业级 Agent 平台四层参考架构"
+        caption="延伸阅读：协议层参考 OpenAI App Server，存储与编译视图参考 Google ADK，工具治理、独立验收与评测参考 Anthropic 实践"
       />
     </div>
   );

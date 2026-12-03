@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { ArrowRight, Filter } from 'lucide-react';
-import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
 import { GRAPH_EDGES, GRAPH_NODES } from '../data/roadmap';
 import type { GraphNode, Vendor } from '../types';
 
@@ -59,7 +58,7 @@ export const KnowledgeGraph: React.FC<Props> = ({ onSelectNode }) => {
           {(
             [
               ['all', '全部节点'],
-              ['core', `核心 ${FUNDAMENTAL_LESSONS.length} 课`],
+              ['core', `基础课节点 (${GRAPH_NODES.filter((n) => n.category === 'core').length})`],
               ['openai', 'OpenAI'],
               ['anthropic', 'Anthropic'],
               ['google', 'Google'],
@@ -212,7 +211,7 @@ export const KnowledgeGraph: React.FC<Props> = ({ onSelectNode }) => {
           </p>
         </div>
         <button className="btn-primary" onClick={() => onSelectNode(activeNode)}>
-          {activeNode.linkType === 'lesson' ? '进入基础课程' : '阅读中文精讲'}
+          {activeNode.linkType === 'lesson' ? '进入基础课程' : '阅读文献导读'}
           <ArrowRight size={15} />
         </button>
       </div>

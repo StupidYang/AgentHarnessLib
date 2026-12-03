@@ -309,7 +309,7 @@ function renderSvg(id: DiagramId): React.ReactNode {
 
           <path d="M 713 166 L 713 216 L 122 216 L 122 170" fill="none" stroke="var(--openai)" strokeWidth="1.8" strokeDasharray="5 3" markerEnd="url(#arrow-openai)" />
           <rect x="305" y="201" width="230" height="26" rx="13" fill="var(--openai-soft)" stroke="var(--openai-border)" />
-          <text x="420" y="218" textAnchor="middle" fill="var(--openai)" fontSize="11" fontWeight="700">数据驱动持续飞轮（告别人工盲调）</text>
+          <text x="420" y="218" textAnchor="middle" fill="var(--openai)" fontSize="11" fontWeight="700">基于真实证据持续迭代（替代凭感觉改提示词）</text>
         </svg>
       );
 
@@ -318,30 +318,30 @@ function renderSvg(id: DiagramId): React.ReactNode {
         <svg viewBox="0 0 820 260" width="820" height="260" role="img" aria-label="ARC-AGI-3 实测数据对比">
           {/* Left Chart: Score */}
           <rect x="20" y="20" width="375" height="220" rx="12" fill="var(--bg-elevated)" stroke="var(--border)" strokeWidth="1.5" />
-          <text x="42" y="50" fill="var(--text)" fontSize="14" fontWeight="700">ARC-AGI-3 得分（同一模型：GPT-5.6 Sol）</text>
-          <text x="42" y="70" fill="var(--text-muted)" fontSize="11.5">不换模型，仅靠 Codex Harness 推理链保留 + 上下文压缩</text>
+          <text x="42" y="50" fill="var(--text)" fontSize="14" fontWeight="700">ARC-AGI-3 公开集得分（同一模型：GPT-5.6 Sol）</text>
+          <text x="42" y="70" fill="var(--text-muted)" fontSize="11.5">固定模型权重，仅启用跨步推理保留 + 上下文 Compaction</text>
 
-          <text x="42" y="114" fill="var(--text-secondary)" fontSize="12" fontWeight="600">基线（无 Harness 压缩）</text>
+          <text x="42" y="114" fill="var(--text-secondary)" fontSize="12" fontWeight="600">默认评测 Harness（丢弃跨步推理 + 滚动截断）</text>
           <rect x="42" y="124" width="110" height="28" rx="6" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
           <text x="162" y="143" fill="var(--text-secondary)" fontSize="13" fontWeight="700">13.3%</text>
 
-          <text x="42" y="178" fill="var(--openai)" fontSize="12" fontWeight="700">接入 Codex Harness 优化后</text>
+          <text x="42" y="178" fill="var(--openai)" fontSize="12" fontWeight="700">启用 Codex Harness（保留推理 + 摘要压缩）</text>
           <rect x="42" y="188" width="295" height="30" rx="6" fill="var(--openai)" />
           <text x="346" y="208" fill="var(--openai)" fontSize="14" fontWeight="800">38.3%</text>
-          <text x="190" y="208" textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">≈ 2.88× 准确率跃升</text>
+          <text x="190" y="208" textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">≈ 2.88× 得分提升</text>
 
           {/* Right Chart: Token */}
           <rect x="420" y="20" width="380" height="220" rx="12" fill="var(--bg-elevated)" stroke="var(--border)" strokeWidth="1.5" />
           <text x="442" y="50" fill="var(--text)" fontSize="14" fontWeight="700">输出 Token 消耗对比</text>
-          <text x="442" y="70" fill="var(--text-muted)" fontSize="11.5">减少失忆与死胡同重复探索，效率与成本双向大胜</text>
+          <text x="442" y="70" fill="var(--text-muted)" fontSize="11.5">减少跨步失忆与重复无效试探，准确率提高同时降低开销</text>
 
-          <text x="442" y="114" fill="var(--text-secondary)" fontSize="12" fontWeight="600">基线输出 Token（6.0×）</text>
+          <text x="442" y="114" fill="var(--text-secondary)" fontSize="12" fontWeight="600">默认评测基线（6.0×）</text>
           <rect x="442" y="124" width="320" height="28" rx="6" fill="var(--anthropic-soft)" stroke="var(--anthropic-border)" />
-          <text x="602" y="143" textAnchor="middle" fill="var(--anthropic)" fontSize="12" fontWeight="700">大量重复试错与冗余输出</text>
+          <text x="602" y="143" textAnchor="middle" fill="var(--anthropic)" fontSize="12" fontWeight="700">跨步遗忘导致反复重建假设与无效探索</text>
 
-          <text x="442" y="178" fill="var(--accent)" fontSize="12" fontWeight="700">接入 Codex Harness 后（1.0×）</text>
+          <text x="442" y="178" fill="var(--accent)" fontSize="12" fontWeight="700">启用 Codex Harness 后（1.0×）</text>
           <rect x="442" y="188" width="54" height="30" rx="6" fill="var(--accent)" />
-          <text x="508" y="208" fill="var(--accent)" fontSize="14" fontWeight="800">输出 Token 压低 6 倍</text>
+          <text x="508" y="208" fill="var(--accent)" fontSize="14" fontWeight="800">输出 Token 降至约 1/6</text>
         </svg>
       );
 
@@ -388,7 +388,7 @@ function renderSvg(id: DiagramId): React.ReactNode {
           {/* Left: Workflows */}
           <rect x="20" y="20" width="410" height="235" rx="12" fill="var(--bg-elevated)" stroke="var(--border-strong)" strokeWidth="1.5" />
           <text x="40" y="48" fill="var(--text)" fontSize="14" fontWeight="700">Workflows（代码预定义控制流 · 确定性高）</text>
-          <text x="40" y="68" fill="var(--text-muted)" fontSize="11.5">适用：步骤清晰、成本敏感、强合规场景（优先选用！）</text>
+          <text x="40" y="68" fill="var(--text-muted)" fontSize="11.5">适用：步骤清晰、成本敏感、强合规场景（优先选用）</text>
 
           <rect x="40" y="86" width="175" height="44" rx="8" fill="var(--bg-subtle)" />
           <text x="52" y="105" fill="var(--text)" fontSize="12" fontWeight="700">1. Prompt Chaining</text>
@@ -460,8 +460,8 @@ function renderSvg(id: DiagramId): React.ReactNode {
           <rect x="286" y="180" width="248" height="98" rx="10" fill="var(--accent-soft)" stroke="var(--accent-border)" />
           <text x="304" y="206" fill="var(--accent)" fontSize="13" fontWeight="700">2. 外部结构化笔记</text>
           <text x="304" y="228" fill="var(--text-secondary)" fontSize="11.5">将进度、依赖与待办写入磁盘文件</text>
-          <text x="304" y="248" fill="var(--text-secondary)" fontSize="11.5">上下文清空后按需读回，零失忆</text>
-          <text x="304" y="266" fill="var(--text-muted)" fontSize="10.5">文件系统即持久外脑</text>
+          <text x="304" y="248" fill="var(--text-secondary)" fontSize="11.5">上下文重置后按需读回关键状态</text>
+          <text x="304" y="266" fill="var(--text-muted)" fontSize="10.5">文件系统充当持久化外存</text>
 
           <rect x="552" y="180" width="248" height="98" rx="10" fill="var(--google-soft)" stroke="var(--google-border)" />
           <text x="570" y="206" fill="var(--google)" fontSize="13" fontWeight="700">3. 子 Agent 上下文隔离</text>
@@ -536,7 +536,7 @@ function renderSvg(id: DiagramId): React.ReactNode {
           <rect x="275" y="186" width="285" height="72" rx="10" fill="var(--bg-elevated)" stroke="var(--accent)" strokeWidth="1.8" />
           <text x="417" y="210" textAnchor="middle" fill="var(--accent)" fontSize="12.5" fontWeight="800">外部持久化锚点（磁盘 + Git）</text>
           <text x="417" y="230" textAnchor="middle" fill="var(--text-secondary)" fontSize="11">feature_list.json · progress.txt · init.sh · Git Log</text>
-          <text x="417" y="246" textAnchor="middle" fill="var(--text-muted)" fontSize="10.5">跨窗口零失忆的唯一事实来源</text>
+          <text x="417" y="246" textAnchor="middle" fill="var(--text-muted)" fontSize="10.5">跨会话交接的持久化事实来源（Source of Truth）</text>
 
           {/* Window 2 */}
           <rect x="290" y="26" width="235" height="145" rx="12" fill="var(--bg-elevated)" stroke="var(--openai)" strokeWidth="1.8" />
@@ -549,8 +549,8 @@ function renderSvg(id: DiagramId): React.ReactNode {
           {/* Window N */}
           <rect x="575" y="26" width="225" height="145" rx="12" fill="var(--bg-elevated)" stroke="var(--openai)" strokeWidth="1.8" strokeDasharray="5 3" />
           <text x="593" y="54" fill="var(--openai)" fontSize="13" fontWeight="800">窗口 N：持续接力完成</text>
-          <text x="593" y="78" fill="var(--text-secondary)" fontSize="11.5">• 每次都是干净满血新窗口</text>
-          <text x="593" y="98" fill="var(--text-secondary)" fontSize="11.5">• 彻底避免上下文塞爆烂尾</text>
+          <text x="593" y="78" fill="var(--text-secondary)" fontSize="11.5">• 每轮启动全新干净上下文</text>
+          <text x="593" y="98" fill="var(--text-secondary)" fontSize="11.5">• 避免长上下文退化与半途失焦</text>
           <text x="593" y="118" fill="var(--text-secondary)" fontSize="11.5">• 严禁删改 JSON 验收条目</text>
           <text x="593" y="138" fill="var(--text-secondary)" fontSize="11.5">• 全部特性 passes=true 收工</text>
 
@@ -638,7 +638,7 @@ function renderSvg(id: DiagramId): React.ReactNode {
           <text x="680" y="110" textAnchor="middle" fill="var(--text-secondary)" fontSize="11.5">• 真实点击按钮、填写表单</text>
           <text x="680" y="130" textAnchor="middle" fill="var(--text-secondary)" fontSize="11.5">• 抓控制台报错与接口状态</text>
           <text x="680" y="150" textAnchor="middle" fill="var(--text-secondary)" fontSize="11.5">• 截图审查 UI 与交互质感</text>
-          <text x="680" y="176" textAnchor="middle" fill="var(--anthropic)" fontSize="11" fontWeight="700">物理隔离，彻底堵死自测放水！</text>
+          <text x="680" y="176" textAnchor="middle" fill="var(--anthropic)" fontSize="11" fontWeight="700">上下文与职责隔离，避免自测放水</text>
 
           {/* Feedback loop */}
           <path d="M 680 196 L 680 234 L 392 234 L 392 180" fill="none" stroke="var(--anthropic)" strokeWidth="2" strokeDasharray="5 3" markerEnd="url(#arrow-anthropic)" />
@@ -679,7 +679,7 @@ function renderSvg(id: DiagramId): React.ReactNode {
           <text x="613" y="84" fill="var(--text-secondary)" fontSize="11.5">• 结构化业务规则文件</text>
           <text x="613" y="104" fill="var(--text-secondary)" fontSize="11.5">• 人类可读、可 Review</text>
           <text x="613" y="124" fill="var(--text-secondary)" fontSize="11.5">• 面向“预测未来所需”</text>
-          <text x="613" y="152" fill="var(--text-muted)" fontSize="10.5">杜绝黑盒向量记忆投毒</text>
+          <text x="613" y="152" fill="var(--text-muted)" fontSize="10.5">降低黑盒检索噪声与错误记忆污染</text>
 
           {/* Predictive Injection back */}
           <path d="M 697 179 L 697 238 L 127 238 L 127 183" fill="none" stroke="var(--openai)" strokeWidth="2" strokeDasharray="5 3" markerEnd="url(#arrow-openai)" />
@@ -708,15 +708,15 @@ function renderSvg(id: DiagramId): React.ReactNode {
 
           {/* Right: Deterministic Control */}
           <rect x="334" y="22" width="466" height="224" rx="12" fill="var(--anthropic-soft)" stroke="var(--anthropic)" strokeWidth="1.8" />
-          <text x="354" y="50" fill="var(--anthropic)" fontSize="14" fontWeight="800">Harness 确定性控制面（100% 强制执行）</text>
+          <text x="354" y="50" fill="var(--anthropic)" fontSize="14" fontWeight="800">Harness 确定性控制面（代码级强制执行）</text>
 
           <rect x="354" y="68" width="426" height="48" rx="8" fill="var(--bg-elevated)" stroke="var(--anthropic-border)" />
           <text x="370" y="88" fill="var(--text)" fontSize="12.5" fontWeight="700">1. Hooks（PreToolUse / PostToolUse / Stop 生命周期钩子）</text>
-          <text x="370" y="106" fill="var(--text-secondary)" fontSize="11">改文件后自动格式化 · 结束前强制跑单测，不绿不允许收工</text>
+          <text x="370" y="106" fill="var(--text-secondary)" fontSize="11">改文件后自动格式化 · 结束前强制跑单测，未通过则阻断收工</text>
 
           <rect x="354" y="126" width="426" height="48" rx="8" fill="var(--bg-elevated)" stroke="var(--anthropic-border)" />
           <text x="370" y="146" fill="var(--text)" fontSize="12.5" fontWeight="700">2. Deny Rules（显式拒绝规则）</text>
-          <text x="370" y="164" fill="var(--text-secondary)" fontSize="11">硬拦截 .env / 密钥目录与破坏性 Shell 命令，模型无法绕过</text>
+          <text x="370" y="164" fill="var(--text-secondary)" fontSize="11">在执行前拦截敏感路径与高危命令（配合沙箱隔离生效）</text>
 
           <rect x="354" y="184" width="426" height="48" rx="8" fill="var(--bg-elevated)" stroke="var(--anthropic-border)" />
           <text x="370" y="204" fill="var(--text)" fontSize="12.5" fontWeight="700">3. Managed Settings（企业级托管策略）</text>
@@ -758,7 +758,7 @@ function renderSvg(id: DiagramId): React.ReactNode {
 
           <rect x="528" y="68" width="254" height="52" rx="8" fill="var(--ok-bg)" stroke="var(--ok-border)" strokeWidth="1.5" />
           <text x="655" y="90" textAnchor="middle" fill="var(--ok-text)" fontSize="12" fontWeight="800">稳定前缀（Stable Prefix）</text>
-          <text x="655" y="108" textAnchor="middle" fill="var(--text-secondary)" fontSize="10.5">锁死字节不变 → 吃满硬件级 KV-Cache</text>
+          <text x="655" y="108" textAnchor="middle" fill="var(--text-secondary)" fontSize="10.5">保持前缀字节稳定 → 提高服务端 KV-Cache 命中率</text>
 
           <rect x="528" y="130" width="254" height="62" rx="8" fill="var(--accent-soft)" stroke="var(--accent-border)" />
           <text x="655" y="153" textAnchor="middle" fill="var(--accent)" fontSize="12" fontWeight="700">动态后缀（Dynamic Suffix）</text>
@@ -880,18 +880,18 @@ function renderSvg(id: DiagramId): React.ReactNode {
 
           {/* Layer 1: OpenAI */}
           <rect x="40" y="60" width="740" height="48" rx="8" fill="var(--openai-soft)" stroke="var(--openai-border)" />
-          <text x="58" y="81" fill="var(--openai)" fontSize="12.5" fontWeight="800">L1 协议与运行时层（抄 OpenAI App Server）</text>
+          <text x="58" y="81" fill="var(--openai)" fontSize="12.5" fontWeight="800">L1 协议与运行时层（借鉴 OpenAI App Server）</text>
           <text x="58" y="99" fill="var(--text-secondary)" fontSize="11.5">双向事件流 · Thread / Turn / Item 三级持久化原语 · 人机审批挂起恢复 · 多端统一接入</text>
 
           {/* Layer 2: Google */}
           <rect x="40" y="118" width="740" height="48" rx="8" fill="var(--google-soft)" stroke="var(--google-border)" />
-          <text x="58" y="139" fill="var(--google)" fontSize="12.5" fontWeight="800">L2 上下文编译与状态层（抄 Google ADK）</text>
+          <text x="58" y="139" fill="var(--google)" fontSize="12.5" fontWeight="800">L2 上下文编译与状态层（借鉴 Google ADK）</text>
           <text x="58" y="157" fill="var(--text-secondary)" fontSize="11.5">Sessions 存储与 Working Context 视图解耦 · 稳定前缀保 KV-Cache · Artifact 卸载 · 子 Agent 最小作用域</text>
 
           {/* Layer 3: Anthropic */}
           <rect x="40" y="176" width="740" height="48" rx="8" fill="var(--anthropic-soft)" stroke="var(--anthropic-border)" />
-          <text x="58" y="197" fill="var(--anthropic)" fontSize="12.5" fontWeight="800">L3 工具、记忆与质量卡点层（抄 Anthropic 方法论）</text>
-          <text x="58" y="215" fill="var(--text-secondary)" fontSize="11.5">Code Execution with MCP · 确定性 Hooks/Linter · 独立 Evaluator 端到端验收 · Dreaming 记忆纠错闭环</text>
+          <text x="58" y="197" fill="var(--anthropic)" fontSize="12.5" fontWeight="800">L3 工具、记忆与质量卡点层（借鉴 Anthropic 工程实践）</text>
+          <text x="58" y="215" fill="var(--text-secondary)" fontSize="11.5">Code Execution with MCP · 确定性 Hooks/Linter · 独立 Evaluator 端到端验收 · Dreaming 记忆巩固闭环</text>
 
           {/* Layer 4: Evolution */}
           <rect x="40" y="234" width="740" height="44" rx="8" fill="var(--accent-soft)" stroke="var(--accent-border)" />
