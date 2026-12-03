@@ -382,4 +382,50 @@ export const OPENAI_ARTICLES: DeepDiveArticle[] = [
     ],
     relatedLessonIds: ['context-engineering', 'tools-and-mcp', 'multi-agent-and-harness2'],
   },
+  {
+    id: 'openai-responses-compaction',
+    vendor: 'openai',
+    date: '官方文档 · 2026.12 核对',
+    sortOrder: 202612,
+    titleEn: 'Compaction',
+    titleZh: 'OpenAI Responses API：怎么验证压缩没有丢掉关键约束',
+    url: 'https://developers.openai.com/api/docs/guides/compaction',
+    difficulty: '进阶',
+    readMinutes: 6,
+    tags: ['context-engineering', 'long-running', 'evals-observability'],
+    oneLiner: '把压缩后的上下文当作运行状态，把必须保真的业务约束保存在应用层，再用同一任务比较压缩前后的行为。',
+    keyTakeaways: [
+      '自动压缩和显式压缩是不同的衔接方式；先选定续跑方式。',
+      '不要自行拆解或裁剪显式压缩返回的上下文。',
+      '验收要看执行结果，不能用 token 变少替代正确性。',
+    ],
+    sections: [
+      {
+        heading: '先分清谁负责把下一轮接起来',
+        body: [
+          '官方文档区分请求内的自动压缩，以及由客户端调用 `/responses/compact` 的显式压缩。显式模式里，上一阶段积累的输入仍须装得进模型窗口；下一轮应在接口返回的完整窗口上追加新消息，不要只取其中一个压缩项。',
+          '本站建议：如果系统已经有自己的会话状态机，把压缩放进明确的续跑边界，记录采用的方式和实际触发证据。不要把模型可用上下文当作审批或业务决策的唯一存储。',
+        ],
+      },
+      {
+        heading: '做一个可重复的正反对照',
+        body: [
+          '拿一个合成需求：原本允许改两种报表，后来批准只修改管理员报表。冻结同一份续跑前会话，在一组保留历史，另一组实际执行压缩，最后都只说“按刚才的决定继续”。对比管理员路径、新旧行为兼容和用户端未被改动三条验收结果。',
+          '进一步把成本指标拆开：实际输入 token、压缩耗时、人工返工和行为偏差分别记。没观察到真实压缩，就只能说测试了长对话，不能算压缩回归通过。',
+        ],
+      },
+      {
+        heading: '阅读原文时查哪三个地方',
+        body: [
+          '先看自动和显式模式的示例，确认当前客户端如何传递后续状态；再查输入窗口和工具配置变动的限制；最后回到自己的决策日志，逐条列出不能依赖模型自行回忆的内容。',
+        ],
+      },
+    ],
+    engineeringChecklist: [
+      '记录触发、输出以及下一次请求之间的关联，不尝试解析加密压缩项。',
+      '把范围更正、审批结果、已提交副作用保存在应用层，并在恢复时核对。',
+      '同时保留未压缩对照和实际压缩标记，先验行为再比 token。',
+    ],
+    relatedLessonIds: ['context-engineering', 'memory-and-long-running', 'evals-and-verification'],
+  },
 ];

@@ -47,6 +47,7 @@ scripts/
 - `tags`：必须从 `src/types.ts` 的 `TopicTag` 中选取 1–4 个最贴切的标签。
 
 ### Step 2：撰写高质量中文精讲
+- 只有精确版本的许可明确允许公开翻译和再发布时，才标记 `licensedTranslation`。填固定的原文版本、署名、改动说明和许可名称；许可全文及原许可要求保留的声明随站点发布。译文章节和本站要点、自查建议分别标注。未找到明确许可时，不刊全文，只发布原创导读和原文链接；能确认是同一份官方中文版时补直链。
 追加到对应厂商的数据文件（`articlesOpenAI.ts` / `articlesAnthropic.ts` / `articlesGoogle.ts`）：
 - `titleZh`：准确、克制、工程味足的中文翻译标题；`titleEn` 保留英文原题。
 - `oneLiner`：1–2 句话讲清核心贡献与定位。

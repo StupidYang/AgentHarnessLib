@@ -83,6 +83,12 @@ export interface DeepDiveArticle {
   titleZh: string;
   url: string;
   officialZhUrl?: string;
+  licensedTranslation?: {
+    sourceUrl: string;
+    credit: string;
+    licenseName: string;
+    licenseFile: string;
+  };
   readingHtmlUrl?: string;
   extraUrl?: { label: string; url: string };
   mustRead?: boolean;

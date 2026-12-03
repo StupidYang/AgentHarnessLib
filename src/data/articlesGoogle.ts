@@ -222,4 +222,79 @@ export const GOOGLE_ARTICLES: DeepDiveArticle[] = [
     ],
     relatedLessonIds: ['multi-agent-and-harness2', 'what-is-harness'],
   },
+  {
+    id: 'google-adk-conversational-context',
+    vendor: 'google',
+    date: '2026.06',
+    sortOrder: 202606,
+    titleEn: 'Conversational Context: Session, State, and Memory',
+    titleZh: 'Google ADK：会话、状态与记忆',
+    url: 'https://adk.dev/sessions/',
+    licensedTranslation: {
+      sourceUrl: 'https://github.com/google/adk-docs/blob/ab05846d29bb7c0b72e52f96e4daccd365eb2695/docs/sessions/index.md',
+      credit: '原作：Google Agent Development Kit 文档贡献者。本站依据所链接版本翻译为简体中文，并将原版语言徽章改为文字。此译文不是 Google 官方中文版。',
+      licenseName: 'Apache License 2.0',
+      licenseFile: 'licenses/google-adk-docs-apache-2.0.txt',
+    },
+    difficulty: '入门',
+    readMinutes: 5,
+    tags: ['memory', 'context-engineering', 'protocol-runtime'],
+    oneLiner: '用一页官方文档分清聊天记录、当前会话的工作数据，以及供其他会话检索的长期信息。',
+    keyTakeaways: ['先为每类数据定作用域，再选存储介质。', '审计事件历史与当前状态不是一回事。', '验证持久性时不要用进程内实现代替真实存储。'],
+    sections: [
+      {
+        heading: '会话上下文',
+        body: [
+          'ADK 支持：Python、TypeScript、Go、Java、Kotlin（v0.1.0）。',
+          '要让多轮对话有意义，Agent 必须理解上下文。就像人一样，它需要记得之前说过什么、做过什么，才能把对话接下去，避免重复。Agent Development Kit（ADK）通过 `Session`、`State` 和 `Memory` 提供了结构化的上下文管理方式。',
+        ],
+      },
+      {
+        heading: '核心概念',
+        body: ['你与 Agent 的不同对话可以看作彼此独立的**会话线程**，它们也可能用到**长期积累的知识**。'],
+        bullets: [
+          '**1. `Session`：当前会话线程。** 它表示用户与你的 Agent 系统之间一段持续进行的独立交互。它按时间顺序保存这次交互中的消息与 Agent 的动作，这些记录称为 `Events`。`Session` 也能保存只在这段对话期间有用的临时数据，即 `State`。',
+          '**2. `State`（`session.state`）：当前对话中的数据。** 这类数据保存在某个 `Session` 中，用来管理仅与当前活跃会话线程相关的信息。例如，在这次聊天中加入购物车的商品，或者只在这次会话里提过的用户偏好。',
+          '**3. `Memory`：可搜索的跨会话信息。** 它是一处信息存储，可以覆盖多段过去的会话，也可以包含外部数据源的资料。Agent 可以搜索这个知识库，找回超出眼前对话范围的信息或上下文。',
+        ],
+      },
+      {
+        heading: '用服务管理上下文',
+        body: ['ADK 提供了相应的服务来管理这些概念。'],
+        bullets: [
+          '**1. `SessionService`：管理各个会话线程（`Session` 对象）。** 它负责单个 `Session` 的整个生命周期：创建、读取、更新（追加 `Events`、修改 `State`）和删除。',
+          '**2. `MemoryService`：管理长期知识库（`Memory`）。** 它负责将信息写入长期存储，这些信息往往来自已结束的 `Session`；也提供按查询搜索已存知识的方法。',
+          '**实现方式。** ADK 对 `SessionService` 和 `MemoryService` 都提供了不同实现，便于按应用需要选择存储后端。两类服务都有专用于本地测试和快速开发的内存实现。请注意：使用这些内存实现保存的会话、状态或长期知识，会在应用重启时全部丢失。如果需要超出本地测试的持久化和扩展能力，ADK 也提供云端与数据库服务选项。',
+        ],
+      },
+      {
+        heading: '小结',
+        body: [],
+        bullets: [
+          '**`Session` 与 `State`** 面向眼前的交互：它们关注单个活跃会话的历史和数据，主要由 `SessionService` 管理。',
+          '**`Memory`** 面向过去与外部信息：它是一个可以跨会话的可搜索资料库，由 `MemoryService` 管理。',
+        ],
+      },
+      {
+        heading: '接下来读什么？',
+        body: ['在接下来的小节里，我们会进一步了解这些组件。'],
+        bullets: [
+          '**`Session`：**理解它的结构和 `Events`。',
+          '**`State`：**如何有效读取、写入并管理某次会话的数据。',
+          '**`SessionService`：**如何为会话选择适合的存储后端。',
+          '**`MemoryService`：**探讨存储和检索更广泛上下文的选项。',
+        ],
+      },
+      {
+        heading: '理解这些概念的意义',
+        body: ['弄懂这些概念，是构建能应对复杂情况、保存状态，并能感知上下文的 Agent 的基础。'],
+      },
+    ],
+    engineeringChecklist: [
+      '用两次独立会话测试：第二次会话不会直接读到第一次的会话内状态。',
+      '用一组可追踪的合成数据检查：哪些字段进入长期记忆、由谁读取、如何删除。',
+      '在重启后验证持久实现能恢复事件和状态；为内存实现单独写一个数据丢失的测试。',
+    ],
+    relatedLessonIds: ['context-engineering', 'memory-and-long-running'],
+  },
 ];

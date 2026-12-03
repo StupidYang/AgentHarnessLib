@@ -70,6 +70,7 @@ export const LibraryPage: React.FC<Props> = ({
     const completionKey = `article:${selectedArticle.id}`;
     const isDone = completedIds.has(completionKey);
     const vMeta = VENDOR_META[selectedArticle.vendor];
+    const translation = selectedArticle.licensedTranslation;
 
     return (
       <div>
@@ -125,6 +126,9 @@ export const LibraryPage: React.FC<Props> = ({
             原文标题：{selectedArticle.titleEn}
           </div>
           <ArticleLinks article={selectedArticle} showCompanion />
+          <p style={{ color: 'var(--text-secondary)', fontSize: 13.5 }}>
+            {translation ? '站内全文译文 · 非官方中文版' : '本站中文导读 · 非全文译文'}
+          </p>
 
           <p style={{ fontSize: 15.5, color: 'var(--text)', lineHeight: 1.8 }}>
             {selectedArticle.oneLiner}
@@ -133,7 +137,7 @@ export const LibraryPage: React.FC<Props> = ({
           {/* Key Takeaways Box */}
           <div className="callout callout-insight" style={{ marginTop: 18 }}>
             <div className="callout-title" style={{ color: 'var(--accent)' }}>
-              <Sparkles size={15} /> 核心要点速览（3 分钟抓重点）
+              <Sparkles size={15} /> {translation ? '本站阅读提示（非译文）' : '核心要点速览'}
             </div>
             <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
               {selectedArticle.keyTakeaways.map((kt, idx) => (
@@ -153,7 +157,19 @@ export const LibraryPage: React.FC<Props> = ({
             />
           )}
 
-          {/* Deep Dive Sections */}
+          {translation && (
+            <section className="callout callout-insight" aria-label="译文来源与许可">
+              <h2>授权全文译文</h2>
+              <p>{translation.credit}</p>
+              <div className="article-links">
+                <a href={translation.sourceUrl} target="_blank" rel="noopener noreferrer">查看译文所据原文版本</a>
+                <a href={`${import.meta.env.BASE_URL}${translation.licenseFile}`} target="_blank" rel="noopener noreferrer">
+                  {translation.licenseName} 许可全文
+                </a>
+              </div>
+            </section>
+          )}
+          {/* Article text */}
           {selectedArticle.sections.map((sec) => (
             <section key={sec.heading}>
               <h3>{sec.heading}</h3>
@@ -190,7 +206,7 @@ export const LibraryPage: React.FC<Props> = ({
           {/* Engineering Checklist */}
           <div className="callout callout-practice" style={{ marginTop: 24 }}>
             <div className="callout-title" style={{ color: 'var(--ok-text)' }}>
-              <CheckCircle2 size={15} /> 工程落地自查清单（Checklist）
+              <CheckCircle2 size={15} /> {translation ? '本站工程自查（非译文）' : '工程落地自查清单（Checklist）'}
             </div>
             <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>
               {selectedArticle.engineeringChecklist.map((item, idx) => (
@@ -236,7 +252,7 @@ export const LibraryPage: React.FC<Props> = ({
         <div>
           <h2>OpenAI · Anthropic · Google 文献中文精讲库（共 {ALL_ARTICLES.length} 篇）</h2>
           <p>
-            有官方中文版就点「官方中文」；否则用「用浏览器读中文」查看整页翻译方法。「中文导读」是本站解读，不是全文译本。
+            「站内全文译文」附原文版本及许可；「官方中文」链接到发布方中文版；「中文导读」是本站解读，不是全文译本。未提供译文时，也可打开原文使用浏览器翻译。
           </p>
         </div>
       </div>

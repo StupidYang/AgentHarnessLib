@@ -10,19 +10,20 @@ export function ArticleLinks({
   onOpen?: () => void;
   showCompanion?: boolean;
 }) {
+  const readingLabel = article.licensedTranslation ? '站内全文译文' : '中文导读';
   return (
     <div className="article-links">
       {onOpen && (
         <button
           type="button"
           className="btn-secondary article-link"
-          aria-label={`中文导读：${article.titleZh}`}
+          aria-label={`${readingLabel}：${article.titleZh}`}
           onClick={(event) => {
             event.stopPropagation();
             onOpen();
           }}
         >
-          中文导读 <ArrowRight size={14} aria-hidden="true" />
+          {readingLabel} <ArrowRight size={14} aria-hidden="true" />
         </button>
       )}
       <a
@@ -46,7 +47,7 @@ export function ArticleLinks({
         >
           <Languages size={14} aria-hidden="true" /> 官方中文
         </a>
-      ) : (
+      ) : !article.licensedTranslation ? (
         <details onClick={(event) => event.stopPropagation()}>
           <summary className="btn-secondary article-link" style={{ cursor: 'pointer' }}>
             <Languages size={14} aria-hidden="true" /> 用浏览器读中文
@@ -58,7 +59,7 @@ export function ArticleLinks({
             ，然后用浏览器地址栏的翻译按钮选「中文（简体）」。这是浏览器机翻，不是站内译本。
           </div>
         </details>
-      )}
+      ) : null}
       {showCompanion && article.extraUrl && (
         <a
           className="btn-secondary article-link"

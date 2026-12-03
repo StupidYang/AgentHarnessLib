@@ -72,6 +72,16 @@ for (const [expectedVendor, file] of articleFiles) {
       }
     }
 
+    if (block.includes('    licensedTranslation:')) {
+      const metadata = block.match(/\n    licensedTranslation: \{([\s\S]*?)\n    \},/)?.[1] ?? '';
+      const source = metadata.match(/sourceUrl: '(https:\/\/[^']+)'/)?.[1];
+      const license = metadata.match(/licenseFile: '(licenses\/[a-z0-9.-]+\.txt)'/)?.[1];
+      if (!source || !license || !fs.existsSync(path.join(root, 'public', license)) ||
+          !/credit: '[^']+'/.test(metadata) || !/licenseName: '[^']+'/.test(metadata)) {
+        fail(file + ': licensed translation "' + id + '" needs a source, attribution and published license');
+      }
+    }
+
     const sortMatch = block.match(/sortOrder: (\d+)/);
     if (!sortMatch || !/^202\d(0[1-9]|1[0-2])$/.test(sortMatch[1])) {
       fail(`${file}: article "${id}" has invalid sortOrder "${sortMatch?.[1]}" (expected YYYYMM)`);

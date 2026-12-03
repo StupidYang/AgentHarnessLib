@@ -500,4 +500,95 @@ export const ANTHROPIC_ARTICLES: DeepDiveArticle[] = [
     ],
     relatedLessonIds: ['what-is-harness', 'evals-and-verification'],
   },
+  {
+    id: 'anthropic-multi-agent-research',
+    vendor: 'anthropic',
+    date: '2025.06',
+    sortOrder: 202506,
+    titleEn: 'How we built our multi-agent research system',
+    titleZh: 'Anthropic Research：什么时候值得拆成多个研究 Agent',
+    url: 'https://www.anthropic.com/research/multi-agent-research-system',
+    difficulty: '进阶',
+    readMinutes: 7,
+    tags: ['multi-agent', 'tools-mcp', 'long-running', 'evals-observability'],
+    oneLiner: '多个 Agent 的优势在于并行探索独立问题，不在于让同一个问题多想几次。真正的工程成本在分工、收口与恢复。',
+    keyTakeaways: ['把并行用在可以独立查证的子问题上。', '内部评测的领先幅度不能外推为通用提效。', '要能回到原始证据，不要只保留主 Agent 的二次概括。'],
+    sections: [
+      {
+        heading: '从任务结构决定拆不拆',
+        body: [
+          '文章描述了主 Agent 统筹、多个子 Agent 分头研究、最后汇总证据的设计。适合按来源或问题分块、各块能先独立推进的项目。若下一步高度依赖上一步的输出，并行会把省下的时间花在等待或返工上。',
+          '本站示例：比较三个框架时可按厂商拆，约定每个子任务交付版本、依据与未证实项；若只需核对一种 API 参数，先用单 Agent。',
+        ],
+      },
+      {
+        heading: '不要拿内部跑分做预算承诺',
+        body: [
+          '文中报告的是特定模型组合下的内部研究评测，不是任何业务都能复现的提升。增加搜索分支往往也会增加 token 与调用次数。应比较单 Agent 与并行版本在同一批题上的完整性、错误引用、成本与耗时，而不是只挑一份最漂亮的结果。',
+        ],
+      },
+      {
+        heading: '用两次故障检验汇总层',
+        body: [
+          '原文将长程可靠性和证据交付作为独立问题。本站建议先用两种可复现的故障试验：一个子任务超时，另一个交回了只能支持一半结论的引文。汇总层应标明缺口、保留可用结果，同时允许按原任务标识重试而不是重跑所有分支。',
+        ],
+      },
+    ],
+    engineeringChecklist: [
+      '给每个子任务明确边界、证据格式、停机条件和成本预算。',
+      '抽查最终陈述能否追溯到原文，而不是只到另一段模型摘要。',
+      '在相同任务集上先对比单 Agent；加入超时、重复来源、部分失败三种回归。',
+    ],
+    relatedLessonIds: ['multi-agent-and-harness2', 'background-tasks', 'evals-and-verification'],
+  },
+  {
+    id: 'anthropic-managed-workflow-runs',
+    vendor: 'anthropic',
+    date: '官方文档 · 2026.12 核对',
+    sortOrder: 202612,
+    titleEn: 'Workflow runs',
+    titleZh: 'Claude Managed Agents：工作流跑完，不等于业务验收通过',
+    url: 'https://platform.claude.com/docs/en/managed-agents/workflow-runs',
+    officialZhUrl: 'https://platform.claude.com/docs/zh-CN/managed-agents/workflow-runs',
+    difficulty: '进阶',
+    readMinutes: 6,
+    tags: ['multi-agent', 'long-running', 'evals-observability', 'protocol-runtime'],
+    oneLiner: '拿官方 Beta 文档做对照，分清运行事件、阶段进度和应用自己的业务验收。',
+    keyTakeaways: [
+      '动态工作流由 Agent 编写，启动前没有默认审批步骤。',
+      '阶段结束和运行完成都不能替代业务验收。',
+      '工作流事件可从会话读取，不会单独触发 webhook。',
+    ],
+    sections: [
+      {
+        heading: '界面要显示两种状态',
+        body: [
+          '一列显示执行器状态：是否还在跑、暂停还是已结束。另一列显示应用验收：必须产出哪些材料、哪些已核验、哪些缺失。官方文档举出的情况是，工作流可以自行处理某个子 Agent 的失败，整体仍返回 `completed`。所以不能让绿灯只取决于执行器。',
+        ],
+      },
+      {
+        heading: '进度是事件推导结果，不是流程定义',
+        body: [
+          '阶段开始、结束和运行结束是不同的信号；恢复时读会话事件，不假设通知一定完整，也不要把阶段名当数据库主键。应用若有经审批的工作流版本，应维护自己的节点标识和验收记录。',
+        ],
+      },
+      {
+        heading: '给恢复功能出一道题',
+        body: [
+          '本站样例：两个子任务各应交一份文件，第二个重试后仍失败，运行返回完成。断开再连上会话，并让重复事件进入系统。正确结果是文件一保留，文件二缺失，待补而不通过，任何自动通知最多产生一次。',
+        ],
+      },
+    ],
+    engineeringChecklist: [
+      '需要先审后跑时，在产品层保留独立审批和版本，不把提示词当权限保证。',
+      '检查断线续读、重复事件与已结束但缺产物三条验收路径。',
+      'Beta 行为以官方文档和目标环境为准，先用非敏感合成任务验证。',
+    ],
+    relatedLessonIds: [
+      'agent-loop-protocol',
+      'background-tasks',
+      'multi-agent-and-harness2',
+      'evals-and-verification',
+    ],
+  },
 ];
