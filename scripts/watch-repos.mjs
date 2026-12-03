@@ -2,86 +2,118 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * Lightweight GitHub radar script (zero external deps, Node 20+).
- * Scans watch/repos.json for latest releases & recent non-trivial commits,
- * then writes watch/radar-latest.md for selecting high-value teardown candidates.
+ * Zero-dependency GitHub evolution radar & liveness auditor (Node 20+).
+ * - Uses GitHub Atom feeds (commits.atom) by default so it never hits the 60 req/hr unauthenticated API limit.
+ * - Flags any repo with >90 days since last commit as STALE (candidate for eviction).
+ * - Writes watch/radar-latest.md for picking fresh high-signal teardown tasks.
  *
  * Usage:
- *   GITHUB_TOKEN=ghp_... node scripts/watch-repos.mjs
+ *   npm run watch:repos
  */
 
 const root = process.cwd();
-const configPath = path.join(root, 'watch/repos.json');
-const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-
-const token = process.env.GITHUB_TOKEN;
-const headers = {
-  Accept: 'application/vnd.github+json',
-  'User-Agent': 'AgentHarnessLib-Radar/1.0',
-  ...(token ? { Authorization: `Bearer ${token}` } : {}),
-};
+const config = JSON.parse(fs.readFileSync(path.join(root, 'watch/repos.json'), 'utf8'));
+const hotMaxDays = config.livenessPolicy?.hotMaxDays ?? 14;
+const staleAfterDays = config.livenessPolicy?.staleAfterDays ?? 90;
 
 const NOISE_RE = /^(chore(\(deps\))?|build\(deps\)|bump|docs?:|typo|style:|ci:|merge pull request|revert)/i;
-const SIGNAL_RE = /\b(compact|compaction|memory|memories|dream|subagent|agent|sandbox|approval|hook|mcp|cache|kv|rollout|session|retrieval|rag|lsp|graph|handoff|protocol)\b/i;
+const SIGNAL_RE = /\b(compact|compaction|context|memory|memories|dream|wiki|skill|evolv|subagent|worker|team|leader|swarm|agent|sandbox|approval|hook|mcp|cache|kv|rollout|session|retrieval|rag|lsp|graph|handoff|protocol|gateway|secret|knowledge)\b/i;
 
-async function ghJson(url) {
-  const res = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
-  if (!res.ok) return { error: `HTTP ${res.status}` };
-  return res.json();
+function decodeXml(s) {
+  return s
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
 }
 
-const report = [];
-const now = new Date().toISOString().slice(0, 10);
-const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+function parseAtomEntries(xml) {
+  const entries = [];
+  for (const m of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
+    const block = m[1];
+    const id = block.match(/<id>([^<]+)<\/id>/)?.[1] ?? '';
+    const sha = id.split('/').pop() ?? '';
+    const updated = block.match(/<updated>([^<]+)<\/updated>/)?.[1] ?? '';
+    const titleRaw = block.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '';
+    const link = block.match(/<link[^>]+href="([^"]+)"/)?.[1] ?? '';
+    const title = decodeXml(titleRaw.trim().replace(/\s+/g, ' '));
+    entries.push({
+      sha: sha.slice(0, 7),
+      fullSha: sha,
+      date: updated.slice(0, 10),
+      updatedAt: updated,
+      title,
+      url: link,
+    });
+  }
+  return entries;
+}
 
-for (const entry of config.repos) {
-  const { repo, track, subsystems } = entry;
-  const [releases, commits] = await Promise.all([
-    ghJson(`https://api.github.com/repos/${repo}/releases?per_page=2`),
-    ghJson(`https://api.github.com/repos/${repo}/commits?since=${encodeURIComponent(since)}&per_page=20`),
-  ]);
+const nowMs = Date.now();
+const nowDate = new Date(nowMs).toISOString().slice(0, 10);
 
-  const latestRelease = Array.isArray(releases) && releases[0]
-    ? { tag: releases[0].tag_name, date: releases[0].published_at?.slice(0, 10), url: releases[0].html_url }
-    : null;
-
-  const notableCommits = Array.isArray(commits)
-    ? commits
-        .map((c) => ({
-          sha: c.sha?.slice(0, 7),
-          fullSha: c.sha,
-          date: c.commit?.author?.date?.slice(0, 10),
-          title: (c.commit?.message || '').split('\n')[0],
-          url: c.html_url,
-        }))
+const results = await Promise.all(
+  config.repos.map(async (entry) => {
+    try {
+      const res = await fetch(`https://github.com/${entry.repo}/commits.atom`, {
+        headers: { 'User-Agent': 'AgentHarnessLib-Radar/2.0' },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!res.ok) return { ...entry, error: `HTTP ${res.status}`, entries: [] };
+      const xml = await res.text();
+      const entries = parseAtomEntries(xml);
+      const latest = entries[0];
+      const daysAgo = latest?.updatedAt
+        ? Math.max(0, Math.floor((nowMs - Date.parse(latest.updatedAt)) / 86400000))
+        : 9999;
+      const status =
+        daysAgo > staleAfterDays ? 'STALE' : daysAgo <= hotMaxDays ? 'HOT' : 'WATCH';
+      const notable = entries
         .filter((c) => c.title && !NOISE_RE.test(c.title) && SIGNAL_RE.test(c.title))
-        .slice(0, 5)
-    : [];
+        .slice(0, 5);
+      return { ...entry, latest, daysAgo, status, notable };
+    } catch (err) {
+      return { ...entry, error: err.message, entries: [] };
+    }
+  })
+);
 
-  report.push({ repo, track, subsystems, latestRelease, notableCommits });
-}
+const hotCount = results.filter((r) => r.status === 'HOT').length;
+const staleRepos = results.filter((r) => r.status === 'STALE');
 
 const lines = [
-  `# GitHub 演进雷达简报（${now}，近 14 天）`,
+  `# GitHub 演进雷达与活跃度验活简报（${nowDate}）`,
   '',
-  '自动扫描 `watch/repos.json` 中 15 个前沿仓库的新版本与子系统相关提交。',
+  `- 扫描仓库：**${results.length}** 个 | 🔥 高频活跃（≤${hotMaxDays}天）：**${hotCount}** | 🗑️ 建议淘汰（>${staleAfterDays}天无提交）：**${staleRepos.length}**`,
+  '- 数据源：GitHub `commits.atom`（免 Token 不限流，按最近提交日期实时验活）。',
   '',
+  '| 仓库 | 赛道 | 活跃度 | 最近提交 | 最新 HEAD |',
+  '| --- | --- | --- | --- | --- |',
 ];
 
-for (const item of report) {
-  lines.push(`## ${item.repo} (${item.track})`);
-  if (item.latestRelease) {
-    lines.push(`- 最新 Release：[\`${item.latestRelease.tag}\`](${item.latestRelease.url}) (${item.latestRelease.date})`);
-  }
-  if (item.notableCommits.length === 0) {
-    lines.push('- 近 14 天暂无命中核心子系统关键词的提交（或接口受限）。');
+for (const r of results) {
+  if (r.error) {
+    lines.push(`| \`${r.repo}\` | ${r.track} | ⚠️ ${r.error} | — | — |`);
   } else {
-    for (const c of item.notableCommits) {
-      lines.push(`- [\`${c.sha}\`](${c.url}) (${c.date}) ${c.title}`);
-    }
+    const badge = r.status === 'HOT' ? `🔥 HOT (${r.daysAgo}d)` : r.status === 'WATCH' ? `🟡 WATCH (${r.daysAgo}d)` : `🗑️ STALE (${r.daysAgo}d)`;
+    const head = r.latest ? `[\`${r.latest.sha}\`](${r.latest.url})` : '—';
+    lines.push(`| \`${r.repo}\` | ${r.track} | ${badge} | ${r.latest?.date ?? '—'} | ${head} |`);
+  }
+}
+
+lines.push('', '---', '', '## 近期命中核心子系统关键词的高价值提交', '');
+
+for (const r of results) {
+  if (r.error || !r.notable?.length) continue;
+  lines.push(`### ${r.repo}（${r.track}）`);
+  for (const c of r.notable) {
+    lines.push(`- [\`${c.sha}\`](${c.url}) (${c.date}) ${c.title}`);
   }
   lines.push('');
 }
 
 fs.writeFileSync(path.join(root, 'watch/radar-latest.md'), lines.join('\n'), 'utf8');
-console.log(`✅ Radar report written to watch/radar-latest.md (${report.length} repos scanned).`);
+console.log(
+  `✅ Radar complete: ${results.length} repos scanned (${hotCount} HOT, ${staleRepos.length} STALE) -> watch/radar-latest.md`
+);

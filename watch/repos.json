@@ -1,5 +1,10 @@
 {
   "updatedAt": "2026-12-03",
+  "livenessPolicy": {
+    "hotMaxDays": 14,
+    "staleAfterDays": 90,
+    "rule": "超过 90 天无实质提交的仓库自动标记为 STALE 并从高频拆解优先级中淘汰"
+  },
   "repos": [
     {
       "repo": "openai/codex",
@@ -37,60 +42,81 @@
       "pathPrefixes": ["packages/core/src/core", "packages/core/src/tools", "packages/core/src/mcp"]
     },
     {
-      "repo": "earendil-works/pi",
+      "repo": "badlogic/pi-mono",
       "track": "harness",
       "language": "TypeScript",
       "subsystems": ["runtime-protocol"],
       "pathPrefixes": ["packages/agent", "packages/coding-agent"]
     },
     {
-      "repo": "letta-ai/letta",
-      "track": "memory",
+      "repo": "volcengine/OpenViking",
+      "track": "memory-context",
       "language": "Python",
-      "subsystems": ["memory"],
-      "pathPrefixes": ["letta/agents", "letta/memory", "letta/services"]
+      "subsystems": ["memory", "compaction", "retrieval"],
+      "pathPrefixes": ["openviking", "gateway", "storage"]
     },
     {
-      "repo": "mem0ai/mem0",
-      "track": "memory",
+      "repo": "TencentCloud/TencentDB-Agent-Memory",
+      "track": "memory-context",
       "language": "Python",
-      "subsystems": ["memory"],
-      "pathPrefixes": ["mem0/memory", "mem0/graphs"]
+      "subsystems": ["memory", "retrieval"],
+      "pathPrefixes": ["src", "proxy", "memory", "code_graph"]
     },
     {
       "repo": "getzep/graphiti",
-      "track": "memory",
+      "track": "memory-context",
       "language": "Python",
       "subsystems": ["memory", "retrieval"],
       "pathPrefixes": ["graphiti_core"]
     },
     {
+      "repo": "mem0ai/mem0",
+      "track": "memory-context",
+      "language": "Python",
+      "subsystems": ["memory"],
+      "pathPrefixes": ["mem0/memory", "mem0/graphs"]
+    },
+    {
+      "repo": "ultracontext/ultracontext",
+      "track": "memory-context",
+      "language": "TypeScript",
+      "subsystems": ["compaction", "memory"],
+      "pathPrefixes": ["packages", "src"]
+    },
+    {
       "repo": "NousResearch/hermes-agent",
-      "track": "memory",
+      "track": "self-evolution",
       "language": "Python",
       "subsystems": ["memory", "runtime-protocol"],
       "pathPrefixes": ["memory", "skills", "trajectories"]
     },
     {
-      "repo": "oraios/serena",
-      "track": "retrieval",
-      "language": "Python",
-      "subsystems": ["retrieval"],
-      "pathPrefixes": ["src/serena/tools", "src/solidlsp"]
+      "repo": "openclaw/openclaw",
+      "track": "self-evolution",
+      "language": "TypeScript",
+      "subsystems": ["memory", "subagent", "runtime-protocol"],
+      "pathPrefixes": ["src/agents", "src/skills", "src/sessions", "src/memory"]
     },
     {
-      "repo": "topoteretes/cognee",
-      "track": "retrieval",
+      "repo": "google-research/harness2",
+      "track": "self-evolution",
       "language": "Python",
-      "subsystems": ["retrieval", "memory"],
-      "pathPrefixes": ["cognee/modules/retrieval", "cognee/tasks"]
+      "subsystems": ["runtime-protocol", "subagent"],
+      "pathPrefixes": ["harness2", "src"]
     },
     {
-      "repo": "hq-bench/repo-premium",
-      "track": "retrieval",
+      "repo": "bytedance/deer-flow",
+      "track": "multi-agent",
       "language": "Python",
-      "subsystems": ["retrieval"],
-      "pathPrefixes": ["src", "eval"]
+      "subsystems": ["subagent", "memory", "sandbox"],
+      "pathPrefixes": ["src/agents", "src/memory", "src/sandbox", "src/graph"]
+    },
+    {
+      "repo": "agentscope-ai/AgentTeams",
+      "track": "multi-agent",
+      "language": "Python",
+      "subsystems": ["subagent", "runtime-protocol"],
+      "pathPrefixes": ["src", "agentteams"]
     },
     {
       "repo": "google/adk-python",
@@ -112,6 +138,27 @@
       "language": "Python",
       "subsystems": ["runtime-protocol", "memory"],
       "pathPrefixes": ["examples", "hooks", "specs"]
+    },
+    {
+      "repo": "agno-agi/agno",
+      "track": "multi-agent",
+      "language": "Python",
+      "subsystems": ["subagent", "memory", "runtime-protocol"],
+      "pathPrefixes": ["libs/agno/agno/team", "libs/agno/agno/memory", "libs/agno/agno/agent"]
+    },
+    {
+      "repo": "oraios/serena",
+      "track": "retrieval",
+      "language": "Python",
+      "subsystems": ["retrieval"],
+      "pathPrefixes": ["src/serena/tools", "src/solidlsp"]
+    },
+    {
+      "repo": "topoteretes/cognee",
+      "track": "retrieval",
+      "language": "Python",
+      "subsystems": ["retrieval", "memory"],
+      "pathPrefixes": ["cognee/modules/retrieval", "cognee/tasks"]
     }
   ]
 }
