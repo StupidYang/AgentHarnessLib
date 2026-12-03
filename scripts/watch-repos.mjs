@@ -114,6 +114,37 @@ for (const r of results) {
 }
 
 fs.writeFileSync(path.join(root, 'watch/radar-latest.md'), lines.join('\n'), 'utf8');
+
+const snapshot = {
+  generatedAt: nowDate,
+  hotMaxDays,
+  staleAfterDays,
+  repos: results.map((r) => ({
+    repo: r.repo,
+    track: r.track,
+    language: r.language,
+    subsystems: r.subsystems,
+    status: r.error ? 'ERROR' : r.status,
+    daysAgo: r.daysAgo ?? null,
+    latestDate: r.latest?.date ?? null,
+    latestSha: r.latest?.sha ?? null,
+    latestUrl: r.latest?.url ?? null,
+    latestTitle: r.latest?.title ?? null,
+    notable: (r.notable ?? []).slice(0, 3).map((c) => ({
+      sha: c.sha,
+      date: c.date,
+      title: c.title,
+      url: c.url,
+    })),
+  })),
+};
+
+fs.writeFileSync(
+  path.join(root, 'src/data/radarSnapshot.json'),
+  JSON.stringify(snapshot, null, 2) + '\n',
+  'utf8'
+);
+
 console.log(
-  `✅ Radar complete: ${results.length} repos scanned (${hotCount} HOT, ${staleRepos.length} STALE) -> watch/radar-latest.md`
+  `✅ Radar complete: ${results.length} repos scanned (${hotCount} HOT, ${staleRepos.length} STALE) -> watch/radar-latest.md & src/data/radarSnapshot.json`
 );

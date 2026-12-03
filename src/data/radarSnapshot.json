@@ -1,0 +1,665 @@
+{
+  "generatedAt": "2026-12-03",
+  "hotMaxDays": 14,
+  "staleAfterDays": 90,
+  "repos": [
+    {
+      "repo": "openai/codex",
+      "track": "harness",
+      "language": "Rust",
+      "subsystems": [
+        "compaction",
+        "memory",
+        "subagent",
+        "runtime-protocol",
+        "sandbox"
+      ],
+      "status": "HOT",
+      "daysAgo": 0,
+      "latestDate": "2026-12-03",
+      "latestSha": "ec746e0",
+      "latestUrl": "https://github.com/openai/codex/commit/ec746e0366ab26dae37f3a24d46fc081238e4c05",
+      "latestTitle": "Preserve model-facing ID aliases across workers and forks (#65438)",
+      "notable": [
+        {
+          "sha": "081295b",
+          "date": "2026-12-03",
+          "title": "Preserve accepted assistant output metadata in rollout traces (#65420)",
+          "url": "https://github.com/openai/codex/commit/081295be9d4f8733980d003ed84ec17b47834d8b"
+        },
+        {
+          "sha": "9a7a729",
+          "date": "2026-12-03",
+          "title": "Expose realtime input origin to MCP tool lifecycle hooks (#65370)",
+          "url": "https://github.com/openai/codex/commit/9a7a72906e37b12b40e1a2d7b9360242faeac56a"
+        },
+        {
+          "sha": "5b3615f",
+          "date": "2026-12-02",
+          "title": "Use `mcp` as a `--strict-config` rejection example (#65355)",
+          "url": "https://github.com/openai/codex/commit/5b3615f1fec4897a351e6b41fd64ec791ea0addb"
+        }
+      ]
+    },
+    {
+      "repo": "anomalyco/opencode",
+      "track": "harness",
+      "language": "TypeScript",
+      "subsystems": [
+        "subagent",
+        "runtime-protocol",
+        "compaction",
+        "sandbox"
+      ],
+      "status": "HOT",
+      "daysAgo": 0,
+      "latestDate": "2026-12-03",
+      "latestSha": "fc0e682",
+      "latestUrl": "https://github.com/anomalyco/opencode/commit/fc0e68285091acd827ea3735f980987ee61cc87e",
+      "latestTitle": "fix(data): keep header links reachable and show all ten rows on 4:5 r…",
+      "notable": [
+        {
+          "sha": "1a8580d",
+          "date": "2026-12-03",
+          "title": "refactor(core): fold MCP retained tools and retry into McpLifecycle A…",
+          "url": "https://github.com/anomalyco/opencode/commit/1a8580d778bd8ebadd12a66ee0c36790b87ebadb"
+        },
+        {
+          "sha": "b6eedbd",
+          "date": "2026-12-03",
+          "title": "fix(core): revive dropped MCP servers when opening event subscription…",
+          "url": "https://github.com/anomalyco/opencode/commit/b6eedbdcc2cd30f4b528c0ba2e44aab7c246cb12"
+        },
+        {
+          "sha": "650650e",
+          "date": "2026-12-03",
+          "title": "fix(core): drop stale MCP tools on credential change and recover need…",
+          "url": "https://github.com/anomalyco/opencode/commit/650650ecd66b414751d0d33ecf86b503d41a11f0"
+        }
+      ]
+    },
+    {
+      "repo": "deepseek-ai/deepseek-harness",
+      "track": "harness",
+      "language": "TypeScript",
+      "subsystems": [
+        "compaction",
+        "runtime-protocol",
+        "sandbox"
+      ],
+      "status": "HOT",
+      "daysAgo": 4,
+      "latestDate": "2026-11-28",
+      "latestSha": "841f76d",
+      "latestUrl": "https://github.com/deepseek-ai/deepseek-harness/commit/841f76d3c51966375ebed9b25512ebce4ac02079",
+      "latestTitle": "Merge pull request #9462 from deepseek-harness/worktree-release-dsh-0…",
+      "notable": []
+    },
+    {
+      "repo": "google-gemini/gemini-cli",
+      "track": "harness",
+      "language": "TypeScript",
+      "subsystems": [
+        "compaction",
+        "runtime-protocol",
+        "sandbox"
+      ],
+      "status": "HOT",
+      "daysAgo": 1,
+      "latestDate": "2026-12-02",
+      "latestSha": "d2d10b9",
+      "latestUrl": "https://github.com/google-gemini/gemini-cli/commit/d2d10b90a3213704c77c31b58cbb5669cfdadecd",
+      "latestTitle": "fix(core): add a time limit to web search and stop retries on abort (…",
+      "notable": [
+        {
+          "sha": "e98c23e",
+          "date": "2026-12-01",
+          "title": "fix(acp): implement session/close and advertise capability (#30568)",
+          "url": "https://github.com/google-gemini/gemini-cli/commit/e98c23e8a77afc4fea24b014a37a8d38d4483169"
+        },
+        {
+          "sha": "08e9a20",
+          "date": "2026-11-24",
+          "title": "fix(core): normalize hook command names with leading environment vari…",
+          "url": "https://github.com/google-gemini/gemini-cli/commit/08e9a20f749aefcbda38622ac757899c3d6216e0"
+        },
+        {
+          "sha": "eecccfc",
+          "date": "2026-11-20",
+          "title": "fix(cli): resume most recently active session instead of most recentl…",
+          "url": "https://github.com/google-gemini/gemini-cli/commit/eecccfcd5aff25de5e78135ca20f7abe3f566955"
+        }
+      ]
+    },
+    {
+      "repo": "badlogic/pi-mono",
+      "track": "harness",
+      "language": "TypeScript",
+      "subsystems": [
+        "runtime-protocol"
+      ],
+      "status": "HOT",
+      "daysAgo": 0,
+      "latestDate": "2026-12-03",
+      "latestSha": "a67fa4f",
+      "latestUrl": "https://github.com/earendil-works/pi/commit/a67fa4f204e26272ac3c495eb1b9f1403f2c267e",
+      "latestTitle": "fix(coding-agent): compare resolved paths in the clone-in-another-cwd…",
+      "notable": [
+        {
+          "sha": "a67fa4f",
+          "date": "2026-12-03",
+          "title": "fix(coding-agent): compare resolved paths in the clone-in-another-cwd…",
+          "url": "https://github.com/earendil-works/pi/commit/a67fa4f204e26272ac3c495eb1b9f1403f2c267e"
+        },
+        {
+          "sha": "f6b8d97",
+          "date": "2026-12-03",
+          "title": "feat(ai,coding-agent): add OpenCode Zen and Go decision models",
+          "url": "https://github.com/earendil-works/pi/commit/f6b8d974f4e973a31f6aa2eda91112367d282cf9"
+        },
+        {
+          "sha": "3a3b724",
+          "date": "2026-12-03",
+          "title": "feat(p3-mac): host bridge protocol v1 (ERNDL-1474): the app answers e…",
+          "url": "https://github.com/earendil-works/pi/commit/3a3b72451887e44b7d079ddf5c1d32d509652e9b"
+        }
+      ]
+    },
+    {
+      "repo": "volcengine/OpenViking",
+      "track": "memory-context",
+      "language": "Python",
+      "subsystems": [
+        "memory",
+        "compaction",
+        "retrieval"
+      ],
+      "status": "HOT",
+      "daysAgo": 0,
+      "latestDate": "2026-12-03",
+      "latestSha": "1c69536",
+      "latestUrl": "https://github.com/volcengine/OpenViking/commit/1c6953648ab33a9011742fe0aa89b99f2918af2b",
+      "latestTitle": "Feature/upgrade live context (#8817)",
+      "notable": [
+        {
+          "sha": "1c69536",
+          "date": "2026-12-03",
+          "title": "Feature/upgrade live context (#8817)",
+          "url": "https://github.com/volcengine/OpenViking/commit/1c6953648ab33a9011742fe0aa89b99f2918af2b"
+        },
+        {
+          "sha": "7783a76",
+          "date": "2026-12-03",
+          "title": "feat(studio): show secret sealing in the gateway request log (#8741)",
+          "url": "https://github.com/volcengine/OpenViking/commit/7783a7603ca4db583f1cbfd516aa847ab6491844"
+        },
+        {
+          "sha": "2d4e2c4",
+          "date": "2026-12-03",
+          "title": "feat(agent-hook-plugin): add a GitHub Copilot host on the shared flow…",
+          "url": "https://github.com/volcengine/OpenViking/commit/2d4e2c4823c038681ed0f517de0cb9dc418f1a5c"
+        }
+      ]
+    },
+    {
+      "repo": "TencentCloud/TencentDB-Agent-Memory",
+      "track": "memory-context",
+      "language": "Python",
+      "subsystems": [
+        "memory",
+        "retrieval"
+      ],
+      "status": "HOT",
+      "daysAgo": 0,
+      "latestDate": "2026-12-02",
+      "latestSha": "b388ad7",
+      "latestUrl": "https://github.com/TencentCloud/TencentDB-Agent-Memory/commit/b388ad7da4080b0edf1ea26276b0b3727b0ead49",
+      "latestTitle": "chore: stats.json 定时刷新补齐社区数据（贡献者/讨论/Agent/Issue/PR）",
+      "notable": [
+        {
+          "sha": "afadb9a",
+          "date": "2026-10-28",
+          "title": "fix(memory-core): enforce agent and task read permissions",
+          "url": "https://github.com/TencentCloud/TencentDB-Agent-Memory/commit/afadb9aade42e524a350fcb38a2092f56b77c7c1"
+        }
+      ]
+    },
+    {
+      "repo": "getzep/graphiti",
+      "track": "memory-context",
+      "language": "Python",
+      "subsystems": [
+        "memory",
+        "retrieval"
+      ],
+      "status": "HOT",
+      "daysAgo": 1,
+      "latestDate": "2026-12-01",
+      "latestSha": "736cc2a",
+      "latestUrl": "https://github.com/getzep/graphiti/commit/736cc2a1bf96a375242c94d2642b5ecb1b1fe1e2",
+      "latestTitle": "test: check that the read gets the edge endpoints from the relationship",
+      "notable": []
+    },
+    {
+      "repo": "mem0ai/mem0",
+      "track": "memory-context",
+      "language": "Python",
+      "subsystems": [
+        "memory"
+      ],
+      "status": "HOT",
+      "daysAgo": 5,
+      "latestDate": "2026-11-27",
+      "latestSha": "cae3d8c",
+      "latestUrl": "https://github.com/mem0ai/mem0/commit/cae3d8cda89437863e047a311688d7f44cceef60",
+      "latestTitle": "fix(examples): clear zod CVE-2023-54404 from three example manifests …",
+      "notable": [
+        {
+          "sha": "753496c",
+          "date": "2026-10-30",
+          "title": "fix(memory): never re-create a deleted memory when update races delet…",
+          "url": "https://github.com/mem0ai/mem0/commit/753496cf1435d76c3a711f3af51303f7fdcb6420"
+        },
+        {
+          "sha": "d2b8432",
+          "date": "2026-10-30",
+          "title": "fix(ts): never re-create a deleted memory when update races delete (#…",
+          "url": "https://github.com/mem0ai/mem0/commit/d2b8432b772a5923ab5ba145cf1ae2a9f8b1c3f2"
+        }
+      ]
+    },
+    {
+      "repo": "ultracontext/ultracontext",
+      "track": "memory-context",
+      "language": "TypeScript",
+      "subsystems": [
+        "compaction",
+        "memory"
+      ],
+      "status": "WATCH",
+      "daysAgo": 49,
+      "latestDate": "2026-10-15",
+      "latestSha": "fb93eb8",
+      "latestUrl": "https://github.com/ultracontext/ultracontext/commit/fb93eb8d966f0b4119698b37ea524ff9144c4caf",
+      "latestTitle": "fix(parsers): don't use Codex item ids as session id (#43)",
+      "notable": [
+        {
+          "sha": "fb93eb8",
+          "date": "2026-10-15",
+          "title": "fix(parsers): don't use Codex item ids as session id (#43)",
+          "url": "https://github.com/ultracontext/ultracontext/commit/fb93eb8d966f0b4119698b37ea524ff9144c4caf"
+        },
+        {
+          "sha": "a87fcc2",
+          "date": "2026-04-20",
+          "title": "feat(cli): onboarding wizard — agent + project + capture prefs (#35)",
+          "url": "https://github.com/ultracontext/ultracontext/commit/a87fcc2e53586db0396ed3c11e4043d226cbff04"
+        },
+        {
+          "sha": "433d206",
+          "date": "2026-04-20",
+          "title": "feat: /switch — cross-agent session portability (#34)",
+          "url": "https://github.com/ultracontext/ultracontext/commit/433d20681ef875fbfd0827e0b7129cd01f4eef2e"
+        }
+      ]
+    },
+    {
+      "repo": "NousResearch/hermes-agent",
+      "track": "self-evolution",
+      "language": "Python",
+      "subsystems": [
+        "memory",
+        "runtime-protocol"
+      ],
+      "status": "HOT",
+      "daysAgo": 0,
+      "latestDate": "2026-12-03",
+      "latestSha": "5806558",
+      "latestUrl": "https://github.com/NousResearch/hermes-agent/commit/5806558e1c75b365a0b00ac7704161fd55bacc89",
+      "latestTitle": "test(docker): the re-seed race test waits on files, and lock-taking t…",
+      "notable": [
+        {
+          "sha": "7aaa16b",
+          "date": "2026-12-03",
+          "title": "refactor(gateway): one wait-for-pid-exit loop, on poll_until",
+          "url": "https://github.com/NousResearch/hermes-agent/commit/7aaa16b7fc2e62352895c7d3e09cfec44845e2c5"
+        },
+        {
+          "sha": "17607ae",
+          "date": "2026-12-03",
+          "title": "refactor(browser): wait for the sandbox DevTools port with poll_until",
+          "url": "https://github.com/NousResearch/hermes-agent/commit/17607ae4f60f4d89c0730b0da48f380769472e85"
+        }
+      ]
+    },
+    {
+      "repo": "openclaw/openclaw",
+      "track": "self-evolution",
+      "language": "TypeScript",
+      "subsystems": [
+        "memory",
+        "subagent",
+        "runtime-protocol"
+      ],
+      "status": "HOT",
+      "daysAgo": 0,
+      "latestDate": "2026-12-03",
+      "latestSha": "1ffe803",
+      "latestUrl": "https://github.com/openclaw/openclaw/commit/1ffe80364b43173ea063d06a6c01a797251c15f9",
+      "latestTitle": "fix: apply name-keyed Slack channel entries to message tool channel a…",
+      "notable": [
+        {
+          "sha": "4b5d0be",
+          "date": "2026-12-03",
+          "title": "fix: keep a stopped Linux Gateway stopped on reinstall (#211294)",
+          "url": "https://github.com/openclaw/openclaw/commit/4b5d0be5b4fa654e79b11a4c378cc14d585cbaa1"
+        },
+        {
+          "sha": "938a833",
+          "date": "2026-12-03",
+          "title": "fix(ci): wait for worker providers to start before testing teardown d…",
+          "url": "https://github.com/openclaw/openclaw/commit/938a833fe55833074416549784062e08a92514f7"
+        },
+        {
+          "sha": "89cce03",
+          "date": "2026-12-03",
+          "title": "fix: keep Skills from preloading chat after leaving New Session (#211…",
+          "url": "https://github.com/openclaw/openclaw/commit/89cce0374d73773c7be1ca1e2d7bdc74fe609320"
+        }
+      ]
+    },
+    {
+      "repo": "google-research/harness2",
+      "track": "self-evolution",
+      "language": "Python",
+      "subsystems": [
+        "runtime-protocol",
+        "subagent"
+      ],
+      "status": "WATCH",
+      "daysAgo": 31,
+      "latestDate": "2026-11-02",
+      "latestSha": "6868817",
+      "latestUrl": "https://github.com/google-research/harness2/commit/6868817518876de8fd170c6a8354daca273b6191",
+      "latestTitle": "fix(jobbench): note in the trajectory when a rollout exits non-zero (…",
+      "notable": [
+        {
+          "sha": "6868817",
+          "date": "2026-11-02",
+          "title": "fix(jobbench): note in the trajectory when a rollout exits non-zero (…",
+          "url": "https://github.com/google-research/harness2/commit/6868817518876de8fd170c6a8354daca273b6191"
+        },
+        {
+          "sha": "f1417de",
+          "date": "2026-11-02",
+          "title": "fix(jobbench): isolate rollout installs, temp files and workspaces (#…",
+          "url": "https://github.com/google-research/harness2/commit/f1417de2cf34960f00413a6539240309f0118d94"
+        },
+        {
+          "sha": "e9db57b",
+          "date": "2026-11-02",
+          "title": "fix(proposer): reject OpenCode session errors before caching output (…",
+          "url": "https://github.com/google-research/harness2/commit/e9db57b1fc74ca21699e38ac0343b2940da90c3f"
+        }
+      ]
+    },
+    {
+      "repo": "bytedance/deer-flow",
+      "track": "multi-agent",
+      "language": "Python",
+      "subsystems": [
+        "subagent",
+        "memory",
+        "sandbox"
+      ],
+      "status": "HOT",
+      "daysAgo": 0,
+      "latestDate": "2026-12-03",
+      "latestSha": "fc213c8",
+      "latestUrl": "https://github.com/bytedance/deer-flow/commit/fc213c8b153c421dd387b1416452b538e750c11a",
+      "latestTitle": "fix(knowledge): preserve evidence dependencies across retrieval and t…",
+      "notable": [
+        {
+          "sha": "fc213c8",
+          "date": "2026-12-03",
+          "title": "fix(knowledge): preserve evidence dependencies across retrieval and t…",
+          "url": "https://github.com/bytedance/deer-flow/commit/fc213c8b153c421dd387b1416452b538e750c11a"
+        },
+        {
+          "sha": "da72ceb",
+          "date": "2026-12-03",
+          "title": "fix(tui): route default-agent search hits to regular chats (#8911)",
+          "url": "https://github.com/bytedance/deer-flow/commit/da72cebebc898691c150e426098b8978cdbaca82"
+        },
+        {
+          "sha": "753ba70",
+          "date": "2026-12-02",
+          "title": "fix(gateway): enforce model authorization on /api/input-polish (#8864)",
+          "url": "https://github.com/bytedance/deer-flow/commit/753ba70b0df43d05052c288238d39a5f2904ef5d"
+        }
+      ]
+    },
+    {
+      "repo": "agentscope-ai/AgentTeams",
+      "track": "multi-agent",
+      "language": "Python",
+      "subsystems": [
+        "subagent",
+        "runtime-protocol"
+      ],
+      "status": "HOT",
+      "daysAgo": 1,
+      "latestDate": "2026-12-02",
+      "latestSha": "74de68f",
+      "latestUrl": "https://github.com/agentscope-ai/AgentTeams/commit/74de68f380a96717509a97209d8af7a1910b22af",
+      "latestTitle": "fix: use Team resource identity for Leader roster lookups (#1765)",
+      "notable": [
+        {
+          "sha": "74de68f",
+          "date": "2026-12-02",
+          "title": "fix: use Team resource identity for Leader roster lookups (#1765)",
+          "url": "https://github.com/agentscope-ai/AgentTeams/commit/74de68f380a96717509a97209d8af7a1910b22af"
+        },
+        {
+          "sha": "07f8499",
+          "date": "2026-12-01",
+          "title": "Add autonomous Harness checks and context-aware Leader reminders (#1768)",
+          "url": "https://github.com/agentscope-ai/AgentTeams/commit/07f8499c2d94c7d020157b09624fa5dadf549355"
+        },
+        {
+          "sha": "8d485a8",
+          "date": "2026-12-01",
+          "title": "build: pin Harnesses with team chat steer and stop (#1769)",
+          "url": "https://github.com/agentscope-ai/AgentTeams/commit/8d485a842944762cbda5665758075123e3a7268b"
+        }
+      ]
+    },
+    {
+      "repo": "google/adk-python",
+      "track": "multi-agent",
+      "language": "Python",
+      "subsystems": [
+        "compaction",
+        "subagent",
+        "memory",
+        "runtime-protocol"
+      ],
+      "status": "HOT",
+      "daysAgo": 0,
+      "latestDate": "2026-12-03",
+      "latestSha": "60cef52",
+      "latestUrl": "https://github.com/google/adk-python/commit/60cef52f992ca507f4ce3dbbae6e591627c1c0e0",
+      "latestTitle": "fix(mcp): propagate caller cancellation during SessionContext.close",
+      "notable": [
+        {
+          "sha": "60cef52",
+          "date": "2026-12-03",
+          "title": "fix(mcp): propagate caller cancellation during SessionContext.close",
+          "url": "https://github.com/google/adk-python/commit/60cef52f992ca507f4ce3dbbae6e591627c1c0e0"
+        },
+        {
+          "sha": "8f4e747",
+          "date": "2026-12-02",
+          "title": "feat(integrations): add session and turn scoped facts and agent_names…",
+          "url": "https://github.com/google/adk-python/commit/8f4e7474872917114040b9fe0a40901f3356024a"
+        },
+        {
+          "sha": "36873b3",
+          "date": "2026-12-02",
+          "title": "docs(skills): update the bigquery-ai-ml skill",
+          "url": "https://github.com/google/adk-python/commit/36873b39e918038814f7ad615868f471541d269d"
+        }
+      ]
+    },
+    {
+      "repo": "openai/openai-agents-python",
+      "track": "multi-agent",
+      "language": "Python",
+      "subsystems": [
+        "subagent",
+        "runtime-protocol"
+      ],
+      "status": "HOT",
+      "daysAgo": 0,
+      "latestDate": "2026-12-03",
+      "latestSha": "2c98a7a",
+      "latestUrl": "https://github.com/openai/openai-agents-python/commit/2c98a7a756b555cda601c986c1f00905b140f053",
+      "latestTitle": "fix(mcp): skip reconnecting a server when its cleanup fails (#6397)",
+      "notable": [
+        {
+          "sha": "2c98a7a",
+          "date": "2026-12-03",
+          "title": "fix(mcp): skip reconnecting a server when its cleanup fails (#6397)",
+          "url": "https://github.com/openai/openai-agents-python/commit/2c98a7a756b555cda601c986c1f00905b140f053"
+        },
+        {
+          "sha": "be61950",
+          "date": "2026-12-03",
+          "title": "fix(mcp): keep HTTP sessions usable after same-origin redirects (#6396)",
+          "url": "https://github.com/openai/openai-agents-python/commit/be61950b1fab7b153d396f78f117904de9bcfe90"
+        },
+        {
+          "sha": "e272023",
+          "date": "2026-12-02",
+          "title": "fix(sandbox): enforce ZIP member limits while reading the directory i…",
+          "url": "https://github.com/openai/openai-agents-python/commit/e272023f0953a9adb63085f1dde6c3d62eb966de"
+        }
+      ]
+    },
+    {
+      "repo": "didi/helixharness",
+      "track": "multi-agent",
+      "language": "Python",
+      "subsystems": [
+        "runtime-protocol",
+        "memory"
+      ],
+      "status": "HOT",
+      "daysAgo": 6,
+      "latestDate": "2026-11-27",
+      "latestSha": "70d9002",
+      "latestUrl": "https://github.com/didi/helixharness/commit/70d90024d31c65c9829de999457f13080aaac83f",
+      "latestTitle": "feat(hosts): 接入 Qoder，整合 Cursor/openCode，打通原生 Windows 门禁 (#29)",
+      "notable": [
+        {
+          "sha": "6c52e2e",
+          "date": "2026-11-14",
+          "title": "Merge Python runtime and project hook fixes",
+          "url": "https://github.com/didi/helixharness/commit/6c52e2eda073bcb544a902927490e600abe3e4c1"
+        },
+        {
+          "sha": "db6f8d6",
+          "date": "2026-11-14",
+          "title": "fix(windows): normalize hook stdin across PowerShell runtimes",
+          "url": "https://github.com/didi/helixharness/commit/db6f8d6a25b5f984474464037f8ec366ae2c6806"
+        }
+      ]
+    },
+    {
+      "repo": "agno-agi/agno",
+      "track": "multi-agent",
+      "language": "Python",
+      "subsystems": [
+        "subagent",
+        "memory",
+        "runtime-protocol"
+      ],
+      "status": "HOT",
+      "daysAgo": 0,
+      "latestDate": "2026-12-03",
+      "latestSha": "c9fd76a",
+      "latestUrl": "https://github.com/agno-agi/agno/commit/c9fd76a7fca6a646caee2f25f3167c10c310f2a8",
+      "latestTitle": "[fix] Read CSV streams with non-string names (#10489)",
+      "notable": [
+        {
+          "sha": "607c4c3",
+          "date": "2026-12-03",
+          "title": "[fix] Infer SemanticChunker embedder from knowledge vector_db in Agen…",
+          "url": "https://github.com/agno-agi/agno/commit/607c4c30593fbb4b3abb4560c11362d4f2f56f30"
+        },
+        {
+          "sha": "c68b242",
+          "date": "2026-12-01",
+          "title": "feat: Super Agent is told what needs attention, and carries fewer too…",
+          "url": "https://github.com/agno-agi/agno/commit/c68b242c99df2d015f7db0a9808562475c583f4d"
+        },
+        {
+          "sha": "0796630",
+          "date": "2026-12-01",
+          "title": "refactor: agent and workflow queue accepts use the shared helper (#12…",
+          "url": "https://github.com/agno-agi/agno/commit/0796630ae85f08e2f5acb19356bf41640752d1d0"
+        }
+      ]
+    },
+    {
+      "repo": "oraios/serena",
+      "track": "retrieval",
+      "language": "Python",
+      "subsystems": [
+        "retrieval"
+      ],
+      "status": "HOT",
+      "daysAgo": 5,
+      "latestDate": "2026-11-27",
+      "latestSha": "46f5dca",
+      "latestUrl": "https://github.com/oraios/serena/commit/46f5dca7a0847be965bee988b4efa3ca14cedb3b",
+      "latestTitle": "System prompt: Explicitly point to serena_repl tool & encourage loading",
+      "notable": [
+        {
+          "sha": "087a7cb",
+          "date": "2026-11-19",
+          "title": "Inline the full commit-message rules in the critical_info memory",
+          "url": "https://github.com/oraios/serena/commit/087a7cb57580df27c89577bda3ee0b87b907f26d"
+        },
+        {
+          "sha": "479f760",
+          "date": "2026-11-19",
+          "title": "Shut the agent down when an SSE/streamable-HTTP server stops (save sy…",
+          "url": "https://github.com/oraios/serena/commit/479f76003ab27153eb97a84a316494f965915e43"
+        },
+        {
+          "sha": "a52d5ce",
+          "date": "2026-11-19",
+          "title": "Revise client setup guidance and hook recommendations",
+          "url": "https://github.com/oraios/serena/commit/a52d5cea1cdaf20ba19c5936f283a25522121437"
+        }
+      ]
+    },
+    {
+      "repo": "topoteretes/cognee",
+      "track": "retrieval",
+      "language": "Python",
+      "subsystems": [
+        "retrieval",
+        "memory"
+      ],
+      "status": "HOT",
+      "daysAgo": 4,
+      "latestDate": "2026-11-28",
+      "latestSha": "f63e43e",
+      "latestUrl": "https://github.com/topoteretes/cognee/commit/f63e43e4bc7df671ed3ca32a3dc4cdec616fb805",
+      "latestTitle": "chore: make mcp release workflow run on dev as well (#6922)",
+      "notable": []
+    }
+  ]
+}

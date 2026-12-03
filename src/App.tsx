@@ -1,15 +1,14 @@
 import { visibleCompletionCount } from './data/progress';
 import React, { useEffect, useState } from 'react';
 import {
+  Archive,
   BookOpen,
   CheckCircle2,
   Code2,
-  Compass,
   FileCode2,
-  GitCompare,
   Home,
-  Layers,
   Moon,
+  Radio,
   Search,
   Sun,
 } from 'lucide-react';
@@ -18,6 +17,7 @@ import { ALL_ARTICLES } from './data/articles';
 import { FUNDAMENTAL_LESSONS } from './data/fundamentals';
 import { ARTICLE_PUBLISHER_NAMES, TOPIC_LABELS } from './data/meta';
 import { HANDS_ON_LABS } from './data/labs';
+import radarSnapshot from './data/radarSnapshot.json';
 import { ALL_TEARDOWNS } from './data/teardowns';
 import { SUBSYSTEM_LABELS } from './data/teardowns/meta';
 import { ComparePage } from './pages/ComparePage';
@@ -25,6 +25,7 @@ import { FundamentalsPage } from './pages/FundamentalsPage';
 import { HomePage } from './pages/HomePage';
 import { LabsPage } from './pages/LabsPage';
 import { LibraryPage } from './pages/LibraryPage';
+import { RadarPage } from './pages/RadarPage';
 import { RoadmapPage } from './pages/RoadmapPage';
 import { TeardownsPage } from './pages/TeardownsPage';
 import type { ArticlePublisher, PageRoute, TeardownSubsystem, TopicTag } from './types';
@@ -49,6 +50,7 @@ function parseHash(): PageRoute {
       repo: repo || undefined,
     };
   }
+  if (seg1 === 'radar') return { page: 'radar' };
   if (seg1 === 'fundamentals') return { page: 'fundamentals', lessonId: seg2 || FUNDAMENTAL_LESSONS[0]?.id };
   if (seg1 === 'labs') return { page: 'labs', labId: seg2 || HANDS_ON_LABS[0]?.id };
   if (seg1 === 'roadmap') return { page: 'roadmap' };
@@ -78,6 +80,8 @@ function routeToHash(route: PageRoute): string {
       const path = route.teardownId ? `#/teardowns/${route.teardownId}` : '#/teardowns';
       return params.size ? `${path}?${params}` : path;
     }
+    case 'radar':
+      return '#/radar';
     case 'fundamentals':
       return `#/fundamentals/${route.lessonId || FUNDAMENTAL_LESSONS[0]?.id}`;
     case 'labs':
@@ -165,24 +169,33 @@ export const App: React.FC = () => {
   const totalItems =
     FUNDAMENTAL_LESSONS.length + HANDS_ON_LABS.length + ALL_ARTICLES.length + ALL_TEARDOWNS.length;
 
-  const navItems: { page: PageRoute['page']; label: string; icon: React.ReactNode }[] = [
-    { page: 'home', label: '总览', icon: <Home size={15} /> },
-    { page: 'teardowns', label: `源码拆解 (${ALL_TEARDOWNS.length})`, icon: <FileCode2 size={15} /> },
-    { page: 'fundamentals', label: '基础教学 101', icon: <BookOpen size={15} /> },
-    { page: 'labs', label: '动手实战 Lab', icon: <Code2 size={15} /> },
-    { page: 'roadmap', label: '路线与图谱', icon: <Compass size={15} /> },
-    { page: 'compare', label: '三家对比', icon: <GitCompare size={15} /> },
-    { page: 'library', label: `文献库 (${ALL_ARTICLES.length})`, icon: <Layers size={15} /> },
+  type TopNavKey = 'home' | 'teardowns' | 'radar' | 'tutorial' | 'archive';
+
+  const activeTopNav: TopNavKey =
+    route.page === 'home'
+      ? 'home'
+      : route.page === 'teardowns'
+      ? 'teardowns'
+      : route.page === 'radar'
+      ? 'radar'
+      : route.page === 'fundamentals' || route.page === 'labs'
+      ? 'tutorial'
+      : 'archive';
+
+  const navItems: { key: TopNavKey; label: string; icon: React.ReactNode }[] = [
+    { key: 'home', label: '总览', icon: <Home size={15} /> },
+    { key: 'teardowns', label: `源码拆解 (${ALL_TEARDOWNS.length})`, icon: <FileCode2 size={15} /> },
+    { key: 'radar', label: `前沿雷达 (${radarSnapshot.repos.length})`, icon: <Radio size={15} /> },
+    { key: 'tutorial', label: '从零手写', icon: <BookOpen size={15} /> },
+    { key: 'archive', label: '归档资料', icon: <Archive size={15} /> },
   ];
 
-  const handleNavClick = (page: PageRoute['page']) => {
-    if (page === 'fundamentals') {
-      navigate({ page: 'fundamentals', lessonId: FUNDAMENTAL_LESSONS[0]?.id });
-    } else if (page === 'labs') {
-      navigate({ page: 'labs', labId: HANDS_ON_LABS[0]?.id });
-    } else {
-      navigate({ page } as PageRoute);
-    }
+  const handleNavClick = (key: TopNavKey) => {
+    if (key === 'home') navigate({ page: 'home' });
+    else if (key === 'teardowns') navigate({ page: 'teardowns' });
+    else if (key === 'radar') navigate({ page: 'radar' });
+    else if (key === 'tutorial') navigate({ page: 'fundamentals', lessonId: FUNDAMENTAL_LESSONS[0]?.id });
+    else navigate({ page: 'library' });
   };
 
   return (
@@ -192,18 +205,18 @@ export const App: React.FC = () => {
           <button className="brand" onClick={() => navigate({ page: 'home' })}>
             <div className="brand-mark">AH</div>
             <div className="brand-text">
-              <span className="brand-title">Agent Harness 知识库</span>
-              <span className="brand-sub">教程 · 实战 · 一手工程资料</span>
+              <span className="brand-title">Agent Harness 源码库</span>
+              <span className="brand-sub">一线拆解 · 演进雷达 · 从零手写</span>
             </div>
           </button>
 
           <nav className="nav-links" aria-label="主导航">
             {navItems.map((item) => (
               <button
-                key={item.page}
-                className={`nav-btn ${route.page === item.page ? 'active' : ''}`}
-                aria-current={route.page === item.page ? 'page' : undefined}
-                onClick={() => handleNavClick(item.page)}
+                key={item.key}
+                className={`nav-btn ${activeTopNav === item.key ? 'active' : ''}`}
+                aria-current={activeTopNav === item.key ? 'page' : undefined}
+                onClick={() => handleNavClick(item.key)}
               >
                 {item.icon}
                 {item.label}
@@ -244,11 +257,11 @@ export const App: React.FC = () => {
         <nav className="mobile-nav" aria-label="移动端导航">
           {navItems.map((item) => (
             <button
-              key={item.page}
-              className={`nav-btn ${route.page === item.page ? 'active' : ''}`}
+              key={item.key}
+              className={`nav-btn ${activeTopNav === item.key ? 'active' : ''}`}
               style={{ flexShrink: 0 }}
-              aria-current={route.page === item.page ? 'page' : undefined}
-                onClick={() => handleNavClick(item.page)}
+              aria-current={activeTopNav === item.key ? 'page' : undefined}
+              onClick={() => handleNavClick(item.key)}
             >
               {item.icon}
               {item.label}
@@ -258,6 +271,48 @@ export const App: React.FC = () => {
       </header>
 
       <main className="main-container">
+        {/* In-page switcher for "从零手写" */}
+        {(route.page === 'fundamentals' || route.page === 'labs') && (
+          <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap', alignItems: 'center' }}>
+            <button
+              className={`chip ${route.page === 'fundamentals' ? 'active' : ''}`}
+              onClick={() => navigate({ page: 'fundamentals', lessonId: FUNDAMENTAL_LESSONS[0]?.id })}
+            >
+              Step 00–11 基础教程 ({FUNDAMENTAL_LESSONS.length})
+            </button>
+            <button
+              className={`chip ${route.page === 'labs' ? 'active' : ''}`}
+              onClick={() => navigate({ page: 'labs', labId: HANDS_ON_LABS[0]?.id })}
+            >
+              单点机制 Lab ({HANDS_ON_LABS.length})
+            </button>
+          </div>
+        )}
+
+        {/* In-page switcher for "归档资料" */}
+        {(route.page === 'library' || route.page === 'compare' || route.page === 'roadmap') && (
+          <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap', alignItems: 'center' }}>
+            <button
+              className={`chip ${route.page === 'library' ? 'active' : ''}`}
+              onClick={() => navigate({ page: 'library' })}
+            >
+              一手文献与案例 ({ALL_ARTICLES.length})
+            </button>
+            <button
+              className={`chip ${route.page === 'compare' ? 'active' : ''}`}
+              onClick={() => navigate({ page: 'compare' })}
+            >
+              三家路线对比
+            </button>
+            <button
+              className={`chip ${route.page === 'roadmap' ? 'active' : ''}`}
+              onClick={() => navigate({ page: 'roadmap' })}
+            >
+              路线与知识图谱
+            </button>
+          </div>
+        )}
+
         {route.page === 'home' && (
           <HomePage onNavigate={navigate} completedIds={completedIds} />
         )}
@@ -271,6 +326,7 @@ export const App: React.FC = () => {
             onToggleComplete={toggleComplete}
           />
         )}
+        {route.page === 'radar' && <RadarPage onNavigate={navigate} />}
         {route.page === 'fundamentals' && (
           <FundamentalsPage
             lessonId={route.lessonId}

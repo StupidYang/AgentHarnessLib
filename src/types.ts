@@ -233,6 +233,7 @@ export interface SourceTeardown {
 export type PageRoute =
   | { page: 'home' }
   | { page: 'teardowns'; teardownId?: string; subsystem?: TeardownSubsystem | 'all'; repo?: string | 'all' }
+  | { page: 'radar' }
   | { page: 'fundamentals'; lessonId?: string }
   | { page: 'labs'; labId?: string }
   | { page: 'roadmap' }

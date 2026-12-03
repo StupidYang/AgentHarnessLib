@@ -1,335 +1,301 @@
-import { lessonCompletionKey, visibleCompletionCount } from '../data/progress';
 import React from 'react';
 import {
+  Archive,
   ArrowRight,
   BookOpen,
   Code2,
+  ExternalLink,
   FileCode2,
-  GitCompare,
-  Layers,
+  Flame,
+  Radio,
   Sparkles,
-  Star,
 } from 'lucide-react';
-import { ArticleLinks } from '../components/ArticleLinks';
-import { DIAGRAM_COUNT, DiagramRenderer } from '../components/DiagramRenderer';
-import { ENGINEERING_ARTICLES } from '../data/articlesEngineering';
 import { ALL_ARTICLES } from '../data/articles';
 import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
 import { HANDS_ON_LABS } from '../data/labs';
-import { ARTICLE_PUBLISHER_NAMES, VENDOR_META, articlePublisherBadge } from '../data/meta';
+import { visibleCompletionCount } from '../data/progress';
+import radarSnapshot from '../data/radarSnapshot.json';
 import { ALL_TEARDOWNS } from '../data/teardowns';
 import { SUBSYSTEM_BADGE_CLASS, SUBSYSTEM_LABELS } from '../data/teardowns/meta';
-import type { PageRoute, Vendor } from '../types';
+import type { PageRoute, TeardownSubsystem } from '../types';
 
 interface Props {
   onNavigate: (route: PageRoute) => void;
   completedIds: Set<string>;
 }
 
+const SUBSYSTEM_DESCS: Record<TeardownSubsystem, string> = {
+  compaction: '自动/异步预压缩、前缀缓存保护、原子替换与工具配对守恒',
+  memory: '两阶段巩固、虚拟文件系统 Context DB、双时间轴图谱与淘汰闭环',
+  subagent: 'RAII 派生守卫、权限交集、可卸载信箱、共享预算与多代理协作',
+  'runtime-protocol': '多端双向 JSON-RPC、细粒度串行化、审批挂起与自进化 Skill',
+  sandbox: 'macOS Seatbelt、Linux Bubblewrap/Seccomp、Windows 受限令牌与托管代理',
+  retrieval: 'LSP 符号级代码检索、整文件 BM25 + RRF 与图谱混合索引',
+};
+
+const TRACK_GROUPS: { key: string; label: string }[] = [
+  { key: 'harness', label: '全栈 Harness' },
+  { key: 'memory-context', label: '记忆与上下文库' },
+  { key: 'self-evolution', label: '自进化与 Skill' },
+  { key: 'multi-agent', label: '多 Agent 协作' },
+  { key: 'retrieval', label: '代码检索与 RAG' },
+];
+
 export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
-  const mustReads = ALL_ARTICLES.filter((a) => a.mustRead);
   const totalTrackable =
     FUNDAMENTAL_LESSONS.length + HANDS_ON_LABS.length + ALL_ARTICLES.length + ALL_TEARDOWNS.length;
+  const hotReposCount = radarSnapshot.repos.filter((r) => r.status === 'HOT').length;
+  const totalSourceFiles = ALL_TEARDOWNS.reduce((sum, t) => sum + t.sourceFiles.length, 0);
 
   return (
     <div>
       {/* Hero */}
       <section className="hero">
         <div className="hero-eyebrow">
-          <Sparkles size={14} /> 一线开源源码拆解 · 最小原理教程 · 工程案例与文献
+          <Sparkles size={14} /> 一线源码拆解 · 实时演进雷达 · 从零手写教程
         </div>
-        <h1>Agent Harness 源码拆解、原理实战与工程知识库</h1>
+        <h1>Agent Harness 一线源码拆解与从零实战库</h1>
         <p className="hero-desc">
-          直读 <strong>openai/codex、opencode、deepseek-harness、letta、serena</strong> 等前沿开源仓库的真实源码（钉死 Commit SHA），按上下文压缩、记忆巩固、Subagent、代码检索与沙箱协议横切对比；同时保留从 0 到 1 的最小 Harness 教程作为原理底座。
+          不吃过时二手博客的冷饭——直接拉取 <strong>openai/codex、opencode、OpenViking、TencentDB-Agent-Memory、DeerFlow、Hermes</strong> 等当下仍在高速迭代的前沿开源源码（钉死 Commit SHA），按子系统横切拆解；同时完整保留 <strong>Step 00–11 从零手写 Nano Harness 教程</strong>作为原理底座。
         </p>
 
         <div className="hero-cta-row">
-          <button
-            className="btn-primary"
-            onClick={() => onNavigate({ page: 'teardowns' })}
-          >
-            <FileCode2 size={16} /> 浏览一线源码拆解 ({ALL_TEARDOWNS.length})
+          <button className="btn-primary" onClick={() => onNavigate({ page: 'teardowns' })}>
+            <FileCode2 size={16} /> 浏览源码拆解 ({ALL_TEARDOWNS.length})
+          </button>
+          <button className="btn-secondary" onClick={() => onNavigate({ page: 'radar' })}>
+            <Radio size={16} /> 前沿项目雷达 ({radarSnapshot.repos.length})
           </button>
           <button
             className="btn-secondary"
             onClick={() => onNavigate({ page: 'fundamentals', lessonId: FUNDAMENTAL_LESSONS[0]?.id })}
           >
-            <BookOpen size={16} /> 基础原理教程 Step 00–11
-          </button>
-          <button
-            className="btn-secondary"
-            onClick={() => onNavigate({ page: 'labs', labId: HANDS_ON_LABS[0]?.id })}
-          >
-            <Code2 size={16} /> 动手实战 Lab
-          </button>
-          <button
-            className="btn-secondary"
-            onClick={() => onNavigate({ page: 'library' })}
-          >
-            <Layers size={16} /> {ALL_ARTICLES.length} 篇一手文献与案例
+            <BookOpen size={16} /> 从零手写 Nano Harness
           </button>
         </div>
 
         <div className="stats-grid">
           <div className="stat-box">
             <div className="stat-num" style={{ color: 'var(--accent)' }}>{ALL_TEARDOWNS.length} 篇</div>
-            <div className="stat-label">钉死 Commit 的一线源码拆解</div>
+            <div className="stat-label">钉死 Commit 的深度源码拆解（覆盖 {totalSourceFiles} 个核心文件）</div>
           </div>
           <div className="stat-box">
-            <div className="stat-num" style={{ color: 'var(--openai)' }}>{FUNDAMENTAL_LESSONS.length} 步 + {HANDS_ON_LABS.length} 关</div>
-            <div className="stat-label">最小 Harness 原理课与 Lab</div>
+            <div className="stat-num" style={{ color: 'var(--ok-text)' }}>
+              {hotReposCount} / {radarSnapshot.repos.length}
+            </div>
+            <div className="stat-label">监控前沿仓库高频活跃（90 天硬淘汰制）</div>
           </div>
           <div className="stat-box">
-            <div className="stat-num" style={{ color: 'var(--anthropic)' }}>{ALL_ARTICLES.length} 篇</div>
-            <div className="stat-label">一手公开文献与工程案例</div>
+            <div className="stat-num" style={{ color: 'var(--openai)' }}>
+              {FUNDAMENTAL_LESSONS.length} 步 + {HANDS_ON_LABS.length} 关
+            </div>
+            <div className="stat-label">从零手写基础教程与机制 Lab</div>
           </div>
           <div className="stat-box">
-            <div className="stat-num" style={{ color: 'var(--google)' }}>{DIAGRAM_COUNT} 张+</div>
-            <div className="stat-label">原创 SVG 架构图 · 已打卡 {visibleCompletionCount(completedIds)}/{totalTrackable}</div>
+            <div className="stat-num" style={{ color: 'var(--google)' }}>
+              {visibleCompletionCount(completedIds)}/{totalTrackable}
+            </div>
+            <div className="stat-label">本地学习打卡进度（含 {ALL_ARTICLES.length} 篇归档文献）</div>
           </div>
         </div>
       </section>
+
+      {/* 6 Subsystems Cross-Cut */}
+      <div className="section-head">
+        <div>
+          <h2>按 6 大核心子系统横切拆解</h2>
+          <p>同一工程难题横向对比多个一线仓库的真实源码实现，直看数据结构、状态机与边界坑点。</p>
+        </div>
+        <button className="btn-secondary" onClick={() => onNavigate({ page: 'teardowns' })}>
+          全部拆解 <ArrowRight size={15} />
+        </button>
+      </div>
+
+      <div className="grid-3">
+        {(Object.keys(SUBSYSTEM_LABELS) as TeardownSubsystem[]).map((sub) => {
+          const count = ALL_TEARDOWNS.filter((t) => t.subsystem === sub).length;
+          return (
+            <div
+              key={sub}
+              className="card card-interactive"
+              onClick={() => onNavigate({ page: 'teardowns', subsystem: sub })}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <span className={`badge ${SUBSYSTEM_BADGE_CLASS[sub]}`}>{SUBSYSTEM_LABELS[sub]}</span>
+                <span style={{ fontSize: 12, fontWeight: 700, color: count > 0 ? 'var(--accent)' : 'var(--text-muted)' }}>
+                  {count > 0 ? `${count} 篇已上线` : '待认领'}
+                </span>
+              </div>
+              <p style={{ margin: 0, fontSize: 13.2, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                {SUBSYSTEM_DESCS[sub]}
+              </p>
+            </div>
+          );
+        })}
+      </div>
 
       {/* Latest Source Teardowns */}
-      {ALL_TEARDOWNS.length > 0 && (
-        <section>
-          <div className="section-head">
-            <div>
-              <h2>最新一线开源项目源码拆解</h2>
-              <p>拒绝只看 README 讲概念：直接钉死 Commit SHA 拆解关键源码文件、状态机不变量与跨仓库取舍。</p>
-            </div>
-            <button className="btn-secondary" onClick={() => onNavigate({ page: 'teardowns' })}>
-              查看全部源码拆解 <ArrowRight size={15} />
-            </button>
-          </div>
-          <div className="grid-2">
-            {ALL_TEARDOWNS.slice(0, 4).map((item) => (
-              <div
-                key={item.id}
-                className="card card-interactive"
-                onClick={() => onNavigate({ page: 'teardowns', teardownId: item.id })}
-              >
-                <div style={{ display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
-                  <span className={`badge ${SUBSYSTEM_BADGE_CLASS[item.subsystem]}`}>
-                    {SUBSYSTEM_LABELS[item.subsystem]}
-                  </span>
-                  <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)' }}>
-                    {item.repo}
-                  </span>
-                  <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)' }}>
-                    @{item.commitSha.slice(0, 7)}
-                  </span>
-                </div>
-                <h3 style={{ margin: '0 0 6px', fontSize: 16.5 }}>{item.title}</h3>
-                <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)' }}>{item.oneLiner}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Three Vendors Philosophy */}
       <div className="section-head">
         <div>
-          <h2>OpenAI、Anthropic 与 Google 的 Harness 架构侧重</h2>
-          <p>围绕状态同步、上下文预算、工具扩展与质量验证，三家形成各有侧重的工程方案，适合结合业务约束对照参考。</p>
+          <h2>最新上线源码拆解</h2>
+          <p>每篇均附真实 GitHub 固定 Commit 文件直链、SVG 状态机图、源码验证不变量与跨仓库取舍。</p>
         </div>
-        <button className="btn-secondary" onClick={() => onNavigate({ page: 'compare' })}>
-          <GitCompare size={15} /> 查看三家横向对比与时间线
-        </button>
-      </div>
-
-      <div className="grid-3">
-        {(['openai', 'anthropic', 'google'] as Vendor[]).map((v) => {
-          const meta = VENDOR_META[v];
-          const count = ALL_ARTICLES.filter((a) => a.vendor === v).length;
-          return (
-            <div
-              key={v}
-              className="card"
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <span className={`badge badge-${v}`}>{meta.name}</span>
-                <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{count} 篇资料</span>
-              </div>
-              <h3 style={{ margin: '0 0 6px', fontSize: 17 }}>{meta.tagline}</h3>
-              <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', margin: '0 0 12px' }}>
-                {meta.summary}
-              </p>
-              <div
-                style={{
-                  fontSize: 12.5,
-                  padding: '9px 11px',
-                  borderRadius: 8,
-                  background: 'var(--bg-subtle)',
-                  color: 'var(--text)',
-                }}
-              >
-                <strong>架构重心：</strong>
-                {meta.metaphor}
-              </div>
-              <button type="button" className="btn-secondary" style={{ marginTop: 10 }}
-                onClick={() => onNavigate({ page: 'library', vendor: v })}>
-                浏览 {meta.name} 资料 <ArrowRight size={14} />
-              </button>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Hands-On Labs Preview */}
-      <div className="section-head">
-        <div>
-          <h2>动手实战：从 0 到 1 手写 Nano Harness（{HANDS_ON_LABS.length} 关独立机制练习）</h2>
-          <p>每关聚焦一项核心机制，在不推翻主循环的前提下逐步叠加工具分派、Hooks、上下文编译、长程接力与评测。</p>
-        </div>
-        <button
-          className="btn-secondary"
-          onClick={() => onNavigate({ page: 'labs', labId: HANDS_ON_LABS[0]?.id })}
-        >
-          进入实战 Lab <ArrowRight size={15} />
+        <button className="btn-secondary" onClick={() => onNavigate({ page: 'teardowns' })}>
+          进入源码拆解库 <ArrowRight size={15} />
         </button>
       </div>
 
       <div className="grid-2">
-        {HANDS_ON_LABS.slice(0, 4).map((lab) => {
-          const done = completedIds.has(`lab:${lab.id}`);
+        {ALL_TEARDOWNS.slice(0, 6).map((item) => {
+          const done = completedIds.has(`teardown:${item.id}`);
           return (
             <div
-              key={lab.id}
+              key={item.id}
               className="card card-interactive"
-              onClick={() => onNavigate({ page: 'labs', labId: lab.id })}
+              onClick={() => onNavigate({ page: 'teardowns', teardownId: item.id })}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <span className="badge badge-core" style={{ fontFamily: 'var(--font-mono)' }}>
-                  {lab.code.toUpperCase()}
+              <div style={{ display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+                <span className={`badge ${SUBSYSTEM_BADGE_CLASS[item.subsystem]}`}>
+                  {SUBSYSTEM_LABELS[item.subsystem]}
                 </span>
-                <span style={{ fontSize: 12, color: done ? 'var(--ok-text)' : 'var(--text-muted)', fontWeight: done ? 700 : 400 }}>
-                  {done ? '✓ 已手写' : `${lab.stage} · ${lab.duration}`}
+                <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)' }}>
+                  {item.repo}
+                </span>
+                <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)' }}>
+                  @{item.commitSha.slice(0, 7)}
+                </span>
+                <span
+                  style={{
+                    marginLeft: 'auto',
+                    fontSize: 12,
+                    color: done ? 'var(--ok-text)' : 'var(--text-muted)',
+                    fontWeight: done ? 700 : 400,
+                  }}
+                >
+                  {done ? '✓ 已研读' : `${item.language} · ${item.readMinutes} 分钟`}
                 </span>
               </div>
-              <h3 style={{ margin: '0 0 6px', fontSize: 16.5 }}>{lab.title}</h3>
-              <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)' }}>
-                {lab.motto}
-              </p>
+              <h3 style={{ margin: '0 0 6px', fontSize: 16.5 }}>{item.title}</h3>
+              <p style={{ margin: '0 0 10px', fontSize: 13.5, color: 'var(--text-secondary)' }}>{item.oneLiner}</p>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                覆盖 {item.sourceFiles.length} 个核心文件 · {item.invariants.length} 条工程不变量
+              </div>
             </div>
           );
         })}
       </div>
 
-      {/* Harness 101 Overview */}
+      {/* Live Radar Teaser */}
       <div className="section-head">
         <div>
-          <h2>基础教程：Nano Harness 渐进构建（共 {FUNDAMENTAL_LESSONS.length} 步）</h2>
-          <p>按顺序从原生 LLM 客户端搭到交互式 CLI，每步均附完整可运行代码、本地验证命令与生产级对照。</p>
+          <h2>前沿开源雷达（实时验活：{radarSnapshot.generatedAt}）</h2>
+          <p>覆盖全栈 Harness、字节/腾讯记忆与上下文库、自进化、多 Agent 协作与语义检索 5 大赛道。</p>
         </div>
-        <button
-          className="btn-secondary"
-          onClick={() => onNavigate({ page: 'fundamentals', lessonId: FUNDAMENTAL_LESSONS[0]?.id })}
-        >
-          查看完整目录 <ArrowRight size={15} />
+        <button className="btn-secondary" onClick={() => onNavigate({ page: 'radar' })}>
+          查看完整雷达与最新提交 <ArrowRight size={15} />
         </button>
       </div>
 
-      <div className="grid-3">
-        {FUNDAMENTAL_LESSONS.map((lesson) => {
-          const done = completedIds.has(lessonCompletionKey(lesson.id));
-          return (
-            <div
-              key={lesson.id}
-              className="card card-interactive"
-              onClick={() => onNavigate({ page: 'fundamentals', lessonId: lesson.id })}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <span className="badge badge-core" style={{ fontFamily: 'var(--font-mono)' }}>Step {lesson.number}</span>
-                <span style={{ fontSize: 12, color: done ? 'var(--ok-text)' : 'var(--text-muted)', fontWeight: done ? 700 : 400 }}>
-                  {done ? '✓ 已完成' : `${lesson.difficulty} · ${lesson.duration}`}
+      <div className="card" style={{ padding: '18px 22px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {TRACK_GROUPS.map((group) => {
+            const list = radarSnapshot.repos.filter((r) => r.track === group.key);
+            return (
+              <div
+                key={group.key}
+                style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}
+              >
+                <span style={{ minWidth: 112, fontSize: 12.5, fontWeight: 700, color: 'var(--text-secondary)' }}>
+                  {group.label}
                 </span>
+                {list.map((r) => (
+                  <a
+                    key={r.repo}
+                    href={`https://github.com/${r.repo}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="badge badge-neutral"
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: 11.5,
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                    }}
+                  >
+                    {r.status === 'HOT' && <Flame size={11} color="var(--ok-text)" />}
+                    {r.repo}
+                    <ExternalLink size={10} style={{ opacity: 0.65 }} />
+                  </a>
+                ))}
               </div>
-              <h3 style={{ margin: '0 0 6px', fontSize: 16 }}>{lesson.title}</h3>
-              <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)' }}>
-                {lesson.subtitle}
-              </p>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
 
-      <section aria-labelledby="engineering-cases">
-        <div className="section-head">
-          <div>
-            <h2 id="engineering-cases">精选工程案例</h2>
-            <p>围绕上下文压缩重建、检索基线公平性、评测器校准、线上对照验证与经验归档，附原文链接、适用前提与工程自查。</p>
+      {/* Bottom 2-Card Foundation + Archive */}
+      <div className="grid-2" style={{ marginTop: 28 }}>
+        <div className="card" style={{ padding: '22px 24px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+            <BookOpen size={18} color="var(--openai)" />
+            <h3 style={{ margin: 0, fontSize: 17.5 }}>从零手写 Nano Harness（原理底座）</h3>
           </div>
-        </div>
-        <div className="grid-2">
-          {ENGINEERING_ARTICLES.map((article) => (
-            <button type="button" className="card card-interactive case-entry" key={article.id}
-              onClick={() => onNavigate({ page: 'library', articleId: article.id })}>
-              <span className="badge badge-neutral">{ARTICLE_PUBLISHER_NAMES[article.vendor]}</span>
-              <strong>{article.titleZh}</strong>
-              <span>{article.oneLiner}</span>
+          <p style={{ margin: '0 0 14px', fontSize: 13.8, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
+            想先打牢底座再读大型开源仓库？完整保留 <strong>Step 00–11 零框架手写教程</strong>（全部通过严格 TypeScript 编译验证）与 <strong>{HANDS_ON_LABS.length} 关单点机制 Lab</strong>，带你亲手跑通循环、工具、Hooks、压缩、后台任务、MCP 与 Eval。
+          </p>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button
+              className="btn-primary"
+              style={{ padding: '7px 14px', fontSize: 13.5 }}
+              onClick={() => onNavigate({ page: 'fundamentals', lessonId: FUNDAMENTAL_LESSONS[0]?.id })}
+            >
+              <BookOpen size={14} /> 从 Step 00 开始手写
             </button>
-          ))}
-        </div>
-      </section>
-
-      {/* Must-Read Deep Dives */}
-      <div className="section-head">
-        <div>
-          <h2>优先精读：{mustReads.length} 篇核心文献</h2>
-          <p>覆盖编排选型、运行时协议、上下文编译、MCP 代码化执行、长程验证与记忆整理的关键一手资料。</p>
-        </div>
-        <button className="btn-secondary" onClick={() => onNavigate({ page: 'library' })}>
-          查看全部 {ALL_ARTICLES.length} 篇 <ArrowRight size={15} />
-        </button>
-      </div>
-
-      <div className="grid-2">
-        {mustReads.map((article) => (
-          <div
-            key={article.id}
-            className="card card-interactive"
-            onClick={() => onNavigate({ page: 'library', articleId: article.id })}
-          >
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
-              <span className={`badge ${articlePublisherBadge(article.vendor)}`}>
-                {ARTICLE_PUBLISHER_NAMES[article.vendor]}
-              </span>
-              <span className="badge badge-must">
-                <Star size={11} /> 优先精读
-              </span>
-              <span style={{ fontSize: 12, color: 'var(--text-muted)', marginLeft: 'auto' }}>
-                {article.date} · {article.readMinutes} 分钟
-              </span>
-            </div>
-            <h3 style={{ margin: '0 0 4px', fontSize: 16.5 }}>{article.titleZh}</h3>
-            <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 8, fontFamily: 'var(--font-mono)' }}>
-              {article.titleEn}
-            </div>
-            <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)' }}>
-              {article.oneLiner}
-            </p>
-            <ArticleLinks
-              article={article}
-              onOpen={() => onNavigate({ page: 'library', articleId: article.id })}
-            />
+            <button
+              className="btn-secondary"
+              style={{ padding: '7px 14px', fontSize: 13.5 }}
+              onClick={() => onNavigate({ page: 'labs', labId: HANDS_ON_LABS[0]?.id })}
+            >
+              <Code2 size={14} /> 进入 {HANDS_ON_LABS.length} 关 Lab
+            </button>
           </div>
-        ))}
-      </div>
+        </div>
 
-      {/* Enterprise Architecture Fusion Teaser */}
-      <div className="section-head">
-        <div>
-          <h2>平台架构参考：企业级 Agent 运行时四层结构</h2>
-          <p>按客户端与协议层、会话存储与编译视图、工具沙箱与确定性护栏、评测与记忆闭环拆解核心职责。</p>
+        <div className="card" style={{ padding: '22px 24px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+            <Archive size={18} color="var(--text-secondary)" />
+            <h3 style={{ margin: 0, fontSize: 17.5 }}>历史文献、三家对比与知识图谱归档</h3>
+          </div>
+          <p style={{ margin: '0 0 14px', fontSize: 13.8, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
+            保留站内已整理的 <strong>{ALL_ARTICLES.length} 篇一手公开文献与国内工程案例</strong>（OpenAI / Anthropic / Google / DeepSeek / 美团 / 蚂蚁 / 滴滴 / LangChain）、三家路线对比表与交互式知识图谱，作为背景字典随时查阅。
+          </p>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button
+              className="btn-secondary"
+              style={{ padding: '7px 14px', fontSize: 13.5 }}
+              onClick={() => onNavigate({ page: 'library' })}
+            >
+              浏览 {ALL_ARTICLES.length} 篇文献库
+            </button>
+            <button
+              className="btn-secondary"
+              style={{ padding: '7px 14px', fontSize: 13.5 }}
+              onClick={() => onNavigate({ page: 'compare' })}
+            >
+              三家路线对比
+            </button>
+            <button
+              className="btn-secondary"
+              style={{ padding: '7px 14px', fontSize: 13.5 }}
+              onClick={() => onNavigate({ page: 'roadmap' })}
+            >
+              知识图谱
+            </button>
+          </div>
         </div>
       </div>
-      <DiagramRenderer
-        id="enterprise-fusion"
-        title="企业级 Agent 平台四层参考架构"
-        caption="延伸阅读：协议层参考 OpenAI App Server，存储与编译视图参考 Google ADK，工具治理、独立验收与评测参考 Anthropic 实践"
-      />
     </div>
   );
 };

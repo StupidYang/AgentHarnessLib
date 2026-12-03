@@ -6,24 +6,24 @@
 | 仓库 | 赛道 | 活跃度 | 最近提交 | 最新 HEAD |
 | --- | --- | --- | --- | --- |
 | `openai/codex` | harness | 🔥 HOT (0d) | 2026-12-03 | [`ec746e0`](https://github.com/openai/codex/commit/ec746e0366ab26dae37f3a24d46fc081238e4c05) |
-| `anomalyco/opencode` | harness | 🔥 HOT (0d) | 2026-12-03 | [`8c49c37`](https://github.com/anomalyco/opencode/commit/8c49c370431e5173cbf187862f473fdedaf2aaf1) |
+| `anomalyco/opencode` | harness | 🔥 HOT (0d) | 2026-12-03 | [`fc0e682`](https://github.com/anomalyco/opencode/commit/fc0e68285091acd827ea3735f980987ee61cc87e) |
 | `deepseek-ai/deepseek-harness` | harness | 🔥 HOT (4d) | 2026-11-28 | [`841f76d`](https://github.com/deepseek-ai/deepseek-harness/commit/841f76d3c51966375ebed9b25512ebce4ac02079) |
 | `google-gemini/gemini-cli` | harness | 🔥 HOT (1d) | 2026-12-02 | [`d2d10b9`](https://github.com/google-gemini/gemini-cli/commit/d2d10b90a3213704c77c31b58cbb5669cfdadecd) |
-| `badlogic/pi-mono` | harness | 🔥 HOT (0d) | 2026-12-03 | [`d7bfeb9`](https://github.com/earendil-works/pi/commit/d7bfeb9c840011c26f166b9a78a3436bea502f75) |
-| `volcengine/OpenViking` | memory-context | 🔥 HOT (0d) | 2026-12-03 | [`7783a76`](https://github.com/volcengine/OpenViking/commit/7783a7603ca4db583f1cbfd516aa847ab6491844) |
+| `badlogic/pi-mono` | harness | 🔥 HOT (0d) | 2026-12-03 | [`a67fa4f`](https://github.com/earendil-works/pi/commit/a67fa4f204e26272ac3c495eb1b9f1403f2c267e) |
+| `volcengine/OpenViking` | memory-context | 🔥 HOT (0d) | 2026-12-03 | [`1c69536`](https://github.com/volcengine/OpenViking/commit/1c6953648ab33a9011742fe0aa89b99f2918af2b) |
 | `TencentCloud/TencentDB-Agent-Memory` | memory-context | 🔥 HOT (0d) | 2026-12-02 | [`b388ad7`](https://github.com/TencentCloud/TencentDB-Agent-Memory/commit/b388ad7da4080b0edf1ea26276b0b3727b0ead49) |
 | `getzep/graphiti` | memory-context | 🔥 HOT (1d) | 2026-12-01 | [`736cc2a`](https://github.com/getzep/graphiti/commit/736cc2a1bf96a375242c94d2642b5ecb1b1fe1e2) |
 | `mem0ai/mem0` | memory-context | 🔥 HOT (5d) | 2026-11-27 | [`cae3d8c`](https://github.com/mem0ai/mem0/commit/cae3d8cda89437863e047a311688d7f44cceef60) |
 | `ultracontext/ultracontext` | memory-context | 🟡 WATCH (49d) | 2026-10-15 | [`fb93eb8`](https://github.com/ultracontext/ultracontext/commit/fb93eb8d966f0b4119698b37ea524ff9144c4caf) |
-| `NousResearch/hermes-agent` | self-evolution | 🔥 HOT (0d) | 2026-12-03 | [`2ce45c3`](https://github.com/NousResearch/hermes-agent/commit/2ce45c365562b052c065ee7dbe6a55faae8f4ff1) |
-| `openclaw/openclaw` | self-evolution | 🔥 HOT (0d) | 2026-12-03 | [`3df6ef9`](https://github.com/openclaw/openclaw/commit/3df6ef98ac24bd1bce171d039253394c2cc11f1e) |
+| `NousResearch/hermes-agent` | self-evolution | 🔥 HOT (0d) | 2026-12-03 | [`5806558`](https://github.com/NousResearch/hermes-agent/commit/5806558e1c75b365a0b00ac7704161fd55bacc89) |
+| `openclaw/openclaw` | self-evolution | 🔥 HOT (0d) | 2026-12-03 | [`1ffe803`](https://github.com/openclaw/openclaw/commit/1ffe80364b43173ea063d06a6c01a797251c15f9) |
 | `google-research/harness2` | self-evolution | 🟡 WATCH (31d) | 2026-11-02 | [`6868817`](https://github.com/google-research/harness2/commit/6868817518876de8fd170c6a8354daca273b6191) |
 | `bytedance/deer-flow` | multi-agent | 🔥 HOT (0d) | 2026-12-03 | [`fc213c8`](https://github.com/bytedance/deer-flow/commit/fc213c8b153c421dd387b1416452b538e750c11a) |
 | `agentscope-ai/AgentTeams` | multi-agent | 🔥 HOT (1d) | 2026-12-02 | [`74de68f`](https://github.com/agentscope-ai/AgentTeams/commit/74de68f380a96717509a97209d8af7a1910b22af) |
 | `google/adk-python` | multi-agent | 🔥 HOT (0d) | 2026-12-03 | [`60cef52`](https://github.com/google/adk-python/commit/60cef52f992ca507f4ce3dbbae6e591627c1c0e0) |
 | `openai/openai-agents-python` | multi-agent | 🔥 HOT (0d) | 2026-12-03 | [`2c98a7a`](https://github.com/openai/openai-agents-python/commit/2c98a7a756b555cda601c986c1f00905b140f053) |
-| `didi/helixharness` | multi-agent | 🔥 HOT (5d) | 2026-11-27 | [`70d9002`](https://github.com/didi/helixharness/commit/70d90024d31c65c9829de999457f13080aaac83f) |
-| `agno-agi/agno` | multi-agent | 🔥 HOT (0d) | 2026-12-03 | [`c2262fe`](https://github.com/agno-agi/agno/commit/c2262febe98a5c29d8b94c54ca7f1b5d9ea1fb7b) |
+| `didi/helixharness` | multi-agent | 🔥 HOT (6d) | 2026-11-27 | [`70d9002`](https://github.com/didi/helixharness/commit/70d90024d31c65c9829de999457f13080aaac83f) |
+| `agno-agi/agno` | multi-agent | 🔥 HOT (0d) | 2026-12-03 | [`c9fd76a`](https://github.com/agno-agi/agno/commit/c9fd76a7fca6a646caee2f25f3167c10c310f2a8) |
 | `oraios/serena` | retrieval | 🔥 HOT (5d) | 2026-11-27 | [`46f5dca`](https://github.com/oraios/serena/commit/46f5dca7a0847be965bee988b4efa3ca14cedb3b) |
 | `topoteretes/cognee` | retrieval | 🔥 HOT (4d) | 2026-11-28 | [`f63e43e`](https://github.com/topoteretes/cognee/commit/f63e43e4bc7df671ed3ca32a3dc4cdec616fb805) |
 
@@ -48,12 +48,19 @@
 - [`08e9a20`](https://github.com/google-gemini/gemini-cli/commit/08e9a20f749aefcbda38622ac757899c3d6216e0) (2026-11-24) fix(core): normalize hook command names with leading environment vari…
 - [`eecccfc`](https://github.com/google-gemini/gemini-cli/commit/eecccfcd5aff25de5e78135ca20f7abe3f566955) (2026-11-20) fix(cli): resume most recently active session instead of most recentl…
 
+### badlogic/pi-mono（harness）
+- [`a67fa4f`](https://github.com/earendil-works/pi/commit/a67fa4f204e26272ac3c495eb1b9f1403f2c267e) (2026-12-03) fix(coding-agent): compare resolved paths in the clone-in-another-cwd…
+- [`f6b8d97`](https://github.com/earendil-works/pi/commit/f6b8d974f4e973a31f6aa2eda91112367d282cf9) (2026-12-03) feat(ai,coding-agent): add OpenCode Zen and Go decision models
+- [`3a3b724`](https://github.com/earendil-works/pi/commit/3a3b72451887e44b7d079ddf5c1d32d509652e9b) (2026-12-03) feat(p3-mac): host bridge protocol v1 (ERNDL-1474): the app answers e…
+- [`033fa28`](https://github.com/earendil-works/pi/commit/033fa2827c1ffc486b85df9c5843eadea91449e6) (2026-12-03) feat(p3): host bridge protocol v1 as one spec: hello both ways, ready…
+- [`49e0b00`](https://github.com/earendil-works/pi/commit/49e0b00656404b90b61583c89fd6df13b5fd84f0) (2026-12-03) feat(coding-agent): let extensions record usage with pi.appendUsage()
+
 ### volcengine/OpenViking（memory-context）
+- [`1c69536`](https://github.com/volcengine/OpenViking/commit/1c6953648ab33a9011742fe0aa89b99f2918af2b) (2026-12-03) Feature/upgrade live context (#8817)
 - [`7783a76`](https://github.com/volcengine/OpenViking/commit/7783a7603ca4db583f1cbfd516aa847ab6491844) (2026-12-03) feat(studio): show secret sealing in the gateway request log (#8741)
 - [`2d4e2c4`](https://github.com/volcengine/OpenViking/commit/2d4e2c4823c038681ed0f517de0cb9dc418f1a5c) (2026-12-03) feat(agent-hook-plugin): add a GitHub Copilot host on the shared flow…
 - [`9d0e42b`](https://github.com/volcengine/OpenViking/commit/9d0e42bde3cd777b7029bd494103cb7e983d739d) (2026-12-02) fix(storage): preserve S3 cache configuration in native plugins (#8815)
 - [`56e19e5`](https://github.com/volcengine/OpenViking/commit/56e19e566dab01bb44501d8203392abd96f2d1ff) (2026-12-02) feat(gateway): name the gateway's OpenViking server, account and user…
-- [`e152545`](https://github.com/volcengine/OpenViking/commit/e15254527fd47531581ee7d0722b74a1db6b82ff) (2026-12-02) fix(gateway): raise the default request body limit to 256 MiB (#8790)
 
 ### TencentCloud/TencentDB-Agent-Memory（memory-context）
 - [`afadb9a`](https://github.com/TencentCloud/TencentDB-Agent-Memory/commit/afadb9aade42e524a350fcb38a2092f56b77c7c1) (2026-10-28) fix(memory-core): enforce agent and task read permissions
@@ -68,15 +75,15 @@
 - [`433d206`](https://github.com/ultracontext/ultracontext/commit/433d20681ef875fbfd0827e0b7129cd01f4eef2e) (2026-04-20) feat: /switch — cross-agent session portability (#34)
 
 ### NousResearch/hermes-agent（self-evolution）
-- [`6311b87`](https://github.com/NousResearch/hermes-agent/commit/6311b87a22f0ed439a62386ca9be66f7f6edebf6) (2026-12-03) fix(desktop): restore Nous Portal plan-usage, prompt-cache, and syste…
-- [`49b9aa8`](https://github.com/NousResearch/hermes-agent/commit/49b9aa82f6d632f1a42f34f82ca87e12b8be632f) (2026-12-03) fix(desktop): keep a long subagent popover inside the window
+- [`7aaa16b`](https://github.com/NousResearch/hermes-agent/commit/7aaa16b7fc2e62352895c7d3e09cfec44845e2c5) (2026-12-03) refactor(gateway): one wait-for-pid-exit loop, on poll_until
+- [`17607ae`](https://github.com/NousResearch/hermes-agent/commit/17607ae4f60f4d89c0730b0da48f380769472e85) (2026-12-03) refactor(browser): wait for the sandbox DevTools port with poll_until
 
 ### openclaw/openclaw（self-evolution）
+- [`4b5d0be`](https://github.com/openclaw/openclaw/commit/4b5d0be5b4fa654e79b11a4c378cc14d585cbaa1) (2026-12-03) fix: keep a stopped Linux Gateway stopped on reinstall (#211294)
+- [`938a833`](https://github.com/openclaw/openclaw/commit/938a833fe55833074416549784062e08a92514f7) (2026-12-03) fix(ci): wait for worker providers to start before testing teardown d…
+- [`89cce03`](https://github.com/openclaw/openclaw/commit/89cce0374d73773c7be1ca1e2d7bdc74fe609320) (2026-12-03) fix: keep Skills from preloading chat after leaving New Session (#211…
+- [`95fe76f`](https://github.com/openclaw/openclaw/commit/95fe76f36f0ed2a4c457670efba0cdce9bf72c3a) (2026-12-03) improve(knowledge): show recorded attribution beside recalled memorie…
 - [`3df6ef9`](https://github.com/openclaw/openclaw/commit/3df6ef98ac24bd1bce171d039253394c2cc11f1e) (2026-12-03) fix: keep public session preview tests from racing history setup (#21…
-- [`126ac89`](https://github.com/openclaw/openclaw/commit/126ac89df458de2526ba9f83efd9b4e151201f04) (2026-12-03) fix: keep long folder names readable in New Session (#209043)
-- [`7f10212`](https://github.com/openclaw/openclaw/commit/7f102124c6101bc90276a59e692013e1aeb8acf3) (2026-12-03) test(gateway): distinguish draining workspace recovery from worker tu…
-- [`700d979`](https://github.com/openclaw/openclaw/commit/700d97933e74692a374ebf97756fecb7f820733d) (2026-12-03) test(ui): expect compact model names in model controls (#211341)
-- [`2effc43`](https://github.com/openclaw/openclaw/commit/2effc43df3125e75cb6f561447e43f32e43141f7) (2026-12-03) fix(gateway): require operator.read for heartbeat broadcasts (#211330)
 
 ### google-research/harness2（self-evolution）
 - [`6868817`](https://github.com/google-research/harness2/commit/6868817518876de8fd170c6a8354daca273b6191) (2026-11-02) fix(jobbench): note in the trajectory when a rollout exits non-zero (…
@@ -120,7 +127,6 @@
 - [`607c4c3`](https://github.com/agno-agi/agno/commit/607c4c30593fbb4b3abb4560c11362d4f2f56f30) (2026-12-03) [fix] Infer SemanticChunker embedder from knowledge vector_db in Agen…
 - [`c68b242`](https://github.com/agno-agi/agno/commit/c68b242c99df2d015f7db0a9808562475c583f4d) (2026-12-01) feat: Super Agent is told what needs attention, and carries fewer too…
 - [`0796630`](https://github.com/agno-agi/agno/commit/0796630ae85f08e2f5acb19356bf41640752d1d0) (2026-12-01) refactor: agent and workflow queue accepts use the shared helper (#12…
-- [`3245157`](https://github.com/agno-agi/agno/commit/3245157c29ba2578f92ded8c0d731fa112b9180f) (2026-12-01) fix: sandbox submissions wake the queue worker (#12080)
 
 ### oraios/serena（retrieval）
 - [`087a7cb`](https://github.com/oraios/serena/commit/087a7cb57580df27c89577bda3ee0b87b907f26d) (2026-11-19) Inline the full commit-message rules in the critical_info memory
