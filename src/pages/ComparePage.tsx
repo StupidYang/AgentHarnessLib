@@ -2,8 +2,12 @@ import React, { useState } from 'react';
 import { ArrowRight, ExternalLink, Star } from 'lucide-react';
 import { DiagramRenderer } from '../components/DiagramRenderer';
 import { CHRONOLOGICAL_ARTICLES } from '../data/articles';
-import { TOPIC_LABELS, VENDOR_META } from '../data/meta';
+import { ARTICLE_PUBLISHER_NAMES, TOPIC_LABELS } from '../data/meta';
 import type { PageRoute, Vendor } from '../types';
+
+const CORE_ARTICLES = CHRONOLOGICAL_ARTICLES.filter(({ vendor }) =>
+  vendor === 'openai' || vendor === 'anthropic' || vendor === 'google'
+);
 
 interface Props {
   onNavigate: (route: PageRoute) => void;
@@ -65,12 +69,12 @@ export const ComparePage: React.FC<Props> = ({ onNavigate }) => {
 
   const timelineItems =
     vendorFilter === 'all'
-      ? CHRONOLOGICAL_ARTICLES
-      : CHRONOLOGICAL_ARTICLES.filter((a) => a.vendor === vendorFilter);
+      ? CORE_ARTICLES
+      : CORE_ARTICLES.filter((a) => a.vendor === vendorFilter);
 
-  const openaiCount = CHRONOLOGICAL_ARTICLES.filter((a) => a.vendor === 'openai').length;
-  const anthropicCount = CHRONOLOGICAL_ARTICLES.filter((a) => a.vendor === 'anthropic').length;
-  const googleCount = CHRONOLOGICAL_ARTICLES.filter((a) => a.vendor === 'google').length;
+  const openaiCount = CORE_ARTICLES.filter((a) => a.vendor === 'openai').length;
+  const anthropicCount = CORE_ARTICLES.filter((a) => a.vendor === 'anthropic').length;
+  const googleCount = CORE_ARTICLES.filter((a) => a.vendor === 'google').length;
 
   return (
     <div>
@@ -115,13 +119,13 @@ export const ComparePage: React.FC<Props> = ({ onNavigate }) => {
       {/* Chronological Timeline */}
       <div className="section-head">
         <div>
-          <h2>演进时间线（2024.12 — 至今 · 全量 {CHRONOLOGICAL_ARTICLES.length} 篇）</h2>
+          <h2>演进时间线（2024.12 — 至今 · 全量 {CORE_ARTICLES.length} 篇）</h2>
           <p>按时间脉络还原行业如何从“Workflow vs Agent”一步步走到“托管平台、Dreaming 记忆与 Harness² 自演进”。</p>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {(
             [
-              ['all', `全部三家 (${CHRONOLOGICAL_ARTICLES.length})`],
+              ['all', `全部三家 (${CORE_ARTICLES.length})`],
               ['openai', `OpenAI (${openaiCount})`],
               ['anthropic', `Anthropic (${anthropicCount})`],
               ['google', `Google (${googleCount})`],
@@ -159,7 +163,7 @@ export const ComparePage: React.FC<Props> = ({ onNavigate }) => {
                   {article.date}
                 </span>
                 <span className={`badge badge-${article.vendor}`}>
-                  {VENDOR_META[article.vendor].name}
+                  {ARTICLE_PUBLISHER_NAMES[article.vendor]}
                 </span>
                 {article.mustRead && (
                   <span className="badge badge-must">

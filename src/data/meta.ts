@@ -1,4 +1,4 @@
-import type { TopicTag, Vendor } from '../types';
+import type { ArticlePublisher, TopicTag, Vendor } from '../types';
 
 export const VENDOR_META: Record<
   Vendor,
@@ -62,3 +62,18 @@ export const TOPIC_LABELS: Record<TopicTag, string> = {
   'multi-agent': '多 Agent 协作',
   'auto-evolution': '自动演进',
 };
+
+export const ARTICLE_PUBLISHER_NAMES: Record<ArticlePublisher, string> = {
+  openai: VENDOR_META.openai.name,
+  anthropic: VENDOR_META.anthropic.name,
+  google: VENDOR_META.google.name,
+  deepseek: 'DeepSeek',
+  meituan: '美团',
+  ant: '蚂蚁',
+  didi: '滴滴',
+  langchain: 'LangChain',
+};
+
+export function articlePublisherBadge(publisher: ArticlePublisher) {
+  return Object.hasOwn(VENDOR_META, publisher) ? `badge-${publisher}` : 'badge-neutral';
+}

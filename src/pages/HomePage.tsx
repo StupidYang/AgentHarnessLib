@@ -15,7 +15,7 @@ import { DIAGRAM_COUNT, DiagramRenderer } from '../components/DiagramRenderer';
 import { ALL_ARTICLES } from '../data/articles';
 import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
 import { HANDS_ON_LABS } from '../data/labs';
-import { VENDOR_META } from '../data/meta';
+import { ARTICLE_PUBLISHER_NAMES, VENDOR_META, articlePublisherBadge } from '../data/meta';
 import type { PageRoute, Vendor } from '../types';
 
 interface Props {
@@ -32,13 +32,13 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
       {/* Hero */}
       <section className="hero">
         <div className="hero-eyebrow">
-          <Sparkles size={14} /> 概念教学 101 · 从 0 到 1 动手实战 · 三大厂一手前沿精讲
+          <Sparkles size={14} /> 概念教学 101 · 从 0 到 1 动手实战 · 一手技术资料与工程案例
         </div>
         <h1>Agent Harness 基础教学、动手实战与前沿精讲</h1>
         <p className="hero-desc">
           大模型只是“发动机”，真正决定 Agent 能否在生产环境连续稳定干活的，是套在模型外围的{' '}
           <strong>Agent Harness（运行时控制面）</strong>。本站融合「基础教学 101 + 从 0 到 1 手写 Nano Harness 代码实战 + 知识图谱与路线」，并持续翻译、配图精讲{' '}
-          <strong>OpenAI、Anthropic、Google</strong> 一手公开架构资料（当前已收录 {ALL_ARTICLES.length} 篇）。
+          <strong>一手公开架构资料和国内外工程案例</strong>（当前已收录 {ALL_ARTICLES.length} 篇）。
         </p>
 
         <div className="hero-cta-row">
@@ -79,7 +79,7 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
           </div>
           <div className="stat-box">
             <div className="stat-num" style={{ color: 'var(--anthropic)' }}>{ALL_ARTICLES.length} 篇</div>
-            <div className="stat-label">OpenAI / Anthropic / Google 精讲</div>
+            <div className="stat-label">一手文献与工程案例</div>
           </div>
           <div className="stat-box">
             <div className="stat-num" style={{ color: 'var(--google)' }}>{DIAGRAM_COUNT} 张</div>
@@ -231,8 +231,8 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
             onClick={() => onNavigate({ page: 'library', articleId: article.id })}
           >
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
-              <span className={`badge badge-${article.vendor}`}>
-                {VENDOR_META[article.vendor].name}
+              <span className={`badge ${articlePublisherBadge(article.vendor)}`}>
+                {ARTICLE_PUBLISHER_NAMES[article.vendor]}
               </span>
               <span className="badge badge-must">
                 <Star size={11} /> 优先精读

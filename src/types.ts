@@ -1,4 +1,5 @@
 export type Vendor = 'openai' | 'anthropic' | 'google';
+export type ArticlePublisher = Vendor | 'deepseek' | 'meituan' | 'ant' | 'didi' | 'langchain';
 
 export type TopicTag =
   | 'agent-loop'
@@ -76,13 +77,15 @@ export interface ArticleSection {
 
 export interface DeepDiveArticle {
   id: string;
-  vendor: Vendor;
+  vendor: ArticlePublisher;
   date: string; // YYYY.MM or '入门基准'
   sortOrder: number; // YYYYMM for chronological sorting
   titleEn: string;
   titleZh: string;
   url: string;
   officialZhUrl?: string;
+  sourceLanguage?: 'zh-CN';
+  sourceArchive?: { path: string; label: string; note?: string; licenseUrl?: string };
   licensedTranslation?: {
     sourceUrl: string;
     credit: string;
@@ -181,4 +184,4 @@ export type PageRoute =
   | { page: 'labs'; labId?: string }
   | { page: 'roadmap' }
   | { page: 'compare' }
-  | { page: 'library'; articleId?: string; vendor?: Vendor | 'all'; tag?: TopicTag | 'all' };
+  | { page: 'library'; articleId?: string; vendor?: ArticlePublisher | 'all'; tag?: TopicTag | 'all' };

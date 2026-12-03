@@ -3,7 +3,7 @@ import { BookOpen, Code2, FileText, Search, X } from 'lucide-react';
 import { ALL_ARTICLES } from '../data/articles';
 import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
 import { HANDS_ON_LABS } from '../data/labs';
-import { VENDOR_META } from '../data/meta';
+import { ARTICLE_PUBLISHER_NAMES } from '../data/meta';
 import type { PageRoute } from '../types';
 
 interface Props {
@@ -143,7 +143,7 @@ export const SearchModal: React.FC<Props> = ({ open, onClose, onNavigate }) => {
                   <FileText size={15} style={{ marginTop: 2, color: `var(--${a.vendor})`, flexShrink: 0 }} />
                   <div>
                     <div style={{ fontWeight: 600, color: 'var(--text)' }}>
-                      [{VENDOR_META[a.vendor].name}] {a.titleZh}
+                      [{ARTICLE_PUBLISHER_NAMES[a.vendor]}] {a.titleZh}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{a.titleEn}</div>
                   </div>

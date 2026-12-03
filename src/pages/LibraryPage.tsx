@@ -16,12 +16,12 @@ import { DiagramRenderer } from '../components/DiagramRenderer';
 import { InlineText } from '../components/RichText';
 import { ALL_ARTICLES, getArticleById } from '../data/articles';
 import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
-import { TOPIC_LABELS, VENDOR_META } from '../data/meta';
-import type { PageRoute, TopicTag, Vendor } from '../types';
+import { ARTICLE_PUBLISHER_NAMES, TOPIC_LABELS, articlePublisherBadge } from '../data/meta';
+import type { ArticlePublisher, PageRoute, TopicTag } from '../types';
 
 interface Props {
   articleId?: string;
-  initialVendor?: Vendor | 'all';
+  initialVendor?: ArticlePublisher | 'all';
   initialTag?: TopicTag | 'all';
   onNavigate: (route: PageRoute) => void;
   completedIds: Set<string>;
@@ -36,19 +36,14 @@ export const LibraryPage: React.FC<Props> = ({
   completedIds,
   onToggleComplete,
 }) => {
-  const [vendor, setVendor] = useState<Vendor | 'all'>(initialVendor);
+  const [vendor, setVendor] = useState<ArticlePublisher | 'all'>(initialVendor);
   const [tag, setTag] = useState<TopicTag | 'all'>(initialTag);
   const [mustOnly, setMustOnly] = useState(false);
   const [query, setQuery] = useState('');
 
-  const vendorCounts = useMemo(
-    () => ({
-      openai: ALL_ARTICLES.filter((a) => a.vendor === 'openai').length,
-      anthropic: ALL_ARTICLES.filter((a) => a.vendor === 'anthropic').length,
-      google: ALL_ARTICLES.filter((a) => a.vendor === 'google').length,
-    }),
-    []
-  );
+  const publisherOptions = (Object.keys(ARTICLE_PUBLISHER_NAMES) as ArticlePublisher[])
+    .map((publisher) => [publisher, `${ARTICLE_PUBLISHER_NAMES[publisher]} (${ALL_ARTICLES.filter((a) => a.vendor === publisher).length})`] as const);
+  const vendorOptions = [['all', `全部来源 (${ALL_ARTICLES.length})`] as const, ...publisherOptions];
 
   const selectedArticle = articleId ? getArticleById(articleId) : undefined;
 
@@ -59,7 +54,7 @@ export const LibraryPage: React.FC<Props> = ({
       if (tag !== 'all' && !a.tags.includes(tag)) return false;
       if (mustOnly && !a.mustRead) return false;
       if (q) {
-        const hay = `${a.titleZh} ${a.titleEn} ${a.oneLiner} ${a.keyTakeaways.join(' ')}`.toLowerCase();
+        const hay = `${ARTICLE_PUBLISHER_NAMES[a.vendor]} ${a.titleZh} ${a.titleEn} ${a.oneLiner} ${a.keyTakeaways.join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -69,7 +64,7 @@ export const LibraryPage: React.FC<Props> = ({
   if (selectedArticle) {
     const completionKey = `article:${selectedArticle.id}`;
     const isDone = completedIds.has(completionKey);
-    const vMeta = VENDOR_META[selectedArticle.vendor];
+    const publisher = ARTICLE_PUBLISHER_NAMES[selectedArticle.vendor];
     const translation = selectedArticle.licensedTranslation;
 
     return (
@@ -101,7 +96,7 @@ export const LibraryPage: React.FC<Props> = ({
 
         <article className="card prose" style={{ padding: '30px 34px' }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-            <span className={`badge badge-${selectedArticle.vendor}`}>{vMeta.name}</span>
+            <span className={`badge ${articlePublisherBadge(selectedArticle.vendor)}`}>{publisher}</span>
             <span className="badge badge-neutral">{selectedArticle.date}</span>
             <span className="badge badge-neutral">{selectedArticle.difficulty}</span>
             <span className="badge badge-neutral">精读约 {selectedArticle.readMinutes} 分钟</span>
@@ -126,6 +121,16 @@ export const LibraryPage: React.FC<Props> = ({
             原文标题：{selectedArticle.titleEn}
           </div>
           <ArticleLinks article={selectedArticle} showCompanion />
+          {selectedArticle.sourceArchive?.note && (
+            <p style={{ color: 'var(--text-secondary)', fontSize: 13.5 }}>
+              {selectedArticle.sourceArchive.note}{' '}
+              {selectedArticle.sourceArchive.licenseUrl && (
+                <a href={selectedArticle.sourceArchive.licenseUrl} target="_blank" rel="noopener noreferrer">
+                  原件许可
+                </a>
+              )}
+            </p>
+          )}
           <p style={{ color: 'var(--text-secondary)', fontSize: 13.5 }}>
             {translation ? '站内全文译文 · 非官方中文版' : '本站中文导读 · 非全文译文'}
           </p>
@@ -152,7 +157,7 @@ export const LibraryPage: React.FC<Props> = ({
           {selectedArticle.diagramId && (
             <DiagramRenderer
               id={selectedArticle.diagramId}
-              title={`${vMeta.name} 方案核心原理图解`}
+              title={`${publisher} 方案核心原理图解`}
               caption={selectedArticle.diagramCaption}
             />
           )}
@@ -250,9 +255,9 @@ export const LibraryPage: React.FC<Props> = ({
     <div>
       <div className="section-head" style={{ marginTop: 0 }}>
         <div>
-          <h2>OpenAI · Anthropic · Google 文献中文精讲库（共 {ALL_ARTICLES.length} 篇）</h2>
+          <h2>Agent Harness 一手文献与工程案例（共 {ALL_ARTICLES.length} 篇）</h2>
           <p>
-            「站内全文译文」附原文版本及许可；「官方中文」链接到发布方中文版；「中文导读」是本站解读，不是全文译本。未提供译文时，也可打开原文使用浏览器翻译。
+            「站内全文译文」附原文版本及许可；「官方中文」链接到发布方中文版；「中文导读」是本站解读，不是全文译本。「站内授权原文」保留发布方的资料版本与许可。
           </p>
         </div>
       </div>
@@ -280,14 +285,7 @@ export const LibraryPage: React.FC<Props> = ({
         </div>
 
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {(
-            [
-              ['all', `全部厂商 (${ALL_ARTICLES.length})`],
-              ['openai', `OpenAI (${vendorCounts.openai})`],
-              ['anthropic', `Anthropic (${vendorCounts.anthropic})`],
-              ['google', `Google (${vendorCounts.google})`],
-            ] as [Vendor | 'all', string][]
-          ).map(([val, label]) => (
+          {vendorOptions.map(([val, label]) => (
             <button
               key={val}
               className={`chip ${vendor === val ? 'active' : ''}`}
@@ -340,8 +338,8 @@ export const LibraryPage: React.FC<Props> = ({
                 onClick={() => onNavigate({ page: 'library', articleId: article.id })}
               >
                 <div style={{ display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
-                  <span className={`badge badge-${article.vendor}`}>
-                    {VENDOR_META[article.vendor].name}
+                  <span className={`badge ${articlePublisherBadge(article.vendor)}`}>
+                    {ARTICLE_PUBLISHER_NAMES[article.vendor]}
                   </span>
                   <span className="badge badge-neutral">{article.date}</span>
                   {article.mustRead && (

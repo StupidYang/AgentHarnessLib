@@ -1,7 +1,7 @@
 # AGENTS.md — AgentHarnessLib 持续更新与维护指引
 
 本文档是写给**后续维护本站的 AI Agent（以及人类贡献者）**的标准操作规范（SOP）。
-本站定位为：**Agent Harness 基础教学 + 从 0 到 1 手写代码实战 + OpenAI / Anthropic / Google 一手公开资料持续中文精讲**，通过 GitHub Actions 自动构建并发布到 GitHub Pages。
+本站定位为：**Agent Harness 基础教学 + 从 0 到 1 手写代码实战 + 一手公开技术资料与精选国内外工程案例**，通过 GitHub Actions 自动构建并发布到 GitHub Pages。
 
 ---
 
@@ -36,19 +36,19 @@ scripts/
 
 ---
 
-## 二、新增一篇 OpenAI / Anthropic / Google 前沿精讲的标准 SOP
+## 二、新增一篇一手技术精讲的标准 SOP
 
 当用户丢给你一篇新博客、白皮书或 arXiv 论文链接时，按以下 6 步执行：
 
 ### Step 1：确认元数据与唯一 ID
 - 命名规范：`<vendor>-<short-slug>`（仅小写字母、数字和连字符，例如 `openai-codex-v2`、`anthropic-evals-2027`）。
 - `sortOrder`：严格使用 6 位整数 `YYYYMM`（例如 `202612`），决定时间线排序。
-- `url`：必须是一手官方 `https://` 原文地址（若有 GitHub 仓库或配套课程，填进 `extraUrl`）。只收 OpenAI、Anthropic、Google 的一手技术资料，含官方团队署名的原论文。核对同一资料有官方中文版时填 `officialZhUrl`；PDF 或摘要页有对应一手 HTML 正文时可填 `readingHtmlUrl`。官方中文、浏览器机翻和本站导读分别标清；另行发布完整译本前先核对所用版本的改编许可。
+- `url`：必须是一手官方 `https://` 原文地址（若有 GitHub 仓库或配套课程，填进 `extraUrl`）。只收一手技术资料，含作者署名的原论文、源代码和可审阅的工程文档。三家对比保持原范围；其他来源遵循技术证据优先，不按厂商凑数。核对同一资料有官方中文版时填 `officialZhUrl`；PDF 或摘要页有对应一手 HTML 正文时可填 `readingHtmlUrl`。官方中文、浏览器机翻和本站导读分别标清；另行发布完整译本前先核对所用版本的改编许可。
 - `tags`：必须从 `src/types.ts` 的 `TopicTag` 中选取 1–4 个最贴切的标签。
 
 ### Step 2：撰写高质量中文精讲
 - 只有精确版本的许可明确允许公开翻译和再发布时，才标记 `licensedTranslation`。填固定的原文版本、署名、改动说明和许可名称；许可全文及原许可要求保留的声明随站点发布。译文章节和本站要点、自查建议分别标注。未找到明确许可时，不刊全文，只发布原创导读和原文链接；能确认是同一份官方中文版时补直链。
-追加到对应厂商的数据文件（`articlesOpenAI.ts` / `articlesAnthropic.ts` / `articlesGoogle.ts`）：
+追加到相应数据文件（三家专用文件，其他来源用 `articlesEngineering.ts`）。授权原文副本通过 `sourceArchive` 挂载，保留署名、固定版本、许可与适用的 NOTICE：
 - `titleZh`：准确、克制、工程味足的中文翻译标题；`titleEn` 保留英文原题。
 - `oneLiner`：1–2 句话讲清核心贡献与定位。
 - `keyTakeaways`：3 条干货提炼（读者 3 分钟就能抓核心）。

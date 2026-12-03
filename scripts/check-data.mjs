@@ -36,8 +36,11 @@ const articleFiles = [
   ['openai', 'src/data/articlesOpenAI.ts'],
   ['anthropic', 'src/data/articlesAnthropic.ts'],
   ['google', 'src/data/articlesGoogle.ts'],
+  [null, 'src/data/articlesEngineering.ts'],
 ];
 
+const engineeringPublishers = new Set(['deepseek', 'meituan', 'ant', 'didi', 'langchain']);
+const sourceUrls = new Set();
 const articleIds = [];
 const articleVendorMap = new Map();
 
@@ -47,16 +50,35 @@ for (const [expectedVendor, file] of articleFiles) {
   for (const block of blocks) {
     const id = block.split("'")[0];
     articleIds.push(id);
-    articleVendorMap.set(id, expectedVendor);
-
-    const vendorMatch = block.match(/vendor: '([a-z]+)'/);
-    if (!vendorMatch || vendorMatch[1] !== expectedVendor) {
-      fail(`${file}: article "${id}" has vendor "${vendorMatch?.[1]}", expected "${expectedVendor}"`);
+    const publisher = block.match(/vendor: '([a-z]+)'/)?.[1];
+    if (!publisher || (expectedVendor ? publisher !== expectedVendor : !engineeringPublishers.has(publisher))) {
+      fail(file + ': invalid publisher for "' + id + '"');
     }
+    if (publisher && !id.startsWith(publisher + '-')) fail(file + ': ID must start with publisher for "' + id + '"');
+    articleVendorMap.set(id, publisher);
 
     const urlMatch = block.match(/url: '(https?:\/\/[^']+)'/);
     if (!urlMatch || !urlMatch[1].startsWith('https://')) {
       fail(`${file}: article "${id}" is missing a valid https:// url`);
+    }
+
+    if (urlMatch?.[1]) {
+      if (sourceUrls.has(urlMatch[1])) fail(file + ': repeated article source URL for "' + id + '"');
+      sourceUrls.add(urlMatch[1]);
+    }
+
+    if (block.includes('    sourceArchive:')) {
+      const metadata = block.match(/\n    sourceArchive: \{([\s\S]*?)\n    \},/)?.[1] ?? '';
+      const archive = metadata.match(/path: '(sources\/[a-z0-9.-]+\.(?:html|pdf))'/)?.[1];
+      const archiveFile = archive ? path.join(root, 'public', archive) : null;
+      if (!archiveFile || !fs.existsSync(archiveFile) || !/label: '[^']+'/.test(metadata)) {
+        fail(file + ': missing licensed source copy for "' + id + '"');
+      } else if (archive.endsWith('.pdf')) {
+        if (!/note: '[^']+'/.test(metadata) || !/licenseUrl: 'https:\/\/[^']+'/.test(metadata) ||
+            fs.readFileSync(archiveFile).subarray(0, 5).toString() !== '%PDF-') {
+          fail(file + ': PDF copy needs a valid file, attribution and license for "' + id + '"');
+        }
+      }
     }
 
     for (const field of ['officialZhUrl', 'readingHtmlUrl']) {
@@ -93,10 +115,10 @@ for (const [expectedVendor, file] of articleFiles) {
       if (!diagramSet.has(diag)) {
         fail(`${file}: article "${id}" references unknown diagramId "${diag}"`);
       }
-      const otherVendors = ['openai', 'anthropic', 'google'].filter((v) => v !== expectedVendor);
+      const otherVendors = ['openai', 'anthropic', 'google'].filter((v) => v !== publisher);
       for (const ov of otherVendors) {
         if (diag.startsWith(`${ov}-`)) {
-          fail(`${file}: article "${id}" (${expectedVendor}) reuses another vendor's diagram "${diag}"`);
+          fail(`${file}: article "${id}" (${publisher}) reuses another vendor's diagram "${diag}"`);
         }
       }
     }

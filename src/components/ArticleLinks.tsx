@@ -47,7 +47,7 @@ export function ArticleLinks({
         >
           <Languages size={14} aria-hidden="true" /> 官方中文
         </a>
-      ) : !article.licensedTranslation ? (
+      ) : !article.licensedTranslation && article.sourceLanguage !== 'zh-CN' ? (
         <details onClick={(event) => event.stopPropagation()}>
           <summary className="btn-secondary article-link" style={{ cursor: 'pointer' }}>
             <Languages size={14} aria-hidden="true" /> 用浏览器读中文
@@ -60,6 +60,17 @@ export function ArticleLinks({
           </div>
         </details>
       ) : null}
+      {article.sourceArchive && (
+        <a
+          className="btn-secondary article-link article-source-link"
+          href={`${import.meta.env.BASE_URL}${article.sourceArchive.path}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(event) => event.stopPropagation()}
+        >
+          {article.sourceArchive.label} <ExternalLink size={14} aria-hidden="true" />
+        </a>
+      )}
       {showCompanion && article.extraUrl && (
         <a
           className="btn-secondary article-link"
