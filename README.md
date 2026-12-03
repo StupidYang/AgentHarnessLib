@@ -1,58 +1,59 @@
-# Agent Harness 知识库（AgentHarnessLib）
+# AgentHarnessLib · Agent Harness 知识库
 
-面向 AI 工程师的 **Agent Harness 系统化教学与前沿精讲网站**：融合概念基础课、从 0 到 1 手写代码实战、交互式知识图谱与学习路线，并持续中文精讲 Agent Harness、上下文工程与运行时架构相关的一手资料和精选工程案例。
+一套中文的 Agent Harness 教程与工程案例库。从手写一个最小 Agent 循环开始，逐步加入工具、审批、上下文、后台任务和评测，再对照开源实现与团队的实际工程经验。
 
-## 站点模块
+**[打开网站](https://stupidyang.github.io/AgentHarnessLib/)** · [GitHub Actions](https://github.com/StupidYang/AgentHarnessLib/actions/workflows/deploy.yml)
 
-1. **基础教学 101**：7 节体系化课程，从“什么是 Agent Harness”讲透循环协议、上下文编译、工具契约、长程接力、记忆闭环、评测验证与多 Agent 演进。
-2. **动手实战 Lab（s01–s08）**：借鉴渐进式手写教学法，用极简无框架代码从 30 行 `while` 循环一路搭到 Hooks、Compaction、MCP 代码化执行、跨窗口接力、最小作用域子 Agent 与 Dreaming 记忆巩固，并直连三大厂生产论文。
-3. **交互式知识图谱与四阶段学习路线（L1 → L4）**：支持按厂商/阶段筛选节点、点击直达课程或精讲，学习打卡进度自动保存在浏览器 `localStorage`。
-4. **三家全景对比与演进时间线**：8 维度横向对比矩阵 + 企业级融合参考架构图 + 2024.12 至今全量时间线。
-5. **一手文献中文精讲库**：精选国内外一手资料，每篇包含原文、核心要点与工程自查；核实许可后可收录原文或译文。三家路线对比仍聚焦 OpenAI / Anthropic / Google。
+## 从哪里开始
 
----
+| 入口 | 适合什么时候看 |
+| --- | --- |
+| [基础教程 Step 00–11](https://stupidyang.github.io/AgentHarnessLib/#/fundamentals/setup-env) | 想手写一套最小 Harness。从原生模型客户端开始，最后组装交互式 CLI。第一课有 Bash 和 PowerShell 两套起步命令。 |
+| [动手实战 Lab](https://stupidyang.github.io/AgentHarnessLib/#/labs/lab-s01-loop) | 想单独练一个机制，例如工具分派、Hooks、上下文编译或断点续跑。 |
+| [路线与知识图谱](https://stupidyang.github.io/AgentHarnessLib/#/roadmap) | 想按阶段学习，或从某个技术主题跳到对应课程和原文。打卡只保存在当前浏览器。 |
+| [一手文献与工程案例](https://stupidyang.github.io/AgentHarnessLib/#/library) | 想按发布方或主题筛选，阅读中文导读、官方中文版或站内授权内容。 |
+| [OpenAI / Anthropic / Google 对比](https://stupidyang.github.io/AgentHarnessLib/#/compare) | 想横向比较三家的技术路线。新增国内案例和 LangChain 文章归入文献库，不混进三家对比。 |
 
-## 本地开发与校验
+### 近期收录的工程案例
+
+- [DeepSeek：压缩后怎样重建同一份上下文](https://stupidyang.github.io/AgentHarnessLib/#/library/deepseek-harness-compaction)
+- [美团：如何校准 Agent 评测器](https://stupidyang.github.io/AgentHarnessLib/#/library/meituan-merchant-agent-eval)
+- [蚂蚁：怎样公平比较代码检索方案](https://stupidyang.github.io/AgentHarnessLib/#/library/ant-embeddings-vs-grep)
+- [滴滴：怎样验收任务并把经验写回知识库](https://stupidyang.github.io/AgentHarnessLib/#/library/didi-helixharness-knowledge-archive)
+- [LangChain：离线分数涨了，为什么还要做线上对照](https://stupidyang.github.io/AgentHarnessLib/#/library/langchain-docs-agent-trace-eval)
+
+## 收录标准
+
+只收一手材料：作者发布的论文、官方技术文档、开源实现或工程复盘。优先选能解释实现机制、给出可复查实验、或明确写出失败边界的资料。不按厂商凑数，也不把发布稿和榜单数字当作工程证据。
+
+- **中文导读**：本站原创解读，附原文，并区分原文结论、局限和本站建议。
+- **官方中文**：直接连到发布方同一资料的中文版。
+- **站内授权原文 / 全文译文**：只在核实对应版本的许可后发布，保留原文版本、署名、许可证及适用声明。未确认许可时不转载全文，也不把导读标成译文。
+
+## 本地运行与检查
+
+网站使用 Vite、React 和 TypeScript。建议使用与 CI 一致的 **Node.js 24**。
 
 ```bash
-npm install
-
-# 启动本地预览
+git clone https://github.com/StupidYang/AgentHarnessLib.git
+cd AgentHarnessLib
+npm ci
 npm run dev
-
-# 完整发布前校验（数据引用完整性 + 代码规范 + 生产构建）
-npm run check:data
-npm run lint
-npm run build
 ```
 
----
+```bash
+npm run check:data   # 检查课程、文章、图谱引用及授权文件
+npm run lint
+npm run build        # 构建产物位于 dist/
+npm run preview      # 预览构建产物
+```
 
-## 首次绑定 GitHub 并开启 GitHub Pages 自动部署
+## 内容维护与部署
 
-本项目已预先配置好：
-- `vite.config.ts`：`base: './'`（配合 Hash 路由，零 404、兼容任意 GitHub Pages 子路径与自定义域名）；
-- `.github/workflows/deploy.yml`：每次推送到 `main` 自动执行 `check:data → lint → build → deploy-pages`。
+基础教程和 Lab 分别在 [`src/data/fundamentals.ts`](./src/data/fundamentals.ts) 与 [`src/data/labs.ts`](./src/data/labs.ts)。国内工程案例、LangChain 等补充资料集中在 [`src/data/articlesEngineering.ts`](./src/data/articlesEngineering.ts)。具体入库步骤见 [`AGENTS.md`](./AGENTS.md)。
 
-首次上线的 3 步操作：
-1. 在 GitHub 创建一个新仓库（例如 `AgentHarnessLib`）；
-2. 在本地项目根目录执行：
-   ```bash
-   git init
-   git branch -M main
-   git add -A
-   git commit -m "feat: initialize AgentHarnessLib"
-   git remote add origin https://github.com/<你的用户名>/<仓库名>.git
-   git push -u origin main
-   ```
-3. 打开 GitHub 仓库 → **Settings** → **Pages** → **Build and deployment** → 将 **Source** 选为 **GitHub Actions**。约 1 分钟后即可通过 `https://<你的用户名>.github.io/<仓库名>/` 访问。
+给 Coding Agent 的更新指令：
 
----
+> 先读 `AGENTS.md`，检查这份一手资料是否重复、是否值得收录。确认精确版本和许可：允许公开发布才放授权原文或译文，否则写中文导读并附原文链接；有同一资料的官方中文版也附上。跑完数据校验、Lint 和构建再提交，推送后核对部署结果。
 
-## 如何让 AI Agent 持续更新本站？
-
-以后发现符合收录标准的一手新文章或论文时，直接把链接丢给任意 Coding Agent 并说：
-
-> “请阅读仓库根目录的 `AGENTS.md`，把这篇新文章翻译并整理成中文精讲加入本站，补好配图并跑通校验后提交推送到 GitHub。”
-
-Agent 会自动按照 [AGENTS.md](./AGENTS.md) 中的 6 步 SOP 完成内容入库、数据校验、构建并推送触发 GitHub Pages 自动上线。
+推送到 `main` 会触发 [部署工作流](./.github/workflows/deploy.yml)。构建通过后还要确认 `Deploy to GitHub Pages` 成功。若在自己的 Fork 部署，到仓库 **Settings → Pages** 把发布源设为 **GitHub Actions**；站点使用 Hash 路由和相对资源路径，可部署在项目子路径下。
