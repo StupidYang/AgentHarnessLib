@@ -1,0 +1,117 @@
+{
+  "updatedAt": "2026-12-03",
+  "repos": [
+    {
+      "repo": "openai/codex",
+      "track": "harness",
+      "language": "Rust",
+      "subsystems": ["compaction", "memory", "subagent", "runtime-protocol", "sandbox"],
+      "pathPrefixes": [
+        "codex-rs/core/src/compact",
+        "codex-rs/memories",
+        "codex-rs/rollout",
+        "codex-rs/app-server",
+        "codex-rs/core/src/agent",
+        "codex-rs/core/src/spawn"
+      ]
+    },
+    {
+      "repo": "anomalyco/opencode",
+      "track": "harness",
+      "language": "TypeScript",
+      "subsystems": ["subagent", "runtime-protocol", "compaction", "sandbox"],
+      "pathPrefixes": ["packages/opencode/src/session", "packages/opencode/src/agent", "packages/opencode/src/tool", "packages/opencode/src/permission"]
+    },
+    {
+      "repo": "deepseek-ai/deepseek-harness",
+      "track": "harness",
+      "language": "TypeScript",
+      "subsystems": ["compaction", "runtime-protocol", "sandbox"],
+      "pathPrefixes": ["docs/subsystems", "packages"]
+    },
+    {
+      "repo": "google-gemini/gemini-cli",
+      "track": "harness",
+      "language": "TypeScript",
+      "subsystems": ["compaction", "runtime-protocol", "sandbox"],
+      "pathPrefixes": ["packages/core/src/core", "packages/core/src/tools", "packages/core/src/mcp"]
+    },
+    {
+      "repo": "earendil-works/pi",
+      "track": "harness",
+      "language": "TypeScript",
+      "subsystems": ["runtime-protocol"],
+      "pathPrefixes": ["packages/agent", "packages/coding-agent"]
+    },
+    {
+      "repo": "letta-ai/letta",
+      "track": "memory",
+      "language": "Python",
+      "subsystems": ["memory"],
+      "pathPrefixes": ["letta/agents", "letta/memory", "letta/services"]
+    },
+    {
+      "repo": "mem0ai/mem0",
+      "track": "memory",
+      "language": "Python",
+      "subsystems": ["memory"],
+      "pathPrefixes": ["mem0/memory", "mem0/graphs"]
+    },
+    {
+      "repo": "getzep/graphiti",
+      "track": "memory",
+      "language": "Python",
+      "subsystems": ["memory", "retrieval"],
+      "pathPrefixes": ["graphiti_core"]
+    },
+    {
+      "repo": "NousResearch/hermes-agent",
+      "track": "memory",
+      "language": "Python",
+      "subsystems": ["memory", "runtime-protocol"],
+      "pathPrefixes": ["memory", "skills", "trajectories"]
+    },
+    {
+      "repo": "oraios/serena",
+      "track": "retrieval",
+      "language": "Python",
+      "subsystems": ["retrieval"],
+      "pathPrefixes": ["src/serena/tools", "src/solidlsp"]
+    },
+    {
+      "repo": "topoteretes/cognee",
+      "track": "retrieval",
+      "language": "Python",
+      "subsystems": ["retrieval", "memory"],
+      "pathPrefixes": ["cognee/modules/retrieval", "cognee/tasks"]
+    },
+    {
+      "repo": "hq-bench/repo-premium",
+      "track": "retrieval",
+      "language": "Python",
+      "subsystems": ["retrieval"],
+      "pathPrefixes": ["src", "eval"]
+    },
+    {
+      "repo": "google/adk-python",
+      "track": "multi-agent",
+      "language": "Python",
+      "subsystems": ["compaction", "subagent", "memory", "runtime-protocol"],
+      "pathPrefixes": ["src/google/adk/flows", "src/google/adk/sessions", "src/google/adk/memory", "src/google/adk/artifacts"]
+    },
+    {
+      "repo": "openai/openai-agents-python",
+      "track": "multi-agent",
+      "language": "Python",
+      "subsystems": ["subagent", "runtime-protocol"],
+      "pathPrefixes": ["src/agents"]
+    },
+    {
+      "repo": "didi/helixharness",
+      "track": "multi-agent",
+      "language": "Python",
+      "subsystems": ["runtime-protocol", "memory"],
+      "pathPrefixes": ["examples", "hooks", "specs"]
+    }
+  ]
+}

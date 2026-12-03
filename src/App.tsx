@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Code2,
   Compass,
+  FileCode2,
   GitCompare,
   Home,
   Layers,
@@ -17,13 +18,16 @@ import { ALL_ARTICLES } from './data/articles';
 import { FUNDAMENTAL_LESSONS } from './data/fundamentals';
 import { ARTICLE_PUBLISHER_NAMES, TOPIC_LABELS } from './data/meta';
 import { HANDS_ON_LABS } from './data/labs';
+import { ALL_TEARDOWNS } from './data/teardowns';
+import { SUBSYSTEM_LABELS } from './data/teardowns/meta';
 import { ComparePage } from './pages/ComparePage';
 import { FundamentalsPage } from './pages/FundamentalsPage';
 import { HomePage } from './pages/HomePage';
 import { LabsPage } from './pages/LabsPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { RoadmapPage } from './pages/RoadmapPage';
-import type { ArticlePublisher, PageRoute, TopicTag } from './types';
+import { TeardownsPage } from './pages/TeardownsPage';
+import type { ArticlePublisher, PageRoute, TeardownSubsystem, TopicTag } from './types';
 
 const STORAGE_PROGRESS_KEY = 'agent_harness_lib_progress_v1';
 const STORAGE_THEME_KEY = 'agent_harness_lib_theme_v1';
@@ -34,6 +38,17 @@ function parseHash(): PageRoute {
   if (!hash || hash === 'home') return { page: 'home' };
   const [path, query] = hash.split('?', 2);
   const [seg1, seg2] = path.split('/');
+  if (seg1 === 'teardowns') {
+    const params = new URLSearchParams(query);
+    const subsystem = params.get('subsystem');
+    const repo = params.get('repo');
+    return {
+      page: 'teardowns',
+      teardownId: seg2,
+      subsystem: subsystem && Object.hasOwn(SUBSYSTEM_LABELS, subsystem) ? (subsystem as TeardownSubsystem) : undefined,
+      repo: repo || undefined,
+    };
+  }
   if (seg1 === 'fundamentals') return { page: 'fundamentals', lessonId: seg2 || FUNDAMENTAL_LESSONS[0]?.id };
   if (seg1 === 'labs') return { page: 'labs', labId: seg2 || HANDS_ON_LABS[0]?.id };
   if (seg1 === 'roadmap') return { page: 'roadmap' };
@@ -56,6 +71,13 @@ function routeToHash(route: PageRoute): string {
   switch (route.page) {
     case 'home':
       return '#/home';
+    case 'teardowns': {
+      const params = new URLSearchParams();
+      if (route.subsystem && route.subsystem !== 'all') params.set('subsystem', route.subsystem);
+      if (route.repo && route.repo !== 'all') params.set('repo', route.repo);
+      const path = route.teardownId ? `#/teardowns/${route.teardownId}` : '#/teardowns';
+      return params.size ? `${path}?${params}` : path;
+    }
     case 'fundamentals':
       return `#/fundamentals/${route.lessonId || FUNDAMENTAL_LESSONS[0]?.id}`;
     case 'labs':
@@ -140,10 +162,12 @@ export const App: React.FC = () => {
     });
   };
 
-  const totalItems = FUNDAMENTAL_LESSONS.length + HANDS_ON_LABS.length + ALL_ARTICLES.length;
+  const totalItems =
+    FUNDAMENTAL_LESSONS.length + HANDS_ON_LABS.length + ALL_ARTICLES.length + ALL_TEARDOWNS.length;
 
   const navItems: { page: PageRoute['page']; label: string; icon: React.ReactNode }[] = [
     { page: 'home', label: '总览', icon: <Home size={15} /> },
+    { page: 'teardowns', label: `源码拆解 (${ALL_TEARDOWNS.length})`, icon: <FileCode2 size={15} /> },
     { page: 'fundamentals', label: '基础教学 101', icon: <BookOpen size={15} /> },
     { page: 'labs', label: '动手实战 Lab', icon: <Code2 size={15} /> },
     { page: 'roadmap', label: '路线与图谱', icon: <Compass size={15} /> },
@@ -237,6 +261,16 @@ export const App: React.FC = () => {
         {route.page === 'home' && (
           <HomePage onNavigate={navigate} completedIds={completedIds} />
         )}
+        {route.page === 'teardowns' && (
+          <TeardownsPage
+            teardownId={route.teardownId}
+            subsystem={route.subsystem || 'all'}
+            repo={route.repo || 'all'}
+            onNavigate={navigate}
+            completedIds={completedIds}
+            onToggleComplete={toggleComplete}
+          />
+        )}
         {route.page === 'fundamentals' && (
           <FundamentalsPage
             lessonId={route.lessonId}
@@ -275,7 +309,10 @@ export const App: React.FC = () => {
 
       <footer className="footer">
         <strong>Agent Harness 知识库</strong>
-        <span> · {FUNDAMENTAL_LESSONS.length} 节基础课 · {HANDS_ON_LABS.length} 关 Lab · {ALL_ARTICLES.length} 篇一手文献与工程案例</span>
+        <span>
+          {' '}
+          · {ALL_TEARDOWNS.length} 篇源码拆解 · {FUNDAMENTAL_LESSONS.length} 节基础课 · {HANDS_ON_LABS.length} 关 Lab · {ALL_ARTICLES.length} 篇一手文献与工程案例
+        </span>
         <div className="footer-links">
           <a href={REPOSITORY_URL} target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
           <a href={`${REPOSITORY_URL}/blob/main/README.md`} target="_blank" rel="noopener noreferrer">项目说明</a>

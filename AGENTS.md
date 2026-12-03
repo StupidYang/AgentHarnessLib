@@ -101,3 +101,13 @@ git push origin main
 1. 在 `src/data/labs.ts` 的 `HANDS_ON_LABS` 数组末尾追加新对象（`code: 's09'` 等）；
 2. 每关必须包含：`motto`（一句话核心格言）、`problem`（解决的痛点）、`mechanism`（最小增量机制）、至少 1 个精简可读的 `codeBlocks`、以及至少 1 条指向 `ALL_ARTICLES` 的 `vendorBridges`（把极简代码桥接到三大厂生产方案）；
 3. 同样执行 `npm run check:data && npm run lint && npm run build` 验收后推送 `main`。
+
+---
+
+## 四、新增一篇「一线源码拆解（Source Teardown）」的多 AI 零冲突 SOP
+
+1. 查看 `docs/TEARDOWN-TASK-BOARD.md` 认领任务，在独立分支（或 `git worktree`）中开展工作；
+2. 将目标开源仓库浅克隆到**本机临时目录**（严禁放入本仓库），记录精确 `commitSha` 并直读目标子系统源码；
+3. **只新建 1 个文件**：`src/data/teardowns/<id>.ts`（`export default teardown;`，`id` 必须与文件名一致），系统通过 `import.meta.glob` 自动发现并渲染，**不要改动 `index.ts`、`types.ts` 或 `DiagramRenderer.tsx`**；
+4. 可选自带 `diagramSvg`（须使用 CSS 变量，严禁 `<script>` 或事件属性）；
+5. 运行 `npm run check:data && npm run lint && npm run build` 确认 0 Error / 0 Warning 后提交合并。

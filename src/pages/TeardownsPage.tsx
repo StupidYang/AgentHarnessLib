@@ -1,0 +1,515 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  BookOpen,
+  CheckCircle2,
+  Circle,
+  Code2,
+  ExternalLink,
+  FileCode2,
+  GitCommitHorizontal,
+  GitCompare,
+  History,
+  Lightbulb,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Wrench,
+} from 'lucide-react';
+import { CodeBlock, InlineText } from '../components/RichText';
+import { getArticleById } from '../data/articles';
+import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
+import { ALL_TEARDOWNS, getTeardownById } from '../data/teardowns';
+import { SUBSYSTEM_BADGE_CLASS, SUBSYSTEM_LABELS } from '../data/teardowns/meta';
+import type { PageRoute, TeardownSubsystem } from '../types';
+
+interface Props {
+  teardownId?: string;
+  subsystem?: TeardownSubsystem | 'all';
+  repo?: string | 'all';
+  onNavigate: (route: PageRoute, filterOnly?: boolean) => void;
+  completedIds: Set<string>;
+  onToggleComplete: (key: string) => void;
+}
+
+export const TeardownsPage: React.FC<Props> = ({
+  teardownId,
+  subsystem = 'all',
+  repo = 'all',
+  onNavigate,
+  completedIds,
+  onToggleComplete,
+}) => {
+  const [query, setQuery] = useState('');
+
+  const repos = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const t of ALL_TEARDOWNS) {
+      counts.set(t.repo, (counts.get(t.repo) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }, []);
+
+  const selected = teardownId ? getTeardownById(teardownId) : undefined;
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return ALL_TEARDOWNS.filter((t) => {
+      if (subsystem !== 'all' && t.subsystem !== subsystem) return false;
+      if (repo !== 'all' && t.repo !== repo) return false;
+      if (q) {
+        const hay = `${t.repo} ${t.language} ${t.title} ${t.subtitle} ${t.oneLiner} ${t.sourceFiles.map((f) => `${f.path} ${f.symbol ?? ''}`).join(' ')} ${t.keyFindings.join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [subsystem, repo, query]);
+
+  if (selected) {
+    const completionKey = `teardown:${selected.id}`;
+    const isDone = completedIds.has(completionKey);
+    const shortSha = selected.commitSha.slice(0, 7);
+    const commitUrl = `${selected.repoUrl.replace(/\/$/, '')}/tree/${selected.commitSha}`;
+
+    return (
+      <div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, flexWrap: 'wrap', gap: 10 }}>
+          <button
+            className="btn-secondary"
+            style={{ padding: '7px 13px', fontSize: 13.5 }}
+            onClick={() => onNavigate({ page: 'teardowns', subsystem, repo })}
+          >
+            <ArrowLeft size={15} /> 返回全部 {ALL_TEARDOWNS.length} 篇源码拆解
+          </button>
+
+          <button
+            className="icon-btn"
+            style={{
+              borderColor: isDone ? 'var(--ok-border)' : undefined,
+              background: isDone ? 'var(--ok-bg)' : undefined,
+              color: isDone ? 'var(--ok-text)' : undefined,
+            }}
+            onClick={() => onToggleComplete(completionKey)}
+          >
+            {isDone ? <CheckCircle2 size={15} /> : <Circle size={15} />}
+            {isDone ? '已研读打卡' : '标记为已研读'}
+          </button>
+        </div>
+
+        <article className="card prose" style={{ padding: '30px 34px' }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+            <span className={`badge ${SUBSYSTEM_BADGE_CLASS[selected.subsystem]}`}>
+              {SUBSYSTEM_LABELS[selected.subsystem]}
+            </span>
+            <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)' }}>
+              {selected.repo}
+            </span>
+            <span className="badge badge-neutral">{selected.language}</span>
+            <span className="badge badge-neutral">{selected.difficulty} · 约 {selected.readMinutes} 分钟</span>
+            <span className="badge badge-neutral">核对：{selected.analyzedDate}</span>
+          </div>
+
+          <h1 style={{ margin: '0 0 8px', fontSize: 28, lineHeight: 1.25 }}>{selected.title}</h1>
+          <p style={{ margin: '0 0 14px', fontSize: 15, color: 'var(--text-secondary)' }}>{selected.subtitle}</p>
+
+          <div className="article-links" style={{ marginBottom: 18 }}>
+            <a
+              className="btn-secondary article-link"
+              href={selected.repoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Code2 size={14} /> GitHub 仓库 <ExternalLink size={13} />
+            </a>
+            <a
+              className="btn-secondary article-link"
+              href={commitUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ fontFamily: 'var(--font-mono)' }}
+            >
+              <GitCommitHorizontal size={14} /> 钉死 Commit: {shortSha} <ExternalLink size={13} />
+            </a>
+          </div>
+
+          <p style={{ fontSize: 15.5, color: 'var(--text)', lineHeight: 1.8 }}>
+            <InlineText text={selected.oneLiner} />
+          </p>
+
+          {/* Key Findings */}
+          <div className="callout callout-insight" style={{ marginTop: 18 }}>
+            <div className="callout-title" style={{ color: 'var(--accent)' }}>
+              <Sparkles size={15} /> 核心源码发现
+            </div>
+            <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
+              {selected.keyFindings.map((item, idx) => (
+                <li key={idx} style={{ color: 'var(--text)', fontSize: 14, marginBottom: 6 }}>
+                  <InlineText text={item} />
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Source File Map */}
+          <section style={{ marginTop: 22 }}>
+            <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <FileCode2 size={17} color="var(--accent)" /> 核心源码地图（点击直达 Commit `{shortSha}` 对应文件）
+            </h3>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style={{ width: '40%' }}>源码路径</th>
+                    <th style={{ width: '24%' }}>关键符号 / 模块</th>
+                    <th style={{ width: '36%' }}>职责说明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selected.sourceFiles.map((f) => {
+                    const fileUrl = `${selected.repoUrl.replace(/\/$/, '')}/blob/${selected.commitSha}/${f.path.replace(/^\/+/, '')}`;
+                    return (
+                      <tr key={`${f.path}:${f.symbol ?? ''}`}>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5 }}>
+                          <a href={fileUrl} target="_blank" rel="noopener noreferrer">
+                            {f.path} <ExternalLink size={11} style={{ verticalAlign: 'middle' }} />
+                          </a>
+                        </td>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5, color: 'var(--text)' }}>
+                          {f.symbol || '—'}
+                        </td>
+                        <td>
+                          <InlineText text={f.role} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Optional Self-Contained Theme-Aware SVG Diagram */}
+          {selected.diagramSvg && (
+            <figure className="diagram-frame">
+              <div className="diagram-header">
+                <span>{selected.diagramTitle || `${selected.repo} · 源码状态机与数据流`}</span>
+                <span style={{ fontSize: 11, opacity: 0.8 }}>SVG 原创拆解图</span>
+              </div>
+              <div
+                className="diagram-body"
+                dangerouslySetInnerHTML={{ __html: selected.diagramSvg }}
+              />
+              {selected.diagramCaption && (
+                <figcaption className="diagram-caption">{selected.diagramCaption}</figcaption>
+              )}
+            </figure>
+          )}
+
+          {/* Deep-Dive Sections */}
+          {selected.sections.map((sec) => (
+            <section key={sec.heading}>
+              <h3>{sec.heading}</h3>
+              {sec.body.map((p, idx) => (
+                <p key={idx}>
+                  <InlineText text={p} />
+                </p>
+              ))}
+              {sec.bullets && (
+                <ul>
+                  {sec.bullets.map((b, idx) => (
+                    <li key={idx}>
+                      <InlineText text={b} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {sec.callout && (
+                <div className={`callout callout-${sec.callout.type}`}>
+                  <div className="callout-title">
+                    {sec.callout.type === 'warning' ? (
+                      <AlertTriangle size={15} />
+                    ) : sec.callout.type === 'practice' ? (
+                      <Wrench size={15} />
+                    ) : (
+                      <Lightbulb size={15} />
+                    )}
+                    {sec.callout.title}
+                  </div>
+                  <div style={{ fontSize: 13.8, color: 'var(--text)' }}>
+                    <InlineText text={sec.callout.content} />
+                  </div>
+                </div>
+              )}
+            </section>
+          ))}
+
+          {/* Engineering Invariants */}
+          <div className="callout callout-warning" style={{ marginTop: 22 }}>
+            <div className="callout-title" style={{ color: 'var(--warn-text)' }}>
+              <ShieldCheck size={15} /> 源码验证的工程不变量与边界防线
+            </div>
+            <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>
+              {selected.invariants.map((inv, idx) => (
+                <li key={idx} style={{ color: 'var(--text)', fontSize: 14, marginBottom: 6 }}>
+                  <InlineText text={inv} />
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Optional Code Excerpts */}
+          {selected.codeExcerpts && selected.codeExcerpts.length > 0 && (
+            <section style={{ marginTop: 22 }}>
+              <h3>关键逻辑摘录 / 最小机制还原</h3>
+              {selected.codeExcerpts.map((block, idx) => (
+                <CodeBlock key={idx} block={block} />
+              ))}
+            </section>
+          )}
+
+          {/* Cross-Repo Comparison */}
+          {selected.crossRepoCompare && selected.crossRepoCompare.length > 0 && (
+            <section style={{ marginTop: 24 }}>
+              <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <GitCompare size={17} color="var(--accent)" /> 同子系统跨仓库横向对比
+              </h3>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th style={{ width: '22%' }}>项目仓库</th>
+                      <th style={{ width: '40%' }}>源码实现路径</th>
+                      <th style={{ width: '38%' }}>核心取舍与适用边界</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {selected.crossRepoCompare.map((row) => (
+                      <tr key={row.repo}>
+                        <td style={{ fontWeight: 700, fontFamily: 'var(--font-mono)', fontSize: 12.5 }}>{row.repo}</td>
+                        <td><InlineText text={row.approach} /></td>
+                        <td><InlineText text={row.tradeoff} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {/* Evolution Log */}
+          {selected.evolutionLog && selected.evolutionLog.length > 0 && (
+            <section style={{ marginTop: 24 }}>
+              <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <History size={17} color="var(--accent)" /> 架构演进记录（Evolution Log）
+              </h3>
+              <ul>
+                {selected.evolutionLog.map((ev, idx) => (
+                  <li key={idx}>
+                    <strong>{ev.date}</strong> ·{' '}
+                    {ev.url ? (
+                      <a href={ev.url} target="_blank" rel="noopener noreferrer" style={{ fontFamily: 'var(--font-mono)' }}>
+                        {ev.ref}
+                      </a>
+                    ) : (
+                      <code>{ev.ref}</code>
+                    )}
+                    ：<InlineText text={ev.change} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {/* Engineering Checklist */}
+          <div className="callout callout-practice" style={{ marginTop: 24 }}>
+            <div className="callout-title" style={{ color: 'var(--ok-text)' }}>
+              <CheckCircle2 size={15} /> 可迁移到自研 Harness 的工程自查
+            </div>
+            <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>
+              {selected.engineeringChecklist.map((item, idx) => (
+                <li key={idx} style={{ color: 'var(--text)', fontSize: 14, marginBottom: 5 }}>
+                  <InlineText text={item} />
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Related Lessons & Articles */}
+          {((selected.relatedLessonIds && selected.relatedLessonIds.length > 0) ||
+            (selected.relatedArticleIds && selected.relatedArticleIds.length > 0)) && (
+            <div style={{ marginTop: 26, paddingTop: 18, borderTop: '1px solid var(--border)' }}>
+              <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 10, color: 'var(--text-secondary)' }}>
+                关联原理底座与延伸资料：
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                {selected.relatedLessonIds?.map((lid) => {
+                  const lesson = FUNDAMENTAL_LESSONS.find((l) => l.id === lid);
+                  if (!lesson) return null;
+                  return (
+                    <button
+                      key={lid}
+                      className="btn-secondary"
+                      style={{ padding: '7px 13px', fontSize: 13 }}
+                      onClick={() => onNavigate({ page: 'fundamentals', lessonId: lid })}
+                    >
+                      <BookOpen size={14} /> Step {lesson.number}：{lesson.title}
+                    </button>
+                  );
+                })}
+                {selected.relatedArticleIds?.map((aid) => {
+                  const art = getArticleById(aid);
+                  if (!art) return null;
+                  return (
+                    <button
+                      key={aid}
+                      className="btn-secondary"
+                      style={{ padding: '7px 13px', fontSize: 13 }}
+                      onClick={() => onNavigate({ page: 'library', articleId: aid })}
+                    >
+                      {art.titleZh}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </article>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="section-head" style={{ marginTop: 0 }}>
+        <div>
+          <h2>一线开源项目源码拆解（共 {ALL_TEARDOWNS.length} 篇）</h2>
+          <p>
+            按子系统横切面直读一线 Agent Harness、Memory、代码检索与多 Agent 开源仓库源码；每篇钉死 Commit SHA、列出核心文件与工程不变量，并支持多 AI 并行认领持续增量更新。
+          </p>
+        </div>
+      </div>
+
+      {/* Filter Bar */}
+      <div className="filter-bar">
+        <div style={{ position: 'relative', flex: 1, minWidth: 220 }}>
+          <Search
+            size={15}
+            style={{
+              position: 'absolute',
+              left: 11,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: 'var(--text-muted)',
+            }}
+          />
+          <input
+            className="search-input"
+            style={{ width: '100%' }}
+            aria-label="搜索源码拆解"
+            placeholder="搜索仓库、子系统、文件名或机制（如 codex、compact.rs、memories、serena）..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button
+            className={`chip ${repo === 'all' ? 'active' : ''}`}
+            aria-pressed={repo === 'all'}
+            onClick={() => onNavigate({ page: 'teardowns', subsystem, repo: 'all' }, true)}
+          >
+            全部仓库 ({ALL_TEARDOWNS.length})
+          </button>
+          {repos.map(([repoName, count]) => (
+            <button
+              key={repoName}
+              className={`chip ${repo === repoName ? 'active' : ''}`}
+              aria-pressed={repo === repoName}
+              style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}
+              onClick={() => onNavigate({ page: 'teardowns', subsystem, repo: repoName }, true)}
+            >
+              {repoName} ({count})
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Subsystem Filter */}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 20 }}>
+        <button
+          className={`chip ${subsystem === 'all' ? 'active' : ''}`}
+          aria-pressed={subsystem === 'all'}
+          onClick={() => onNavigate({ page: 'teardowns', subsystem: 'all', repo }, true)}
+        >
+          全部子系统
+        </button>
+        {(Object.keys(SUBSYSTEM_LABELS) as TeardownSubsystem[]).map((sub) => (
+          <button
+            key={sub}
+            className={`chip ${subsystem === sub ? 'active' : ''}`}
+            aria-pressed={subsystem === sub}
+            onClick={() => onNavigate({ page: 'teardowns', subsystem: sub, repo }, true)}
+          >
+            {SUBSYSTEM_LABELS[sub]}
+          </button>
+        ))}
+      </div>
+
+      {/* Teardown Cards */}
+      {filtered.length === 0 ? (
+        <div className="card" style={{ textAlign: 'center', padding: 48, color: 'var(--text-muted)' }}>
+          当前筛选下暂无源码拆解，可清空筛选条件，或前往仓库 <code>docs/TEARDOWN-TASK-BOARD.md</code> 认领任务补充新拆解。
+        </div>
+      ) : (
+        <div className="grid-2">
+          {filtered.map((item) => {
+            const done = completedIds.has(`teardown:${item.id}`);
+            return (
+              <div
+                key={item.id}
+                className="card card-interactive"
+                onClick={() => onNavigate({ page: 'teardowns', teardownId: item.id, subsystem, repo })}
+              >
+                <div style={{ display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+                  <span className={`badge ${SUBSYSTEM_BADGE_CLASS[item.subsystem]}`}>
+                    {SUBSYSTEM_LABELS[item.subsystem]}
+                  </span>
+                  <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)' }}>
+                    {item.repo}
+                  </span>
+                  <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)' }}>
+                    @{item.commitSha.slice(0, 7)}
+                  </span>
+                  <span
+                    style={{
+                      marginLeft: 'auto',
+                      fontSize: 12,
+                      color: done ? 'var(--ok-text)' : 'var(--text-muted)',
+                      fontWeight: done ? 700 : 400,
+                    }}
+                  >
+                    {done ? '✓ 已研读' : `${item.language} · ${item.readMinutes} 分钟`}
+                  </span>
+                </div>
+
+                <h3 style={{ margin: '0 0 6px', fontSize: 17 }}>{item.title}</h3>
+                <p style={{ margin: '0 0 12px', fontSize: 13.5, color: 'var(--text-secondary)' }}>
+                  {item.oneLiner}
+                </p>
+
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 12, color: 'var(--text-muted)' }}>
+                  <span>覆盖 {item.sourceFiles.length} 个核心源码文件</span>
+                  {item.crossRepoCompare && item.crossRepoCompare.length > 0 && (
+                    <span>· 含 {item.crossRepoCompare.length} 仓库横向对比</span>
+                  )}
+                  <span style={{ marginLeft: 'auto', color: 'var(--accent)', fontWeight: 600 }}>进入拆解 →</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Code2, FileText, Search, X } from 'lucide-react';
+import { BookOpen, Code2, FileCode2, FileText, Search, X } from 'lucide-react';
 import { ALL_ARTICLES } from '../data/articles';
 import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
 import { HANDS_ON_LABS } from '../data/labs';
 import { ARTICLE_PUBLISHER_NAMES } from '../data/meta';
+import { ALL_TEARDOWNS } from '../data/teardowns';
 import type { PageRoute } from '../types';
 
 interface Props {
@@ -26,6 +27,13 @@ export const SearchModal: React.FC<Props> = ({ open, onClose, onNavigate }) => {
 
   const results = useMemo(() => {
     const term = q.trim().toLowerCase();
+    const teardowns = ALL_TEARDOWNS.filter((t) => {
+      if (!term) return true;
+      return `${t.repo} ${t.subsystem} ${t.title} ${t.oneLiner} ${t.sourceFiles.map((f) => f.path).join(' ')}`
+        .toLowerCase()
+        .includes(term);
+    }).slice(0, 6);
+
     const lessons = FUNDAMENTAL_LESSONS.filter((l) => {
       if (!term) return true;
       return `${l.title} ${l.subtitle} ${l.whatYouBuild}`.toLowerCase().includes(term);
@@ -43,7 +51,7 @@ export const SearchModal: React.FC<Props> = ({ open, onClose, onNavigate }) => {
         .includes(term);
     }).slice(0, 8);
 
-    return { lessons, labs, articles };
+    return { teardowns, lessons, labs, articles };
   }, [q]);
 
   if (!open) return null;
@@ -112,6 +120,30 @@ export const SearchModal: React.FC<Props> = ({ open, onClose, onNavigate }) => {
         </div>
 
         <div style={{ maxHeight: '64vh', overflowY: 'auto', padding: 12 }}>
+          {results.teardowns.length > 0 && (
+            <div style={{ marginBottom: 14 }}>
+              <div className="sidebar-title">一线开源源码拆解</div>
+              {results.teardowns.map((t) => (
+                <button
+                  key={t.id}
+                  className="sidebar-item"
+                  onClick={() => {
+                    onNavigate({ page: 'teardowns', teardownId: t.id });
+                    onClose();
+                  }}
+                >
+                  <FileCode2 size={15} style={{ marginTop: 2, color: 'var(--accent)', flexShrink: 0 }} />
+                  <div>
+                    <div style={{ fontWeight: 600, color: 'var(--text)' }}>
+                      [{t.repo}] {t.title}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>@{t.commitSha.slice(0, 7)} · {t.oneLiner}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+
           {results.lessons.length > 0 && (
             <div style={{ marginBottom: 14 }}>
               <div className="sidebar-title">Harness 101 基础课</div>
@@ -184,7 +216,7 @@ export const SearchModal: React.FC<Props> = ({ open, onClose, onNavigate }) => {
             </div>
           )}
 
-          {results.lessons.length === 0 && results.labs.length === 0 && results.articles.length === 0 && (
+          {results.teardowns.length === 0 && results.lessons.length === 0 && results.labs.length === 0 && results.articles.length === 0 && (
             <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13.5 }}>
               未找到匹配结果
             </div>

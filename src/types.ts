@@ -178,8 +178,61 @@ export interface GraphEdge {
   label?: string;
 }
 
+export type TeardownSubsystem =
+  | 'compaction'
+  | 'memory'
+  | 'subagent'
+  | 'retrieval'
+  | 'runtime-protocol'
+  | 'sandbox';
+
+export interface SourceTeardown {
+  id: string; // Must match filename: src/data/teardowns/<id>.ts
+  repo: string; // e.g. 'openai/codex'
+  repoUrl: string; // e.g. 'https://github.com/openai/codex'
+  language: string; // e.g. 'Rust' | 'TypeScript' | 'Python'
+  subsystem: TeardownSubsystem;
+  commitSha: string; // Pinned commit SHA (7-40 hex chars)
+  analyzedDate: string; // e.g. '2026.12'
+  sortOrder: number; // YYYYMM or YYYYMMDD for chronological sorting
+  title: string;
+  subtitle: string;
+  difficulty: Difficulty;
+  readMinutes: number;
+  oneLiner: string;
+  keyFindings: string[];
+  sourceFiles: {
+    path: string;
+    symbol?: string;
+    role: string;
+  }[];
+  /** Optional theme-aware inline SVG (<svg viewBox="0 0 820 ...">) using CSS variables */
+  diagramSvg?: string;
+  diagramTitle?: string;
+  diagramCaption?: string;
+  sections: ArticleSection[];
+  /** Key engineering invariants & edge-case guarantees verified in source */
+  invariants: string[];
+  codeExcerpts?: CodeBlockData[];
+  crossRepoCompare?: {
+    repo: string;
+    approach: string;
+    tradeoff: string;
+  }[];
+  evolutionLog?: {
+    date: string;
+    ref: string;
+    url?: string;
+    change: string;
+  }[];
+  engineeringChecklist: string[];
+  relatedLessonIds?: string[];
+  relatedArticleIds?: string[];
+}
+
 export type PageRoute =
   | { page: 'home' }
+  | { page: 'teardowns'; teardownId?: string; subsystem?: TeardownSubsystem | 'all'; repo?: string | 'all' }
   | { page: 'fundamentals'; lessonId?: string }
   | { page: 'labs'; labId?: string }
   | { page: 'roadmap' }

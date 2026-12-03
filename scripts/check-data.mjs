@@ -218,6 +218,64 @@ for (const m of roadmapSrc.matchAll(/sublabel: 'Step (\d{2})[^']*',(?:(?!\n  \},
   if (lessonNumbers.get(m[2]) !== m[1]) fail('Graph step label mismatches lesson "' + m[2] + '"');
 }
 
+// 8. Validate plugin-based Source Teardowns (src/data/teardowns/*.ts)
+const teardownsDir = path.join(root, 'src/data/teardowns');
+const validSubsystems = new Set(['compaction', 'memory', 'subagent', 'retrieval', 'runtime-protocol', 'sandbox']);
+const teardownIds = new Set();
+if (fs.existsSync(teardownsDir)) {
+  const files = fs
+    .readdirSync(teardownsDir)
+    .filter((f) => f.endsWith('.ts') && f !== 'index.ts' && f !== 'meta.ts');
+  for (const file of files) {
+    const slug = file.replace(/\.ts$/, '');
+    const src = read(`src/data/teardowns/${file}`);
+    const id = src.match(/\n  id: '([a-z0-9-]+)'/)?.[1];
+    if (!id || id !== slug) {
+      fail(`src/data/teardowns/${file}: id ("${id ?? 'missing'}") must match filename "${slug}"`);
+    } else if (teardownIds.has(id)) {
+      fail(`src/data/teardowns/${file}: duplicate teardown id "${id}"`);
+    } else {
+      teardownIds.add(id);
+    }
+
+    const sha = src.match(/\n  commitSha: '([0-9a-f]{7,40})'/i)?.[1];
+    if (!sha) fail(`src/data/teardowns/${file}: missing valid hex commitSha (7-40 chars)`);
+
+    const repoUrl = src.match(/\n  repoUrl: '(https:\/\/github\.com\/[^']+)'/)?.[1];
+    if (!repoUrl) fail(`src/data/teardowns/${file}: repoUrl must be a valid https://github.com/... URL`);
+
+    const sub = src.match(/\n  subsystem: '([a-z-]+)'/)?.[1];
+    if (!sub || !validSubsystems.has(sub)) {
+      fail(`src/data/teardowns/${file}: invalid subsystem "${sub ?? 'missing'}"`);
+    }
+
+    if (!src.includes('sourceFiles: [')) {
+      fail(`src/data/teardowns/${file}: missing sourceFiles array`);
+    }
+
+    const svgMatch = src.match(/\n  diagramSvg: `([\s\S]*?)`,/);
+    if (svgMatch) {
+      const svg = svgMatch[1].trim();
+      if (!svg.startsWith('<svg ') || /<script\b|on[a-z]+\s*=/i.test(svg)) {
+        fail(`src/data/teardowns/${file}: diagramSvg must be a static <svg ...> without script/event handlers`);
+      }
+    }
+
+    const relLessons = src.match(/relatedLessonIds: \[([\s\S]*?)\]/)?.[1];
+    if (relLessons) {
+      for (const m of relLessons.matchAll(/'([a-z0-9-]+)'/g)) {
+        if (!lessonSet.has(m[1])) fail(`src/data/teardowns/${file}: unknown relatedLessonId "${m[1]}"`);
+      }
+    }
+    const relArticles = src.match(/relatedArticleIds: \[([\s\S]*?)\]/)?.[1];
+    if (relArticles) {
+      for (const m of relArticles.matchAll(/'([a-z0-9-]+)'/g)) {
+        if (!articleSet.has(m[1])) fail(`src/data/teardowns/${file}: unknown relatedArticleId "${m[1]}"`);
+      }
+    }
+  }
+}
+
 if (errors.length > 0) {
   console.error('❌ Knowledge base data validation FAILED:\n');
   for (const err of errors) console.error(`  - ${err}`);
@@ -225,6 +283,6 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `✅ Data check passed: ${lessonSet.size} lessons, ${labSet.size} labs, ${articleSet.size} articles, ${diagramSet.size} SVG diagrams, ${graphNodeIds.size} graph nodes — 0 broken links.`
+  `✅ Data check passed: ${teardownIds.size} teardowns, ${lessonSet.size} lessons, ${labSet.size} labs, ${articleSet.size} articles, ${diagramSet.size} SVG diagrams, ${graphNodeIds.size} graph nodes — 0 broken links.`
 );
 void warn;

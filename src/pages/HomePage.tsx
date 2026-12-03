@@ -4,7 +4,7 @@ import {
   ArrowRight,
   BookOpen,
   Code2,
-  Compass,
+  FileCode2,
   GitCompare,
   Layers,
   Sparkles,
@@ -17,6 +17,8 @@ import { ALL_ARTICLES } from '../data/articles';
 import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
 import { HANDS_ON_LABS } from '../data/labs';
 import { ARTICLE_PUBLISHER_NAMES, VENDOR_META, articlePublisherBadge } from '../data/meta';
+import { ALL_TEARDOWNS } from '../data/teardowns';
+import { SUBSYSTEM_BADGE_CLASS, SUBSYSTEM_LABELS } from '../data/teardowns/meta';
 import type { PageRoute, Vendor } from '../types';
 
 interface Props {
@@ -26,66 +28,105 @@ interface Props {
 
 export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
   const mustReads = ALL_ARTICLES.filter((a) => a.mustRead);
-  const totalTrackable = FUNDAMENTAL_LESSONS.length + HANDS_ON_LABS.length + ALL_ARTICLES.length;
+  const totalTrackable =
+    FUNDAMENTAL_LESSONS.length + HANDS_ON_LABS.length + ALL_ARTICLES.length + ALL_TEARDOWNS.length;
 
   return (
     <div>
       {/* Hero */}
       <section className="hero">
         <div className="hero-eyebrow">
-          <Sparkles size={14} /> 基础教程 · 代码实战 · 一手文献与工程案例
+          <Sparkles size={14} /> 一线开源源码拆解 · 最小原理教程 · 工程案例与文献
         </div>
-        <h1>Agent Harness 基础教程、代码实战与一手文献导读</h1>
+        <h1>Agent Harness 源码拆解、原理实战与工程知识库</h1>
         <p className="hero-desc">
-          从原生接口手写最小 Agent Loop 出发，逐步补齐工具契约、权限审批、上下文编译、后台任务与自动化评测，再结合<strong>国内外一手公开文献与工程案例</strong>对照实现细节，明确区分教学示例、实验结论与生产边界。
+          直读 <strong>openai/codex、opencode、deepseek-harness、letta、serena</strong> 等前沿开源仓库的真实源码（钉死 Commit SHA），按上下文压缩、记忆巩固、Subagent、代码检索与沙箱协议横切对比；同时保留从 0 到 1 的最小 Harness 教程作为原理底座。
         </p>
 
         <div className="hero-cta-row">
           <button
             className="btn-primary"
+            onClick={() => onNavigate({ page: 'teardowns' })}
+          >
+            <FileCode2 size={16} /> 浏览一线源码拆解 ({ALL_TEARDOWNS.length})
+          </button>
+          <button
+            className="btn-secondary"
             onClick={() => onNavigate({ page: 'fundamentals', lessonId: FUNDAMENTAL_LESSONS[0]?.id })}
           >
-            <BookOpen size={16} /> 从基础教程开始
+            <BookOpen size={16} /> 基础原理教程 Step 00–11
           </button>
           <button
             className="btn-secondary"
             onClick={() => onNavigate({ page: 'labs', labId: HANDS_ON_LABS[0]?.id })}
           >
-            <Code2 size={16} /> 手写 Nano Harness 实战
-          </button>
-          <button
-            className="btn-secondary"
-            onClick={() => onNavigate({ page: 'roadmap' })}
-          >
-            <Compass size={16} /> 学习路线与知识图谱
+            <Code2 size={16} /> 动手实战 Lab
           </button>
           <button
             className="btn-secondary"
             onClick={() => onNavigate({ page: 'library' })}
           >
-            <Layers size={16} /> 浏览 {ALL_ARTICLES.length} 篇一手文献与案例
+            <Layers size={16} /> {ALL_ARTICLES.length} 篇一手文献与案例
           </button>
         </div>
 
         <div className="stats-grid">
           <div className="stat-box">
-            <div className="stat-num" style={{ color: 'var(--accent)' }}>{FUNDAMENTAL_LESSONS.length} 步</div>
-            <div className="stat-label">Nano Harness 基础教程</div>
+            <div className="stat-num" style={{ color: 'var(--accent)' }}>{ALL_TEARDOWNS.length} 篇</div>
+            <div className="stat-label">钉死 Commit 的一线源码拆解</div>
           </div>
           <div className="stat-box">
-            <div className="stat-num" style={{ color: 'var(--openai)' }}>{HANDS_ON_LABS.length} 关</div>
-            <div className="stat-label">从 0 到 1 机制实战 Lab</div>
+            <div className="stat-num" style={{ color: 'var(--openai)' }}>{FUNDAMENTAL_LESSONS.length} 步 + {HANDS_ON_LABS.length} 关</div>
+            <div className="stat-label">最小 Harness 原理课与 Lab</div>
           </div>
           <div className="stat-box">
             <div className="stat-num" style={{ color: 'var(--anthropic)' }}>{ALL_ARTICLES.length} 篇</div>
-            <div className="stat-label">一手文献与工程案例</div>
+            <div className="stat-label">一手公开文献与工程案例</div>
           </div>
           <div className="stat-box">
-            <div className="stat-num" style={{ color: 'var(--google)' }}>{DIAGRAM_COUNT} 张</div>
+            <div className="stat-num" style={{ color: 'var(--google)' }}>{DIAGRAM_COUNT} 张+</div>
             <div className="stat-label">原创 SVG 架构图 · 已打卡 {visibleCompletionCount(completedIds)}/{totalTrackable}</div>
           </div>
         </div>
       </section>
+
+      {/* Latest Source Teardowns */}
+      {ALL_TEARDOWNS.length > 0 && (
+        <section>
+          <div className="section-head">
+            <div>
+              <h2>最新一线开源项目源码拆解</h2>
+              <p>拒绝只看 README 讲概念：直接钉死 Commit SHA 拆解关键源码文件、状态机不变量与跨仓库取舍。</p>
+            </div>
+            <button className="btn-secondary" onClick={() => onNavigate({ page: 'teardowns' })}>
+              查看全部源码拆解 <ArrowRight size={15} />
+            </button>
+          </div>
+          <div className="grid-2">
+            {ALL_TEARDOWNS.slice(0, 4).map((item) => (
+              <div
+                key={item.id}
+                className="card card-interactive"
+                onClick={() => onNavigate({ page: 'teardowns', teardownId: item.id })}
+              >
+                <div style={{ display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+                  <span className={`badge ${SUBSYSTEM_BADGE_CLASS[item.subsystem]}`}>
+                    {SUBSYSTEM_LABELS[item.subsystem]}
+                  </span>
+                  <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)' }}>
+                    {item.repo}
+                  </span>
+                  <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)' }}>
+                    @{item.commitSha.slice(0, 7)}
+                  </span>
+                </div>
+                <h3 style={{ margin: '0 0 6px', fontSize: 16.5 }}>{item.title}</h3>
+                <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)' }}>{item.oneLiner}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Three Vendors Philosophy */}
       <div className="section-head">
