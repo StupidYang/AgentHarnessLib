@@ -253,7 +253,7 @@ export const ANTHROPIC_ARTICLES: DeepDiveArticle[] = [
       '为跨系统数据搬运、批量循环与大结果过滤场景启用沙箱代码执行模式',
       '把模型写出来且反复验证好用的组合脚本沉淀为组织级 Skills',
     ],
-    relatedLessonIds: ['tools-and-mcp', 'context-engineering'],
+    relatedLessonIds: ['mcp-client', 'tools-and-mcp', 'context-engineering'],
   },
   {
     id: 'anthropic-long-running-harnesses',
@@ -498,7 +498,7 @@ export const ANTHROPIC_ARTICLES: DeepDiveArticle[] = [
       '把格式化、安全扫描、必跑测试从 Prompt 迁移到确定性 Hooks 中',
       '为敏感路径和高危命令配置硬性 Deny Rules 与企业级 Managed Settings',
     ],
-    relatedLessonIds: ['what-is-harness', 'evals-and-verification'],
+    relatedLessonIds: ['project-context-skills', 'agent-loop-protocol', 'evals-and-verification'],
   },
   {
     id: 'anthropic-multi-agent-research',

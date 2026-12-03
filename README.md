@@ -10,8 +10,8 @@
 | --- | --- |
 | [基础教程 Step 00–11](https://stupidyang.github.io/AgentHarnessLib/#/fundamentals/setup-env) | 想手写一套最小 Harness。从原生模型客户端开始，最后组装交互式 CLI。第一课有 Bash 和 PowerShell 两套起步命令。 |
 | [动手实战 Lab](https://stupidyang.github.io/AgentHarnessLib/#/labs/lab-s01-loop) | 想单独练一个机制，例如工具分派、Hooks、上下文编译或断点续跑。 |
-| [路线与知识图谱](https://stupidyang.github.io/AgentHarnessLib/#/roadmap) | 想按阶段学习，或从某个技术主题跳到对应课程和原文。打卡只保存在当前浏览器。 |
-| [一手文献与工程案例](https://stupidyang.github.io/AgentHarnessLib/#/library) | 想按发布方或主题筛选，阅读中文导读、官方中文版或站内授权内容。 |
+| [路线与知识图谱](https://stupidyang.github.io/AgentHarnessLib/#/roadmap) | 想按阶段学习，或从某个技术主题跳到对应课程和原文。打卡只保存在当前浏览器；网站导航和页脚可直接返回仓库。 |
+| [一手文献与工程案例](https://stupidyang.github.io/AgentHarnessLib/#/library) | 想按发布方或主题筛选，阅读中文导读、官方中文版或站内授权内容。可复制网址分享当前筛选。 |
 | [OpenAI / Anthropic / Google 对比](https://stupidyang.github.io/AgentHarnessLib/#/compare) | 想横向比较三家的技术路线。新增国内案例和 LangChain 文章归入文献库，不混进三家对比。 |
 
 ### 近期收录的工程案例

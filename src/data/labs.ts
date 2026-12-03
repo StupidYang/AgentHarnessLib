@@ -214,7 +214,7 @@ async function executeWithGuardrails(call: ToolCall) {
           'OpenAI 更进一步，把架构依赖测试和自定义 Linter 写进代码库，并用“写给 Agent 看的报错文案”实现零熵增闭环。',
       },
     ],
-    relatedLessonIds: ['what-is-harness', 'evals-and-verification'],
+    relatedLessonIds: ['agent-loop-protocol', 'evals-and-verification'],
   },
   {
     id: 'lab-s04-context-compiler',
@@ -365,7 +365,7 @@ console.log(JSON.stringify(summary, null, 2));`,
           'OpenAI Agents API 在 2026.09 将按需 `Tool Search` 与 `Programmatic Tool Calling` 正式下沉为官方托管基础设施。',
       },
     ],
-    relatedLessonIds: ['tools-and-mcp', 'context-engineering'],
+    relatedLessonIds: ['mcp-client', 'tools-and-mcp', 'context-engineering'],
   },
   {
     id: 'lab-s06-long-running-state',
@@ -435,7 +435,7 @@ async function runLongRunningRelay(repoDir: string) {
           'OpenAI App Server 将持久会话抽象为可恢复、可分叉的 `Thread / Turn / Item` 协议原语，支撑多端长程任务。',
       },
     ],
-    relatedLessonIds: ['memory-and-long-running', 'agent-loop-protocol'],
+    relatedLessonIds: ['memory-and-long-running', 'background-tasks'],
   },
   {
     id: 'lab-s07-scoped-subagent',

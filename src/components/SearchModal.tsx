@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Code2, FileText, Search, X } from 'lucide-react';
 import { ALL_ARTICLES } from '../data/articles';
 import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
@@ -14,6 +14,15 @@ interface Props {
 
 export const SearchModal: React.FC<Props> = ({ open, onClose, onNavigate }) => {
   const [q, setQ] = useState('');
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement;
+    inputRef.current?.focus();
+    return () => { if (previous instanceof HTMLElement && previous.isConnected) previous.focus(); };
+  }, [open]);
 
   const results = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -29,7 +38,7 @@ export const SearchModal: React.FC<Props> = ({ open, onClose, onNavigate }) => {
 
     const articles = ALL_ARTICLES.filter((a) => {
       if (!term) return Boolean(a.mustRead);
-      return `${a.titleZh} ${a.titleEn} ${a.oneLiner} ${a.keyTakeaways.join(' ')}`
+      return `${ARTICLE_PUBLISHER_NAMES[a.vendor]} ${a.titleZh} ${a.titleEn} ${a.oneLiner} ${a.keyTakeaways.join(' ')}`
         .toLowerCase()
         .includes(term);
     }).slice(0, 8);
@@ -41,7 +50,28 @@ export const SearchModal: React.FC<Props> = ({ open, onClose, onNavigate }) => {
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={dialogRef}
+        className="modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="全局搜索"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key !== 'Tab') return;
+          const controls = dialogRef.current?.querySelectorAll<HTMLElement>('input, button');
+          if (!controls?.length) return;
+          const first = controls[0];
+          const last = controls[controls.length - 1];
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        }}
+      >
         <div
           style={{
             display: 'flex',
@@ -53,10 +83,11 @@ export const SearchModal: React.FC<Props> = ({ open, onClose, onNavigate }) => {
         >
           <Search size={17} color="var(--text-muted)" />
           <input
-            autoFocus
+            ref={inputRef}
+            aria-label="搜索关键词"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder={`全局搜索基础课、代码实战 Lab 或 ${ALL_ARTICLES.length} 篇大厂精讲...`}
+            placeholder={`全局搜索基础课、代码实战 Lab 或 ${ALL_ARTICLES.length} 篇文献与工程案例...`}
             style={{
               flex: 1,
               border: 'none',
@@ -68,6 +99,7 @@ export const SearchModal: React.FC<Props> = ({ open, onClose, onNavigate }) => {
           />
           <button
             onClick={onClose}
+            aria-label="关闭搜索"
             style={{
               border: 'none',
               background: 'transparent',
@@ -140,7 +172,7 @@ export const SearchModal: React.FC<Props> = ({ open, onClose, onNavigate }) => {
                     onClose();
                   }}
                 >
-                  <FileText size={15} style={{ marginTop: 2, color: `var(--${a.vendor})`, flexShrink: 0 }} />
+                  <FileText size={15} style={{ marginTop: 2, color: `var(--${a.vendor}, var(--accent))`, flexShrink: 0 }} />
                   <div>
                     <div style={{ fontWeight: 600, color: 'var(--text)' }}>
                       [{ARTICLE_PUBLISHER_NAMES[a.vendor]}] {a.titleZh}

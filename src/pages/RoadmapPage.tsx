@@ -35,7 +35,7 @@ export const RoadmapPage: React.FC<Props> = ({
         <div>
           <h2>Agent Harness 交互式知识图谱与学习路线</h2>
           <p>
-            单击图谱节点查看核心摘要，点击按钮或双击节点直达对应基础课 / 大厂精讲；下方四阶段路线支持本地打卡追踪进度。
+            单击图谱节点查看核心摘要，点击按钮或双击节点直达对应基础课或文献；下方四阶段路线支持本地打卡追踪进度。
           </p>
         </div>
       </div>
@@ -137,7 +137,7 @@ export const RoadmapPage: React.FC<Props> = ({
                       <div style={{ flex: 1 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 3 }}>
                           <span className={`badge ${item.type === 'lesson' ? 'badge-core' : 'badge-neutral'}`}>
-                            {item.type === 'lesson' ? '基础课' : '大厂精讲'}
+                            {item.type === 'lesson' ? '基础课' : '一手文献'}
                           </span>
                           <strong
                             style={{

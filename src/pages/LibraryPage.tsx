@@ -21,23 +21,21 @@ import type { ArticlePublisher, PageRoute, TopicTag } from '../types';
 
 interface Props {
   articleId?: string;
-  initialVendor?: ArticlePublisher | 'all';
-  initialTag?: TopicTag | 'all';
-  onNavigate: (route: PageRoute) => void;
+  vendor?: ArticlePublisher | 'all';
+  tag?: TopicTag | 'all';
+  onNavigate: (route: PageRoute, filterOnly?: boolean) => void;
   completedIds: Set<string>;
   onToggleComplete: (key: string) => void;
 }
 
 export const LibraryPage: React.FC<Props> = ({
   articleId,
-  initialVendor = 'all',
-  initialTag = 'all',
+  vendor = 'all',
+  tag = 'all',
   onNavigate,
   completedIds,
   onToggleComplete,
 }) => {
-  const [vendor, setVendor] = useState<ArticlePublisher | 'all'>(initialVendor);
-  const [tag, setTag] = useState<TopicTag | 'all'>(initialTag);
   const [mustOnly, setMustOnly] = useState(false);
   const [query, setQuery] = useState('');
 
@@ -73,7 +71,7 @@ export const LibraryPage: React.FC<Props> = ({
           <button
             className="btn-secondary"
             style={{ padding: '7px 13px', fontSize: 13.5 }}
-            onClick={() => onNavigate({ page: 'library' })}
+            onClick={() => onNavigate({ page: 'library', vendor, tag })}
           >
             <ArrowLeft size={15} /> 返回全部 {ALL_ARTICLES.length} 篇文献精讲库
           </button>
@@ -278,6 +276,7 @@ export const LibraryPage: React.FC<Props> = ({
           <input
             className="search-input"
             style={{ width: '100%' }}
+            aria-label="搜索文献库"
             placeholder="搜索标题、关键词（如 KV-Cache、Dreaming、App Server、MCP）..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -289,13 +288,15 @@ export const LibraryPage: React.FC<Props> = ({
             <button
               key={val}
               className={`chip ${vendor === val ? 'active' : ''}`}
-              onClick={() => setVendor(val)}
+              aria-pressed={vendor === val}
+              onClick={() => onNavigate({ page: 'library', vendor: val, tag }, true)}
             >
               {label}
             </button>
           ))}
           <button
             className={`chip ${mustOnly ? 'active' : ''}`}
+            aria-pressed={mustOnly}
             onClick={() => setMustOnly((v) => !v)}
           >
             ★ 仅看优先精读
@@ -307,7 +308,8 @@ export const LibraryPage: React.FC<Props> = ({
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 20 }}>
         <button
           className={`chip ${tag === 'all' ? 'active' : ''}`}
-          onClick={() => setTag('all')}
+          aria-pressed={tag === 'all'}
+          onClick={() => onNavigate({ page: 'library', vendor, tag: 'all' }, true)}
         >
           全部主题
         </button>
@@ -315,7 +317,8 @@ export const LibraryPage: React.FC<Props> = ({
           <button
             key={t}
             className={`chip ${tag === t ? 'active' : ''}`}
-            onClick={() => setTag(t)}
+            aria-pressed={tag === t}
+            onClick={() => onNavigate({ page: 'library', vendor, tag: t }, true)}
           >
             {TOPIC_LABELS[t]}
           </button>
@@ -335,7 +338,7 @@ export const LibraryPage: React.FC<Props> = ({
               <div
                 key={article.id}
                 className="card card-interactive"
-                onClick={() => onNavigate({ page: 'library', articleId: article.id })}
+                onClick={() => onNavigate({ page: 'library', articleId: article.id, vendor, tag })}
               >
                 <div style={{ display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
                   <span className={`badge ${articlePublisherBadge(article.vendor)}`}>
@@ -383,7 +386,7 @@ export const LibraryPage: React.FC<Props> = ({
                 </div>
                 <ArticleLinks
                   article={article}
-                  onOpen={() => onNavigate({ page: 'library', articleId: article.id })}
+                  onOpen={() => onNavigate({ page: 'library', articleId: article.id, vendor, tag })}
                 />
               </div>
             );

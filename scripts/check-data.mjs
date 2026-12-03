@@ -185,6 +185,14 @@ const lessonNumbers = new Map(lessonBlocks.map((block) => [
   block.split("'")[0],
   block.match(/number: '(\d{2})'/)?.[1],
 ]));
+for (const block of lessonBlocks) {
+  const id = block.split("'")[0];
+  const diagramStep = block.match(/diagramCaption: 'Step (\d{2})/i)?.[1];
+  if (diagramStep && diagramStep !== lessonNumbers.get(id)) {
+    fail('Course diagram caption mismatches lesson "' + id + '"');
+  }
+}
+
 const setupPackage = lessonBlocks[0]?.match(/filename: 'nano-harness\/package\.json',[\s\S]*?code: `([^`]+)`/)?.[1];
 if (!setupPackage) {
   fail('Missing Step 00 package.json example');

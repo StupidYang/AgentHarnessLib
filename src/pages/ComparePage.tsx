@@ -81,7 +81,7 @@ export const ComparePage: React.FC<Props> = ({ onNavigate }) => {
       <div className="section-head" style={{ marginTop: 0 }}>
         <div>
           <h2>OpenAI vs Anthropic vs Google：三大厂路线全景对比</h2>
-          <p>截至 2026 年底的一手公开资料横向拉齐——看清差异，更看清行业共同收敛的方向。</p>
+          <p>对照站内已收录的三家一手资料，按运行时、上下文、工具和评测等维度梳理差异。</p>
         </div>
       </div>
 
@@ -119,7 +119,7 @@ export const ComparePage: React.FC<Props> = ({ onNavigate }) => {
       {/* Chronological Timeline */}
       <div className="section-head">
         <div>
-          <h2>演进时间线（2024.12 — 至今 · 全量 {CORE_ARTICLES.length} 篇）</h2>
+          <h2>三家资料时间线（本站已收录 {CORE_ARTICLES.length} 篇）</h2>
           <p>按时间脉络还原行业如何从“Workflow vs Agent”一步步走到“托管平台、Dreaming 记忆与 Harness² 自演进”。</p>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -178,7 +178,7 @@ export const ComparePage: React.FC<Props> = ({ onNavigate }) => {
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
-                <div style={{ flex: 1, minWidth: 260 }}>
+                <div style={{ flex: '1 1 240px', minWidth: 0, overflowWrap: 'anywhere' }}>
                   <h3 style={{ margin: '0 0 3px', fontSize: 16.5 }}>{article.titleZh}</h3>
                   <div style={{ fontSize: 12.5, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginBottom: 6 }}>
                     {article.titleEn}

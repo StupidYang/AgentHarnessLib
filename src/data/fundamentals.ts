@@ -548,7 +548,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     number: '03',
     stage: '阶段二：装上确定性安全护栏与自修钩子',
     title: '加上 Deny Rules、人机审批与 PostToolUse 自动校验 Hook',
-    subtitle: '不再靠 Prompt 祈祷！用代码焊死安全红线、高危命令挂起审批，并在每次写完 .ts 文件后自动跑类型检查',
+    subtitle: '用规则示范拒绝和人工审批，写完 .ts 文件后触发类型检查。教学规则不等于系统级隔离。',
     duration: '12 分钟',
     difficulty: '进阶',
     whatYouBuild:
@@ -863,7 +863,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     whyThisLayer:
       '前 3 步我们都是直接往同一个 `messages[]` 里无限 `push`。一旦跑 15 轮以上，早期几万字的旧日志和旧文件内容永远赖在窗口里——既稀释注意力（Context Rot），又让每轮费用飙升。但如果直接删改 `messages[]`，又丢了审计记录！正解就是 Google ADK 提出的 **“持久存储与编译视图解耦”** + Anthropic 的 **“旧工具输出轻量 Compaction”**。',
     diagramId: 'google-adk-compiled-view',
-    diagramCaption: 'Step 04 架构：EventStore 全量追加落盘 → compileWorkingContext() 锁死稳定前缀 + 折叠早期大工具输出',
+    diagramCaption: 'Step 05 架构：EventStore 全量追加落盘 → compileWorkingContext() 锁死稳定前缀 + 折叠早期大工具输出',
     codeBlocks: [
       {
         title: '完整可运行：持久 EventStore + 保 KV-Cache 上下文编译管道',
@@ -1173,9 +1173,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   🧪 确定性验收 ✅
 🎉 所有特性全部 passes=true，跨窗口长程接力完成！`,
     whyThisLayer:
-      '哪怕有了 Step 04 的 Compaction，让同一个会话连续干 3 小时、改 30 个文件依然会越跑越钝。**真正的生产级长程解法是：主动销毁旧窗口，把状态锚定在磁盘文件和 Git 里！** 每次接力都是 0 历史包袱的满血新窗口，且由外围 Harness 代码跑确定的 `verifyCmd` 来决定 `passes` 能不能翻成 `true`（绝不轻信模型口头说“完成了”）。',
+      'Step 05 的 Compaction 能减少上下文占用。跨窗口接力演示另一种做法：把任务清单和进展保存到磁盘，下一轮从这些记录继续。完成状态由示例里的 `verifyCmd` 决定；实际项目仍要检查验收命令是否覆盖了真实需求。',
     diagramId: 'anthropic-long-running-relay',
-    diagramCaption: 'Step 05 架构：外围调度器驱动全新干净窗口，逐个攻克 plan.json 条目并由确定性命令验收翻转状态',
+    diagramCaption: 'Step 07 架构：外围调度器驱动全新干净窗口，逐个攻克 plan.json 条目并由确定性命令验收翻转状态',
     codeBlocks: [
       {
         title: '完整可运行：plan.json 驱动的跨窗口接力调度器',
@@ -1320,7 +1320,7 @@ if (plan.every((f) => f.passes)) {
     whyThisLayer:
       '不要把多 Agent 搞成“5 个机器人共享同一坨 30K 聊天记录互相客套”！多 Agent 真正不可替代的价值只有三个：**① 隔离高噪音检索**（子窗口读 20 个文件后销毁，主窗口保持纯净）；**② 权限最小化**（调研员只能读不能改）；**③ 物理隔绝自测放水**（独立 Evaluator 不看写代码的过程，冷酷黑盒验收）。',
     diagramId: 'anthropic-planner-gen-eval',
-    diagramCaption: 'Step 06 架构：spawn_subagent 以 0 父历史 + 最小工具白名单启动独立循环，仅回传精简高信号结论',
+    diagramCaption: 'Step 08 架构：spawn_subagent 以 0 父历史 + 最小工具白名单启动独立循环，仅回传精简高信号结论',
     codeBlocks: [
       {
         title: '完整可运行：最小作用域子 Agent 委派（只注册 1 个工具！）',
@@ -1453,7 +1453,7 @@ for (let turn = 1; turn <= 8; turn++) {
     number: '09',
     stage: '阶段四：长程接力、子 Agent 与 MCP 生态',
     title: '手写极简 MCP 客户端（stdio JSON-RPC 接入任意生态工具）',
-    subtitle: '揭开 MCP 的神秘面纱：用 55 行原生 Node 代码走通 initialize → tools/list → tools/call，无缝挂进 ToolRegistry',
+    subtitle: '揭开 MCP 的神秘面纱：用 Node 走通 initialize → tools/list → tools/call；本课是独立示例，不接入总装 CLI。',
     duration: '12 分钟',
     difficulty: '专家',
     whatYouBuild:
@@ -1744,7 +1744,7 @@ await runEvalSuite(2);`,
     id: 'full-nano-codex',
     number: '11',
     stage: '阶段五：评测闭环与终极总装',
-    title: '终极总装：拼出一台真正可用的 nano-codex 交互式 Coding Agent',
+    title: '总装：拼出 nano-codex 交互式 Coding Agent',
     subtitle: '把工具、Hooks、Skills、上下文和后台任务接入交互式 CLI；Subagent、MCP 与 Eval 仍是独立示例。',
     duration: '15 分钟',
     difficulty: '专家',
@@ -1763,7 +1763,7 @@ you> /exit`,
     diagramCaption: 'Step 11 总装全景：将主要运行时模块接入交互式终端；部分扩展示例保持独立',
     codeBlocks: [
       {
-        title: '终极总装：真正可日常使用的 nano-codex 交互式终端 CLI',
+        title: '总装：nano-codex 交互式终端 CLI',
         lang: 'typescript',
         filename: 'nano-harness/nano-codex.ts',
         caption: '把前面写好的模块全部 import 进来，不到 110 行就组装出一台完整的交互式 Coding Agent！',

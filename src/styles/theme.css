@@ -855,20 +855,17 @@ tr:last-child td {
 
 @media (max-width: 960px) {
   .grid-3 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .grid-2 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .docs-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .docs-sidebar {
     position: static;
     max-height: none;
-  }
-  .nav-links {
-    display: none;
   }
 }
 
@@ -876,7 +873,8 @@ tr:last-child td {
   display: none;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1120px) {
+  .nav-links { display: none; }
   .mobile-nav {
     display: flex;
     overflow-x: auto;
@@ -909,3 +907,34 @@ tr:last-child td {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Keep repository navigation available at desktop and mobile widths. */
+.repository-link { text-decoration: none; white-space: nowrap; }
+.topbar-action-label { font-size: 12px; }
+.brand { min-width: 0; }
+.brand-text { min-width: 0; }
+.brand-title, .brand-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; margin-top: 9px; }
+.footer-links a { color: var(--accent); }
+
+@media (max-width: 640px) {
+  .topbar-inner { padding: 0 12px; gap: 8px; height: 58px; }
+  .topbar-actions { flex-shrink: 0; gap: 5px; }
+  .topbar-actions .icon-btn { justify-content: center; width: 38px; padding: 0; }
+  .topbar-action-label, .topbar-actions .progress-pill { display: none; }
+  .brand { gap: 7px; }
+}
+
+.case-entry { text-align: left; color: var(--text); width: 100%; overflow-wrap: anywhere; }
+.case-entry strong { display: block; margin: 6px 0; font-size: 15px; }
+.case-entry > span:last-child { color: var(--text-secondary); font-size: 13px; line-height: 1.65; }
+
+/* Grid children must shrink below the intrinsic width of code and tables. */
+.docs-layout > * { min-width: 0; }
+.docs-layout > * .code-card { min-width: 0; }
+.repository-label { font-size: 12px; }
+@media (max-width: 640px) {
+  .topbar-actions .repository-link { width: auto; padding: 0 7px; }
+}
+
+.prose, .docs-layout > * { overflow-wrap: anywhere; }

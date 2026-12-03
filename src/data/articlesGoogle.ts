@@ -45,7 +45,7 @@ export const GOOGLE_ARTICLES: DeepDiveArticle[] = [
       '同时对最终答案与工具调用轨迹（Trajectory）建立自动化单元测试',
       '利用框架自带的状态与工件服务接口，避免把会话状态散落在内存全局变量里',
     ],
-    relatedLessonIds: ['agent-loop-protocol', 'multi-agent-and-harness2'],
+    relatedLessonIds: ['what-is-harness', 'multi-agent-and-harness2'],
   },
   {
     id: 'google-adk-context-architecture',
@@ -158,7 +158,7 @@ export const GOOGLE_ARTICLES: DeepDiveArticle[] = [
       '接入 OpenTelemetry 标准 Trace，统一监控模型耗时、工具成功率与 Token 分布',
       '跨团队多 Agent 协作优先采用标准契约（如 A2A + MCP），避免点对点私有耦合',
     ],
-    relatedLessonIds: ['tools-and-mcp', 'memory-and-long-running', 'multi-agent-and-harness2'],
+    relatedLessonIds: ['mcp-client', 'memory-and-long-running', 'multi-agent-and-harness2'],
   },
   {
     id: 'google-harness2',

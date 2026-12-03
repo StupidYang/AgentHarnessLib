@@ -116,7 +116,7 @@ export const OPENAI_ARTICLES: DeepDiveArticle[] = [
       '把沙箱限制（网络、目录写权限、审批策略）明文告知模型以减少无效撞墙',
       '确保每轮调用的前缀字节级稳定，持续监控 Prompt Cache 命中率',
     ],
-    relatedLessonIds: ['agent-loop-protocol', 'context-engineering'],
+    relatedLessonIds: ['what-is-harness', 'context-engineering'],
   },
   {
     id: 'openai-unlocking-codex',
@@ -177,7 +177,7 @@ export const OPENAI_ARTICLES: DeepDiveArticle[] = [
       '为每个 Item 定义明确的 started / delta / completed 状态机',
       '把人工审批设计为协议层的挂起-恢复原语，而非阻塞式超时轮询',
     ],
-    relatedLessonIds: ['agent-loop-protocol'],
+    relatedLessonIds: ['what-is-harness', 'agent-loop-protocol', 'background-tasks'],
   },
   {
     id: 'openai-harness-engineering',
@@ -239,7 +239,7 @@ export const OPENAI_ARTICLES: DeepDiveArticle[] = [
       '优化 Linter / CI 报错文案，使其包含明确的修复路径与参考文件',
       '把复杂任务的执行计划纳入 Git 仓库管理，而非停留在聊天窗口里',
     ],
-    relatedLessonIds: ['what-is-harness', 'memory-and-long-running'],
+    relatedLessonIds: ['project-context-skills', 'memory-and-long-running', 'evals-and-verification'],
   },
   {
     id: 'openai-improvement-loop',
@@ -380,7 +380,7 @@ export const OPENAI_ARTICLES: DeepDiveArticle[] = [
       '检查海量工具接入时是否破坏了 KV-Cache 前缀稳定性',
       '将批量数据拉取与过滤场景从“多轮 JSON 工具调用”重构为沙箱代码化执行',
     ],
-    relatedLessonIds: ['context-engineering', 'tools-and-mcp', 'multi-agent-and-harness2'],
+    relatedLessonIds: ['context-engineering', 'mcp-client', 'multi-agent-and-harness2'],
   },
   {
     id: 'openai-responses-compaction',

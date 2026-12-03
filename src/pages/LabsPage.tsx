@@ -175,7 +175,7 @@ export const LabsPage: React.FC<Props> = ({
         )}
 
         {/* Vendor Bridges */}
-        <h3>直通大厂：这段极简代码在三大厂生产环境如何演进？</h3>
+        <h3>延伸阅读：对应的一手工程实现</h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 24 }}>
           {lab.vendorBridges.map((bridge) => {
             const art = getArticleById(bridge.articleId);
@@ -260,7 +260,7 @@ export const LabsPage: React.FC<Props> = ({
               className="btn-primary"
               onClick={() => onNavigate({ page: 'library' })}
             >
-              进入三大厂文献精讲库 <ArrowRight size={15} />
+              进入一手文献与工程案例库 <ArrowRight size={15} />
             </button>
           )}
         </div>

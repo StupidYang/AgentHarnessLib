@@ -12,12 +12,14 @@ src/
   types.ts                      # 全站核心类型定义（DeepDiveArticle / FundamentalLesson / HandsOnLab / DiagramId）
   styles/theme.css              # 浅色/深色主题 CSS 变量与全局样式
   data/
-    meta.ts                     # 厂商元信息（VENDOR_META）与主题标签（TOPIC_LABELS）
+    meta.ts                     # 三家对比、文献来源与主题标签
     fundamentals.ts             # Nano Harness 基础教程（Step 00–11）
     labs.ts                     # 从 0 到 1 手写 Nano Harness 实战（s01–s08）
     articlesOpenAI.ts           # OpenAI 一手文献中文精讲
     articlesAnthropic.ts        # Anthropic 一手文献中文精讲
     articlesGoogle.ts           # Google / Google Research 一手文献中文精讲
+    articlesEngineering.ts      # 精选国内外工程案例与其他一手资料
+    progress.ts                 # 课程完成标记与旧版打卡兼容
     articles.ts                 # 汇总 ALL_ARTICLES 与时间序 CHRONOLOGICAL_ARTICLES
     roadmap.ts                  # 四阶段学习路线（ROADMAP_STAGES）与知识图谱（GRAPH_NODES / GRAPH_EDGES）
   components/
@@ -26,6 +28,9 @@ src/
     RichText.tsx                # InlineText（支持 `code` 与 **bold**）与 CodeBlock 代码块组件
     SearchModal.tsx             # 全局搜索弹窗
   pages/                        # HomePage / FundamentalsPage / LabsPage / RoadmapPage / ComparePage / LibraryPage
+public/
+  licenses/                    # 随站点发布的许可文本
+  sources/                     # 经核实允许发布的一手资料副本
 scripts/
   check-data.mjs                # 自动化数据完整性与防跨厂商配图校验脚本
 .github/workflows/
@@ -56,7 +61,7 @@ scripts/
 - `engineeringChecklist`：3–4 条可直接照做的工程自查条目。
 - `relatedLessonIds`：关联到 `fundamentals.ts` 中已存在的课程 ID。
 
-### Step 3：配图规范（严禁跨厂商混用）
+### Step 3：配图规范（只在图能帮助理解时添加，严禁跨厂商混用）
 - 若新文章属于已有同厂商架构的延续，可复用**同一厂商**语义一致的 `diagramId`；
 - 若新文章提出了全新的架构/协议/工作流，请：
   1. 在 `src/types.ts` 的 `DiagramId` 联合类型中注册新 ID（以 `<vendor>-` 开头）；

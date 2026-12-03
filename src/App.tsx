@@ -15,6 +15,7 @@ import {
 import { SearchModal } from './components/SearchModal';
 import { ALL_ARTICLES } from './data/articles';
 import { FUNDAMENTAL_LESSONS } from './data/fundamentals';
+import { ARTICLE_PUBLISHER_NAMES, TOPIC_LABELS } from './data/meta';
 import { HANDS_ON_LABS } from './data/labs';
 import { ComparePage } from './pages/ComparePage';
 import { FundamentalsPage } from './pages/FundamentalsPage';
@@ -22,20 +23,32 @@ import { HomePage } from './pages/HomePage';
 import { LabsPage } from './pages/LabsPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { RoadmapPage } from './pages/RoadmapPage';
-import type { PageRoute } from './types';
+import type { ArticlePublisher, PageRoute, TopicTag } from './types';
 
 const STORAGE_PROGRESS_KEY = 'agent_harness_lib_progress_v1';
 const STORAGE_THEME_KEY = 'agent_harness_lib_theme_v1';
+const REPOSITORY_URL = 'https://github.com/StupidYang/AgentHarnessLib';
 
 function parseHash(): PageRoute {
   const hash = window.location.hash.replace(/^#\/?/, '');
   if (!hash || hash === 'home') return { page: 'home' };
-  const [seg1, seg2] = hash.split('/');
+  const [path, query] = hash.split('?', 2);
+  const [seg1, seg2] = path.split('/');
   if (seg1 === 'fundamentals') return { page: 'fundamentals', lessonId: seg2 || FUNDAMENTAL_LESSONS[0]?.id };
   if (seg1 === 'labs') return { page: 'labs', labId: seg2 || HANDS_ON_LABS[0]?.id };
   if (seg1 === 'roadmap') return { page: 'roadmap' };
   if (seg1 === 'compare') return { page: 'compare' };
-  if (seg1 === 'library') return { page: 'library', articleId: seg2 };
+  if (seg1 === 'library') {
+    const params = new URLSearchParams(query);
+    const vendor = params.get('vendor');
+    const tag = params.get('tag');
+    return {
+      page: 'library',
+      articleId: seg2,
+      vendor: vendor && Object.hasOwn(ARTICLE_PUBLISHER_NAMES, vendor) ? vendor as ArticlePublisher : undefined,
+      tag: tag && Object.hasOwn(TOPIC_LABELS, tag) ? tag as TopicTag : undefined,
+    };
+  }
   return { page: 'home' };
 }
 
@@ -51,8 +64,13 @@ function routeToHash(route: PageRoute): string {
       return '#/roadmap';
     case 'compare':
       return '#/compare';
-    case 'library':
-      return route.articleId ? `#/library/${route.articleId}` : '#/library';
+    case 'library': {
+      const params = new URLSearchParams();
+      if (route.vendor && route.vendor !== 'all') params.set('vendor', route.vendor);
+      if (route.tag && route.tag !== 'all') params.set('tag', route.tag);
+      const path = route.articleId ? `#/library/${route.articleId}` : '#/library';
+      return params.size ? `${path}?${params}` : path;
+    }
   }
 }
 
@@ -97,10 +115,15 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const navigate = (next: PageRoute) => {
+  const navigate = (next: PageRoute, filterOnly = false) => {
     setRoute(next);
-    window.location.hash = routeToHash(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const hash = routeToHash(next);
+    if (filterOnly) {
+      window.history.replaceState(null, '', hash);
+    } else {
+      window.location.hash = hash;
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
   };
 
   const toggleComplete = (key: string) => {
@@ -125,7 +148,7 @@ export const App: React.FC = () => {
     { page: 'labs', label: '动手实战 Lab', icon: <Code2 size={15} /> },
     { page: 'roadmap', label: '路线与图谱', icon: <Compass size={15} /> },
     { page: 'compare', label: '三家对比', icon: <GitCompare size={15} /> },
-    { page: 'library', label: `文献精讲 (${ALL_ARTICLES.length})`, icon: <Layers size={15} /> },
+    { page: 'library', label: `文献库 (${ALL_ARTICLES.length})`, icon: <Layers size={15} /> },
   ];
 
   const handleNavClick = (page: PageRoute['page']) => {
@@ -146,7 +169,7 @@ export const App: React.FC = () => {
             <div className="brand-mark">AH</div>
             <div className="brand-text">
               <span className="brand-title">Agent Harness 知识库</span>
-              <span className="brand-sub">基础课 · 动手实战 · 三大厂精讲</span>
+              <span className="brand-sub">教程 · 实战 · 一手工程资料</span>
             </div>
           </button>
 
@@ -155,6 +178,7 @@ export const App: React.FC = () => {
               <button
                 key={item.page}
                 className={`nav-btn ${route.page === item.page ? 'active' : ''}`}
+                aria-current={route.page === item.page ? 'page' : undefined}
                 onClick={() => handleNavClick(item.page)}
               >
                 {item.icon}
@@ -171,17 +195,24 @@ export const App: React.FC = () => {
               className="icon-btn"
               onClick={() => setSearchOpen(true)}
               title="全局搜索 (Ctrl+K)"
+              aria-label="全局搜索"
             >
               <Search size={15} />
-              <span style={{ fontSize: 12 }}>搜索</span>
+              <span className="topbar-action-label">搜索</span>
             </button>
             <button
               className="icon-btn"
               onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
               title="切换浅色/深色主题"
+              aria-label="切换浅色/深色主题"
             >
               {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
             </button>
+            <a className="icon-btn repository-link" href={REPOSITORY_URL} target="_blank" rel="noopener noreferrer"
+              aria-label="GitHub 源码（新标签页）">
+              <Code2 size={15} aria-hidden="true" />
+              <span className="repository-label">GitHub<span className="topbar-action-label"> 源码</span></span>
+            </a>
           </div>
         </div>
 
@@ -192,7 +223,8 @@ export const App: React.FC = () => {
               key={item.page}
               className={`nav-btn ${route.page === item.page ? 'active' : ''}`}
               style={{ flexShrink: 0 }}
-              onClick={() => handleNavClick(item.page)}
+              aria-current={route.page === item.page ? 'page' : undefined}
+                onClick={() => handleNavClick(item.page)}
             >
               {item.icon}
               {item.label}
@@ -231,10 +263,9 @@ export const App: React.FC = () => {
         {route.page === 'compare' && <ComparePage onNavigate={navigate} />}
         {route.page === 'library' && (
           <LibraryPage
-            key={`${route.vendor || 'all'}-${route.tag || 'all'}`}
             articleId={route.articleId}
-            initialVendor={route.vendor || 'all'}
-            initialTag={route.tag || 'all'}
+            vendor={route.vendor || 'all'}
+            tag={route.tag || 'all'}
             onNavigate={navigate}
             completedIds={completedIds}
             onToggleComplete={toggleComplete}
@@ -243,7 +274,13 @@ export const App: React.FC = () => {
       </main>
 
       <footer className="footer">
-        <strong>Agent Harness 知识库（AgentHarnessLib）</strong> · 覆盖基础教学 101（{FUNDAMENTAL_LESSONS.length} 课）、从 0 到 1 动手实战（{HANDS_ON_LABS.length} 关）与 OpenAI / Anthropic / Google 一手资料中文精讲（{ALL_ARTICLES.length} 篇） · 遵循 <code>AGENTS.md</code> 规范持续演进。
+        <strong>Agent Harness 知识库</strong>
+        <span> · {FUNDAMENTAL_LESSONS.length} 节基础课 · {HANDS_ON_LABS.length} 关 Lab · {ALL_ARTICLES.length} 篇一手文献与工程案例</span>
+        <div className="footer-links">
+          <a href={REPOSITORY_URL} target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+          <a href={`${REPOSITORY_URL}/blob/main/README.md`} target="_blank" rel="noopener noreferrer">项目说明</a>
+          <a href={`${REPOSITORY_URL}/blob/main/AGENTS.md`} target="_blank" rel="noopener noreferrer">维护指南</a>
+        </div>
       </footer>
 
       <SearchModal

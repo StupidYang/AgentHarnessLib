@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { ArticleLinks } from '../components/ArticleLinks';
 import { DIAGRAM_COUNT, DiagramRenderer } from '../components/DiagramRenderer';
+import { ENGINEERING_ARTICLES } from '../data/articlesEngineering';
 import { ALL_ARTICLES } from '../data/articles';
 import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
 import { HANDS_ON_LABS } from '../data/labs';
@@ -32,13 +33,12 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
       {/* Hero */}
       <section className="hero">
         <div className="hero-eyebrow">
-          <Sparkles size={14} /> 概念教学 101 · 从 0 到 1 动手实战 · 一手技术资料与工程案例
+          <Sparkles size={14} /> 基础教程 · 动手实战 · 一手文献与工程案例
         </div>
         <h1>Agent Harness 基础教学、动手实战与前沿精讲</h1>
         <p className="hero-desc">
-          大模型只是“发动机”，真正决定 Agent 能否在生产环境连续稳定干活的，是套在模型外围的{' '}
-          <strong>Agent Harness（运行时控制面）</strong>。本站融合「基础教学 101 + 从 0 到 1 手写 Nano Harness 代码实战 + 知识图谱与路线」，并持续翻译、配图精讲{' '}
-          <strong>一手公开架构资料和国内外工程案例</strong>（当前已收录 {ALL_ARTICLES.length} 篇）。
+          从手写 Agent 循环开始，逐步加上工具、审批、上下文、后台任务与评测。再用
+          <strong>国内外一手文献与工程案例</strong> 对照实际实现，区分示例、实验结论和生产边界。
         </p>
 
         <div className="hero-cta-row">
@@ -64,7 +64,7 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
             className="btn-secondary"
             onClick={() => onNavigate({ page: 'library' })}
           >
-            <Layers size={16} /> 浏览 {ALL_ARTICLES.length} 篇大厂精讲
+            <Layers size={16} /> 浏览 {ALL_ARTICLES.length} 篇一手文献与案例
           </button>
         </div>
 
@@ -106,8 +106,7 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
           return (
             <div
               key={v}
-              className="card card-interactive"
-              onClick={() => onNavigate({ page: 'library', vendor: v })}
+              className="card"
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <span className={`badge badge-${v}`}>{meta.name}</span>
@@ -129,6 +128,10 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
                 <strong>核心隐喻：</strong>
                 {meta.metaphor}
               </div>
+              <button type="button" className="btn-secondary" style={{ marginTop: 10 }}
+                onClick={() => onNavigate({ page: 'library', vendor: v })}>
+                浏览 {meta.name} 文献 <ArrowRight size={14} />
+              </button>
             </div>
           );
         })}
@@ -138,7 +141,7 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
       <div className="section-head">
         <div>
           <h2>动手实战：从 0 到 1 手写 Nano Harness（{HANDS_ON_LABS.length} 关渐进式代码课）</h2>
-          <p>借鉴渐进式手写教学法：不推翻 30 行主循环，每关增量挂载一个核心机制，并直连三大厂生产论文。</p>
+          <p>每关独立练一个机制，从工具分派到长程状态与评测；附对应的一手参考资料。</p>
         </div>
         <button
           className="btn-secondary"
@@ -178,7 +181,7 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
       <div className="section-head">
         <div>
           <h2>基础教学：Agent Harness 101（{FUNDAMENTAL_LESSONS.length} 课从环境准备到 CLI）</h2>
-          <p>建议按顺序完成这 {FUNDAMENTAL_LESSONS.length} 课建立体系化认知，再结合代码 Lab 与三家一手论文深挖。</p>
+          <p>建议按顺序完成这 {FUNDAMENTAL_LESSONS.length} 课建立体系化认知，再结合 Lab 和文献库深入阅读。</p>
         </div>
         <button
           className="btn-secondary"
@@ -212,11 +215,30 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
         })}
       </div>
 
+      <section aria-labelledby="engineering-cases">
+        <div className="section-head">
+          <div>
+            <h2 id="engineering-cases">精选工程案例</h2>
+            <p>从压缩和检索到评测与知识归档。每篇附原文、适用条件和工程自查。</p>
+          </div>
+        </div>
+        <div className="grid-2">
+          {ENGINEERING_ARTICLES.map((article) => (
+            <button type="button" className="card card-interactive case-entry" key={article.id}
+              onClick={() => onNavigate({ page: 'library', articleId: article.id })}>
+              <span className="badge badge-neutral">{ARTICLE_PUBLISHER_NAMES[article.vendor]}</span>
+              <strong>{article.titleZh}</strong>
+              <span>{article.oneLiner}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
       {/* Must-Read Deep Dives */}
       <div className="section-head">
         <div>
-          <h2>优先精读：{mustReads.length} 篇最硬核的必读代表作</h2>
-          <p>直接拿来指导自研企业级 Agent 平台架构时，最值得反复咀嚼的一手文献。</p>
+          <h2>优先精读：{mustReads.length} 篇代表性资料</h2>
+          <p>适合用来对照自己的运行时、工具、上下文与评测设计。</p>
         </div>
         <button className="btn-secondary" onClick={() => onNavigate({ page: 'library' })}>
           查看全部 {ALL_ARTICLES.length} 篇 <ArrowRight size={15} />
