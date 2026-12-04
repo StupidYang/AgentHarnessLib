@@ -52,15 +52,15 @@
 | 任务 ID | 状态 | 目标仓库（活跃度） | 子系统 | 唯一新建文件 | 核心拆解问题 |
 | --- | --- | --- | --- | --- | --- |
 | **T-15** | ✅ 已上线 | `NousResearch/hermes-agent` 🔥0d | `memory` | `src/data/teardowns/hermes-self-evolution.ts` | `MEMORY/USER` 冻结快照、自进化 `SKILL.md` 基线安全扫描、SHA-256 审计账本与 `_StuckCallGate` 熔断 |
-| **T-16** | ⬜ 待认领 | `openclaw/openclaw` 🔥0d | `runtime-protocol` | `src/data/teardowns/openclaw-skill-workshop.ts` | Skill Workshop 自动学习机制、多通道会话隔离与插件扩展控制面 |
-| **T-17** | ⬜ 待认领 | `google-research/harness2` 🟡31d | `runtime-protocol` | `src/data/teardowns/harness2-recursion.ts` | 8 大可编辑组件抽象与 `Propose → Probe → Compose` 双层递归自演进源码 |
+| **T-16** | ✅ 已上线 | `openclaw/openclaw` 🔥0d | `runtime-protocol` | `src/data/teardowns/openclaw-skill-workshop.ts` | 7 级多通道路由索引、强校验 `agent:<id>:<rest>` 会话键与零导入 Manifest 插件激活规划面 |
+| **T-17** | ✅ 已上线 | `google-research/harness2` 🟡31d | `runtime-protocol` | `src/data/teardowns/harness2-recursion.ts` | 三轴解耦、构造期防作弊禁词红线、隔离提案采收与确定性匿名选择池 |
 
 ### 赛道 D：多 Agent 协作与语义代码检索
 | 任务 ID | 状态 | 目标仓库（活跃度） | 子系统 | 唯一新建文件 | 核心拆解问题 |
 | --- | --- | --- | --- | --- | --- |
-| **T-18** | ⬜ 待认领 | `bytedance/deer-flow` 🔥0d | `subagent` | `src/data/teardowns/deerflow-superagent.ts` | 字节长程 SuperAgent Harness：多 Agent 协作、证据依赖保留、沙箱与独立 Memory 模块 |
-| **T-19** | ⬜ 待认领 | `agentscope-ai/AgentTeams` 🔥1d | `subagent` | `src/data/teardowns/agentteams-collab-os.ts` | 阿里通义：基于 Matrix 协议房间 + 共享文件系统的 Manager-Workers 多 Agent 协作 OS |
-| **T-20** | ⬜ 待认领 | `oraios/serena` 🔥5d | `retrieval` | `src/data/teardowns/serena-lsp-mcp.ts` | 基于 SolidLSP 的符号级代码检索、引用图与原子重构 MCP 实现 |
+| **T-18** | ✅ 已上线 | `bytedance/deer-flow` 🔥0d | `subagent` | `src/data/teardowns/deerflow-superagent.ts` | 抗压缩流式 `bash_executions` 证据链、`stop_reason` 封顶契约、DAG 批依赖与清理栅栏 |
+| **T-19** | ✅ 已上线 | `agentscope-ai/AgentTeams` 🔥1d | `subagent` | `src/data/teardowns/agentteams-collab-os.ts` | 10 种异构 Agent 运行时 K8s 控制器编排、Finalizer 防脑裂移交与零密钥凭据绑定 |
+| **T-20** | ✅ 已上线 | `oraios/serena` 🔥5d | `retrieval` | `src/data/teardowns/serena-lsp-mcp.ts` | SolidLSP `name_path` 符号寻址、安全重构、编辑后诊断闭环与 `LSPFileBuffer` 版本递增同步 |
 
 > 补充高频活跃候选（可随时追加 `T-21+`）：`google/adk-python`（🔥0d）、`openai/openai-agents-python`（🔥0d）、`agno-agi/agno`（🔥0d）、`didi/helixharness`（🔥5d）、`topoteretes/cognee`（🔥4d）。
 
