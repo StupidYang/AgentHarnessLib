@@ -45,13 +45,13 @@
 | **T-10** | ✅ 已上线 | `volcengine/OpenViking` 🔥0d | `memory` | `src/data/teardowns/openviking-context-db.ts` | 字节火山引擎：四级分层装配（`uri/abstract/overview/full`）、Fail-Closed 密钥封存与保缓存 Gateway |
 | **T-11** | ✅ 已上线 | `TencentCloud/TencentDB-Agent-Memory` 🔥0d | `memory` | `src/data/teardowns/tencentdb-agent-memory.ts` | 腾讯云：宿主机无关 `TdaiCore`、双轴存储 Fail-Fast 解析与 9 锚点预热注入代理 |
 | **T-12** | ✅ 已上线 | `getzep/graphiti` 🔥1d | `memory` | `src/data/teardowns/graphiti-bitemporal.ts` | 双时间轴知识图谱（`valid_at` / `invalid_at`）双向乱序失效、将来时归一化与四作用域混合检索 |
-| **T-13** | ⬜ 待认领 | `mem0ai/mem0` 🔥5d | `memory` | `src/data/teardowns/mem0-fact-update.ts` | 事实抽取、语义去重与冲突决策（ADD / UPDATE / DELETE / NOOP）管线源码 |
-| **T-14** | ⬜ 待认领 | `ultracontext/ultracontext` 🟡49d | `compaction` | `src/data/teardowns/ultracontext-versioning.ts` | Git-like 上下文版本化（fork / revert / append）与跨 Claude Code / Codex 实时同步实现 |
+| **T-13** | ✅ 已上线 | `mem0ai/mem0` 🔥5d | `memory` | `src/data/teardowns/mem0-fact-update.ts` | V3 五阶段单调用增量抽取、UUID 整型防幻觉映射、批内外 MD5 去重与作用域防越权 |
+| **T-14** | ✅ 已上线 | `ultracontext/ultracontext` 🟡49d | `compaction` | `src/data/teardowns/ultracontext-versioning.ts` | 双层 `prev_id` 链表、写时复制（CoW）更新、三维度 Fork 与多级补偿回滚 |
 
 ### 赛道 C：自进化（Self-Evolving Harness & Skill 学习）
 | 任务 ID | 状态 | 目标仓库（活跃度） | 子系统 | 唯一新建文件 | 核心拆解问题 |
 | --- | --- | --- | --- | --- | --- |
-| **T-15** | ⬜ 待认领 | `NousResearch/hermes-agent` 🔥0d | `memory` | `src/data/teardowns/hermes-self-evolution.ts` | `SOUL.MD` / `skills.md` / `memory.md` 多层记忆、经验沉淀 Skill 与轨迹导出闭环源码 |
+| **T-15** | ✅ 已上线 | `NousResearch/hermes-agent` 🔥0d | `memory` | `src/data/teardowns/hermes-self-evolution.ts` | `MEMORY/USER` 冻结快照、自进化 `SKILL.md` 基线安全扫描、SHA-256 审计账本与 `_StuckCallGate` 熔断 |
 | **T-16** | ⬜ 待认领 | `openclaw/openclaw` 🔥0d | `runtime-protocol` | `src/data/teardowns/openclaw-skill-workshop.ts` | Skill Workshop 自动学习机制、多通道会话隔离与插件扩展控制面 |
 | **T-17** | ⬜ 待认领 | `google-research/harness2` 🟡31d | `runtime-protocol` | `src/data/teardowns/harness2-recursion.ts` | 8 大可编辑组件抽象与 `Propose → Probe → Compose` 双层递归自演进源码 |
 
