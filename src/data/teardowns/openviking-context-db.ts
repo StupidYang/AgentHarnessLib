@@ -1,0 +1,171 @@
+import type { SourceTeardown } from '../../types';
+
+const teardown: SourceTeardown = {
+  id: 'openviking-context-db',
+  repo: 'volcengine/OpenViking',
+  repoUrl: 'https://github.com/volcengine/OpenViking',
+  language: 'Python',
+  subsystem: 'memory',
+  commitSha: 'ed367d762ddb2fed535f58291487a25cf6d68004',
+  analyzedDate: '2026.12',
+  sortOrder: 20261204,
+  title: 'volcengine/OpenViking 上下文数据库深拆：四级分层按需加载、密钥封存与保缓存 Gateway 内核',
+  subtitle: '直读 openviking/retrieve/context_assembler、privacy/seal.py 与 openviking_gateway/kernel.py：看字节火山引擎如何用文件系统范式重构 Agent 记忆与无侵入注入',
+  difficulty: '专家',
+  readMinutes: 12,
+  oneLiner:
+    '字节火山引擎 OpenViking 将记忆、技能与代码资源统一抽象为可按 URI 寻址的分层文件系统，通过单请求四级按需装配（`uri / abstract / overview / full` + 跨轮冷却账本）、Fail-Closed 凭证自动封存（`seal_texts`）以及带 Redis Lua 原子锚点的框架无关 Gateway，把上下文检索、隐私脱敏与 Prompt Cache 保护合成一套基础设施。',
+  keyFindings: [
+    '**四级按需分层装配（`tiers.py` + `pipeline.py`）**：每个候选条目固定携带 URI，按 `uri → abstract（直接取向量载荷，0 读成本）→ overview（目录读 `.overview.md` 边车、代码抽 AST 骨架、记忆取 `# Summary`、长文取标题树+前 400 字）→ full` 逐级加深；配合 `RecallLedger` 跨轮去重冷却（`cooled_uris`）与请求级 `query_embed_cache_scope()` 消除重复嵌入。',
+    '**Fail-Closed 凭证自动封存（`privacy/seal.py`）**：`seal_texts()` 在隐私服务不可用或超限时直接报错拒放（绝不把未脱敏文本假装已封存），支持 `enroll=True` 在分布式 `enroll_lock` 租约下自动发现并入库新密钥（`<rule>-<6char>`），输出携带 `_seal_revision(credential_revision, settings)` 供下游缓存失效校验。',
+    '**框架无关 `MemoryKernel` Gateway（`openviking_gateway/kernel.py`）**：以透明代理拦截 OpenAI / Anthropic / Codex / Pi 请求，用 `prefix_chain` + Redis Lua 脚本（`kernel_state_swap.lua` / `kernel_replay_put.lua`）固定历史注入锚点保住 Prompt Cache，用 `sent_history()` 剥离客户端转成普通文本重发的未签名 thinking 防锚点漂移，并用 `Budget.paused()` 让压缩摘要调用不侵占记忆准备超时预算。',
+  ],
+  sourceFiles: [
+    {
+      path: 'openviking/retrieve/context_assembler/tiers.py',
+      symbol: 'overview_from_content / tier_text / start_tier / abstract_substitute / prefetch_contents',
+      role: '四级细节解析器：目录 `.overview.md` 边车、代码 AST 骨架（`extract_skeleton_result`）、记忆 `# Summary` 块与受并发信号量控制的按需预取',
+    },
+    {
+      path: 'openviking/retrieve/context_assembler/pipeline.py',
+      symbol: 'assemble_context / _context_reranker / RecallLedger',
+      role: '单次 HTTP 往返完成“意图扩展 → 跨轮去重冷却 → 嵌入缓存扇出检索 → 按需读正文 → 预算规划 → 渲染/改写”全流水线',
+    },
+    {
+      path: 'openviking/privacy/seal.py',
+      symbol: 'seal_texts / _enroll / _replace_all / _seal_revision',
+      role: 'Fail-Closed 密钥与敏感凭证封存引擎：跨 Worker 分布式 `enroll_lock` 去重注册、Unicode 码点精确替换与策略指纹版本号',
+    },
+    {
+      path: 'openviking_gateway/kernel.py',
+      symbol: 'MemoryKernel.enhance / sent_history / identity / Budget.paused',
+      role: '框架无关记忆网关内核：不可变前缀链锚定、未签名 thinking 归一化、超时/故障自动降级透传（`degraded_body`）与压缩耗时暂停计时',
+    },
+    {
+      path: 'openviking_gateway/cache.py',
+      symbol: 'TTLCache',
+      role: '进程内单飞（single-flight）有界 LRU+TTL 缓存：同 key 共享在途 `asyncio.Task` 并用 `asyncio.shield` 防单请求取消拖死并发读',
+    },
+  ],
+  diagramTitle: 'volcengine/OpenViking · 四级分层上下文装配、密钥封存与保缓存 Gateway 架构（commit ed367d7）',
+  diagramCaption:
+    '请求进入 OpenViking Gateway 后先走锚点识别与密钥封存，再通过单次 assemble_context 按预算从 abstract/overview/full 分层装配并固定注入锚点，超时或故障时安全降级透传。',
+  diagramSvg: `<svg viewBox="0 0 820 326" width="820" height="326" role="img" aria-label="OpenViking 分层上下文装配与 Gateway 架构">
+  <defs>
+    <marker id="ov-mem-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+    </marker>
+    <marker id="ov-mem-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ok-text)" />
+    </marker>
+  </defs>
+
+  <rect x="16" y="14" width="788" height="298" rx="14" fill="var(--bg-elevated)" stroke="var(--accent)" stroke-width="1.8" />
+  <text x="34" y="40" fill="var(--accent)" font-size="13.5" font-weight="800">volcengine/OpenViking · 4-Tier Context Assembler + Secret Sealing + Cache-Safe Gateway</text>
+
+  <!-- Step 1: Gateway & Privacy Seal -->
+  <rect x="34" y="58" width="218" height="122" rx="10" fill="var(--accent-soft)" stroke="var(--accent-border)" />
+  <text x="143" y="80" text-anchor="middle" fill="var(--accent)" font-size="12.5" font-weight="700">1. Gateway 锚定与封存</text>
+  <text x="143" y="100" text-anchor="middle" fill="var(--text-secondary)" font-size="11">prefix_chain + Lua 原子锚点</text>
+  <text x="143" y="118" text-anchor="middle" fill="var(--text-secondary)" font-size="11">sent_history 剥离重发 thinking</text>
+  <text x="143" y="136" text-anchor="middle" fill="var(--text-secondary)" font-size="11">seal_texts Fail-Closed 脱敏</text>
+  <text x="143" y="156" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">Budget.paused 隔离压缩耗时</text>
+
+  <line x1="252" y1="118" x2="288" y2="118" stroke="var(--accent)" stroke-width="2" marker-end="url(#ov-mem-accent)" />
+
+  <!-- Step 2: Single-RTT Context Assembler -->
+  <rect x="294" y="58" width="234" height="122" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+  <text x="411" y="80" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="700">2. 单次往返分层装配</text>
+  <text x="411" y="100" text-anchor="middle" fill="var(--text-secondary)" font-size="11">RecallLedger 跨轮去重冷却</text>
+  <text x="411" y="118" text-anchor="middle" fill="var(--text-secondary)" font-size="11">query_embed_cache_scope 复用</text>
+  <text x="411" y="136" text-anchor="middle" fill="var(--text-secondary)" font-size="11">仅对需正文的条目并发预取</text>
+  <text x="411" y="156" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">plan_entries 按 max_tokens 分配</text>
+
+  <line x1="528" y1="118" x2="564" y2="118" stroke="var(--ok-text)" stroke-width="2" marker-end="url(#ov-mem-ok)" />
+
+  <!-- Step 3: 4 Detail Tiers -->
+  <rect x="570" y="58" width="216" height="122" rx="10" fill="var(--ok-bg)" stroke="var(--ok-border)" stroke-width="1.6" />
+  <text x="678" y="80" text-anchor="middle" fill="var(--ok-text)" font-size="12.5" font-weight="800">3. 四级细节视图 (tiers.py)</text>
+  <text x="678" y="100" text-anchor="middle" fill="var(--text-secondary)" font-size="11">L0: uri / abstract (向量零读)</text>
+  <text x="678" y="118" text-anchor="middle" fill="var(--text-secondary)" font-size="11">L1: overview (AST/标题/.overview)</text>
+  <text x="678" y="136" text-anchor="middle" fill="var(--text-secondary)" font-size="11">L2: full (目录锁定上限 overview)</text>
+  <text x="678" y="156" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">缺失 abstract 安全退化至 uri</text>
+
+  <!-- Bottom: Safety & Degrade -->
+  <rect x="34" y="200" width="752" height="92" rx="10" fill="var(--warn-bg)" stroke="var(--warn-border)" />
+  <text x="52" y="224" fill="var(--warn-text)" font-size="12.5" font-weight="700">生产可靠性防线：隐私 Fail-Closed vs 检索 Fail-Open</text>
+  <text x="52" y="246" fill="var(--text-secondary)" font-size="11.5">• 记忆检索/规划器超时或存储异常 → MemoryKernel.enhance 自动降级透传 degraded_body，绝不阻塞主对话</text>
+  <text x="52" y="266" fill="var(--text-secondary)" font-size="11.5">• 密钥封存服务不可用或超限（&gt;1024 注册 / 超字节上限）→ 强抛异常 Fail-Closed，绝不放行未脱敏凭证</text>
+</svg>`,
+  sections: [
+    {
+      heading: '1. 四级细节解析与“不越界加深”原则（`tiers.py` + `pipeline.py`）',
+      body: [
+        '传统 RAG 把召回的文档整段塞进 Prompt，既爆 Token 又污染上下文。`openviking/retrieve/context_assembler/tiers.py` 与 `pipeline.py` 把单次上下文装配拆成 `uri`、`abstract`、`overview`、`full` 四个明确层级，并针对不同资产类型做了精细分派：',
+      ],
+      bullets: [
+        '**零读开销的 `abstract` 与按需预取**：`abstract` 直接来自向量检索载荷，不触发文件系统读 IO；`assemble_context()` 只对 `needs_content()` 为真或摘要超长需要降级（`oversized_abstract_needs_body`）的候选条目调用 `prefetch_contents()`，并用 `asyncio.Semaphore(READ_CONCURRENCY)` 控并发。',
+        '**多模态 `overview` 提取**：目录节点读取专属边车文件 `{base_uri}/.overview.md`（且目录永远不展开 `full`，防止整棵子树灌爆上下文）；代码文件走 AST 骨架提取（`extract_skeleton_result`）；记忆文件抽取 `# Summary` 段落；普通长文档提取最多 24 级标题树 + 首段前 400 字。',
+        '**守住“不擅自暴露原文”边界**：`abstract_substitute()` 注释写得非常清楚——当普通资源或 Skill 缺失 `abstract` 时，宁可退化为裸 `uri` 也不擅自读取正文 `overview`，只有本来摘要就是全文的类别才允许退化到 `overview`。',
+        '**跨轮去重账本（`RecallLedger`）与单飞嵌入缓存**：通过 `cooled_uris` 避免连续几轮重复把同一条记忆灌给模型；`query_embed_cache_scope()` 让同一次请求里扩展出的多条子查询在多目标检索间共享同一份在途 Embedding 计算。',
+      ],
+    },
+    {
+      heading: '2. Fail-Closed 隐私封存引擎（`privacy/seal.py`）',
+      body: [
+        '把企业代码和对话送进记忆库前，最大的合规风险是 API Key、Token 与内网凭证泄漏。`openviking/privacy/seal.py` 实现了一套分布式一致的密钥封存管线：',
+      ],
+      bullets: [
+        '**分布式租约防重复注册**：当 `SealText(enroll=True)` 检测到尚未注册的新凭证时，`_enroll()` 申请跨 Worker 的 `privacy.enroll_lock(ctx)` 租约，在锁内重新加载最新 `revision` 匹配器后再写入 `AUTO_CATEGORY`（键名 `<detector_rule>-<6位随机码>`），防止并发请求把同一密钥注册出多份引用。',
+        '**严格 Fail-Closed 与版本指纹**：隐私服务缺失直接抛 `FailedPreconditionError`，单次超过 `SEAL_MAX_ENROLLMENTS = 1024` 或超替换/字节上限抛 `ResourceExhaustedError`；返回的 `_seal_revision()` 把凭证库 revision 与 `never_mask` / `custom_rules` 的 SHA-256 指纹绑定，确保策略一改缓存立刻失效。',
+      ],
+    },
+    {
+      heading: '3. 框架无关 `MemoryKernel` Gateway：透明注入如何保住 Prompt Cache？',
+      body: [
+        '在 `openviking_gateway/kernel.py` 中，OpenViking 做了一个极具工程价值的透明代理内核，无需修改 Codex、Claude Code 或 Pi 的源码就能接入记忆与压缩：',
+      ],
+      bullets: [
+        '**不可变历史回放锚点（`prefix_chain` + Redis Lua）**：普通代理每次把新召回的记忆塞进 system prompt 会导致整段 Prompt Cache 失效。OpenViking 通过 `prefix_chain(messages)` 识别历史前缀哈希，把每轮已注入的记忆块与工具状态经原子 Lua 脚本（`kernel_replay_put.lua` / `kernel_state_swap.lua`）锚定在对应轮次原位重放，前缀字节级不变。',
+        '**修复客户端 Thinking 重发漂移**：`sent_history()` 专门处理部分模型返回未签名 thinking、而 Pi 等客户端将其转成普通文本块回传的问题——通过 `thinking:<digest>` 状态键识别并剥离这些转写文本，保证历史锚点精准命中。',
+        '**检索 Fail-Open 降级与 `Budget.paused()`**：`enhance()` 给记忆准备加了严格耗时预算，超时或存储异常时记录 `degrade(metrics, ...)` 并直接转发 `degraded_body`（必要时剥离签名 thinking）；而内部触发压缩摘要时用 `with budget.paused():` 暂停倒计时，防止长摘要误杀记忆准备预算。',
+      ],
+    },
+  ],
+  invariants: [
+    '目录型 URI 的细节上限严格封顶在 `.overview.md`（`tier_text(..., "full")` 对目录返回 `None`），防止误把整个目录子树展开进上下文。',
+    '`seal_texts()` 严格遵循 Fail-Closed：任何服务不可用、超字节上限或超注册/替换数量上限都必须抛错，绝不静默返回未封存原文。',
+    '`TTLCache.get()` 对同 key 并发请求共享单条 `asyncio.Task` 并用 `asyncio.shield` 保护，单个调用方取消不会连坐取消底层加载任务，且异常时仅当条目仍是当前失败任务才弹出缓存。',
+    '`MemoryKernel.enhance()` 对记忆检索与规划器故障严格遵循 Fail-Open：任何超时或后端错误都降级为无记忆透传，保障主代理可用性。',
+  ],
+  crossRepoCompare: [
+    {
+      repo: 'TencentCloud/TencentDB-Agent-Memory',
+      approach: 'Local-First Proxy（`InjectionPipeline` 9 锚点钩子 + `HookCacheRepo` 预热）+ 四类结构化资产（Chat / Skill / LLM-Wiki / Code-Graph）',
+      tradeoff: '两者都走“透明代理无侵入接入 + 保缓存注入”路线；OpenViking 强在文件系统 URI 统一抽象、代码 AST 骨架分层与内置 Fail-Closed 密钥封存，腾讯云则强在 9 个细粒度注入锚点与 Skill/Wiki/Code-Graph 企业资产治理。',
+    },
+    {
+      repo: 'getzep/graphiti',
+      approach: '双时间轴知识图谱（Neo4j/FalkorDB/Neptune）维护实体-关系边及其 `valid_at`/`invalid_at` 演化',
+      tradeoff: 'Graphiti 在时间线冲突推理与多跳实体关系检索上更强；OpenViking 则天然适合代码仓库、文档目录与大体积会话的分层按需加载。',
+    },
+  ],
+  evolutionLog: [
+    {
+      date: '2026.12.04',
+      ref: 'ed367d7',
+      url: 'https://github.com/volcengine/OpenViking/commit/ed367d762ddb2fed535f58291487a25cf6d68004',
+      change: '首次建立字节火山引擎 OpenViking 源码拆解：覆盖四级细节装配、跨轮去重账本、Fail-Closed 密钥封存与保缓存 Gateway 内核。',
+    },
+  ],
+  engineeringChecklist: [
+    '不要把召回的记忆/文档全部塞原文：建立 `uri → abstract（向量载荷零读）→ overview（AST/标题树）→ full` 四级阶梯，并给目录设死 `overview` 上限。',
+    '在透明记忆代理中，用前缀哈希锚定历史轮次的注入块原位重放，避免每轮改写 System Prompt 打碎 Prompt Cache。',
+    '把“检索链路 Fail-Open（超时直接透传原请求）”与“隐私脱敏 Fail-Closed（异常直接拦截拒放）”的故障策略严格分开。',
+    '进程内高频元数据缓存使用 single-flight + `asyncio.shield`，防止并发击穿和单个慢请求取消拖垮同 key 其他请求。',
+  ],
+  relatedLessonIds: ['memory-and-long-running', 'context-engineering'],
+  relatedArticleIds: ['anthropic-agent-memory', 'google-adk-context-architecture'],
+};
+
+export default teardown;

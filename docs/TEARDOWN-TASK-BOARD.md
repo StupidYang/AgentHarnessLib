@@ -42,9 +42,9 @@
 ### 赛道 B：专职记忆与上下文基础设施（含字节 / 腾讯前沿开源）
 | 任务 ID | 状态 | 目标仓库（活跃度） | 子系统 | 唯一新建文件 | 核心拆解问题 |
 | --- | --- | --- | --- | --- | --- |
-| **T-10** | ⬜ 待认领 | `volcengine/OpenViking` 🔥0d | `memory` | `src/data/teardowns/openviking-context-db.ts` | 字节火山引擎：`viking://` 虚拟文件系统、L0/L1/L2 分层加载与 Gateway 保缓存注入（含 secret sealing） |
-| **T-11** | ⬜ 待认领 | `TencentCloud/TencentDB-Agent-Memory` 🔥0d | `memory` | `src/data/teardowns/tencentdb-agent-memory.ts` | 腾讯云：Chat / Skill / LLM-Wiki / Code-Graph 四资产结构与 Local-First Proxy 无侵入拦截 |
-| **T-12** | ⬜ 待认领 | `getzep/graphiti` 🔥1d | `memory` | `src/data/teardowns/graphiti-bitemporal.ts` | 双时间轴知识图谱（`valid_at` / `invalid_at`）边失效机制与混合检索实现 |
+| **T-10** | ✅ 已上线 | `volcengine/OpenViking` 🔥0d | `memory` | `src/data/teardowns/openviking-context-db.ts` | 字节火山引擎：四级分层装配（`uri/abstract/overview/full`）、Fail-Closed 密钥封存与保缓存 Gateway |
+| **T-11** | ✅ 已上线 | `TencentCloud/TencentDB-Agent-Memory` 🔥0d | `memory` | `src/data/teardowns/tencentdb-agent-memory.ts` | 腾讯云：宿主机无关 `TdaiCore`、双轴存储 Fail-Fast 解析与 9 锚点预热注入代理 |
+| **T-12** | ✅ 已上线 | `getzep/graphiti` 🔥1d | `memory` | `src/data/teardowns/graphiti-bitemporal.ts` | 双时间轴知识图谱（`valid_at` / `invalid_at`）双向乱序失效、将来时归一化与四作用域混合检索 |
 | **T-13** | ⬜ 待认领 | `mem0ai/mem0` 🔥5d | `memory` | `src/data/teardowns/mem0-fact-update.ts` | 事实抽取、语义去重与冲突决策（ADD / UPDATE / DELETE / NOOP）管线源码 |
 | **T-14** | ⬜ 待认领 | `ultracontext/ultracontext` 🟡49d | `compaction` | `src/data/teardowns/ultracontext-versioning.ts` | Git-like 上下文版本化（fork / revert / append）与跨 Claude Code / Codex 实时同步实现 |
 
