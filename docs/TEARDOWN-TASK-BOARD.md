@@ -35,9 +35,9 @@
 | **T-06B** | ✅ 已上线 | `anomalyco/opencode` 🔥0d | `compaction` | `src/data/teardowns/opencode-compaction.ts` | 护缓存后台预计算、五级渐进降解、Native 双引擎、子代理快照与字素安全 `ToolOutput` 落盘 |
 | **T-06C** | ✅ 已上线 | `anomalyco/opencode` 🔥0d | `sandbox` | `src/data/teardowns/opencode-permission-sandbox.ts` | `PermissionPolicy` 代数树、`ManagedPolicy`、双拒绝通道、Worktree 隔离与 Rust `process-daemon` 热移交 |
 | **T-06D** | ✅ 已上线 | `anomalyco/opencode` 🔥0d | `runtime-protocol` | `src/data/teardowns/opencode-runtime-protocol.ts` | Doorbell `SessionRunCoordinator`、三级 `SessionInbox`、事务 `Bus` 与背压 SSE `EventFeed` |
-| **T-07** | ⬜ 待认领 | `deepseek-ai/deepseek-harness` 🔥4d | `compaction` | `src/data/teardowns/deepseek-compaction.ts` | 不可变日志 + `surfaceOp` 替换检查点、并发锁与 `toolResultPruner` 源码深拆 |
-| **T-08** | ⬜ 待认领 | `google-gemini/gemini-cli` 🔥1d | `compaction` | `src/data/teardowns/gemini-cli-context.ts` | 超大上下文压缩、Session Checkpointing 与工具超时/截断机制 |
-| **T-09** | ⬜ 待认领 | `badlogic/pi-mono` 🔥0d | `runtime-protocol` | `src/data/teardowns/pi-minimal-harness.ts` | 极简 Agent Loop、扩展钩子与自修改工具机制源码设计 |
+| **T-07** | ✅ 已上线 | `deepseek-ai/deepseek-harness` 🔥4d | `compaction` | `src/data/teardowns/deepseek-compaction.ts` | 不可变日志 + `surfaceOp` 替换检查点、括号事务锁与 `ToolResultPruner` Unicode 剪枝 |
+| **T-08** | ✅ 已上线 | `google-gemini/gemini-cli` 🔥1d | `compaction` | `src/data/teardowns/gemini-cli-context.ts` | 检索豁免折叠（64 KB）、2026 文件级四态批量路由、20/80 保结构截断与 Git 双锚点检查点 |
+| **T-09** | ✅ 已上线 | `badlogic/pi-mono` 🔥0d | `runtime-protocol` | `src/data/teardowns/pi-minimal-harness.ts` | 双层极简主循环、双队列（`steering`/`followUp`）、动态工具增量声明与 `ExtensionRunner` 钩子 |
 
 ### 赛道 B：专职记忆与上下文基础设施（含字节 / 腾讯前沿开源）
 | 任务 ID | 状态 | 目标仓库（活跃度） | 子系统 | 唯一新建文件 | 核心拆解问题 |
