@@ -66,9 +66,40 @@
 
 ---
 
-## 三、多 AI 并发合并与汰换纪律
+## 三、近几日雷达转入待认领（2026-12-05 至 12-08）
 
-1. **一单一条独立分支**（或 `git worktree`）：`git checkout -b teardown/<id>`，只新增 `src/data/teardowns/<id>.ts`。
+只收有明确行为变化、能拿固定版本和测试讲清楚的题。以下均为**待认领**，不改变上面 23 项的已上线状态；上游合入不等于对应版本已发布。编号 `-E1` 为原拆解的演进单，`T-21+` 为独立新拆解。建议先做 **T-03-E1 → T-06B-E1 → T-21**。
+
+- **演进单**：独立分支 `teardown/<任务号小写>`，只改该行指定的已有文件，追加 `evolutionLog`。围绕「以前怎样 → 为什么改 → 现在怎样 → 仍有哪些边界」写；旧版正文和原始 `commitSha` 不动，演进链接指向对应的上游证据。一个目标文件同一时间只安排一个认领者。
+- **新拆解**：按本看板原有 SOP，只新建指定文件。表中 PR、commit 或 release 是起点，不代替直读源码；核验选定提交上每个引用路径与符号，区分源码、发布和复现实测。两类任务都跑 `check:data`、`lint`、`build`，提 PR，不直接推 `main`。
+
+### 已有拆解：补演进记录
+
+| 任务 ID | 状态 | 目标文件（位于 `src/data/teardowns/`） | 核心拆解问题与验收 | 上游证据 |
+| --- | --- | --- | --- | --- |
+| **T-03-E1** | 待认领 · P1 | `codex-subagent.ts` | **子 Agent 的资源授权和并发额度是两条边界。** 对比默认继承、只授一个环境、显式空授权；核对多 Agent V2 配置门控、后续轮次、再派子任务与冷恢复。另说明临时并发下调怎样计入已加载及已预留槽位。 | [环境授权 #66257](https://github.com/openai/codex/pull/66257) · [临时并发 #65897](https://github.com/openai/codex/pull/65897) |
+| **T-04-E1** | 待认领 · P2 | `codex-app-server.ts` | **初始化并发时通知过滤何时生效？** 对照连接注册、初始化和广播的顺序；验证选择过滤的客户端收不到被屏蔽事件，同时未过滤的客户端不受影响。 | [Codex #65730](https://github.com/openai/codex/pull/65730) |
+| **T-06B-E1** | 待认领 · P1 | `opencode-compaction.ts` | **媒体占用怎么算，服务端拒绝后怎么恢复？** 对照内联音视频与直接引用、请求字节与模型 token；分开媒体数量、请求大小、上下文溢出。核对有限重试、先裁请求媒体、压缩降级，以及已存历史不变。 | [媒体估算 #68645](https://github.com/anomalyco/opencode/commit/38432afcdf7a66ad7827cad26cbcf11c8b53ba92) · [超限恢复 #68824](https://github.com/anomalyco/opencode/commit/a0992364c5d033fb7130d35cc92cadebbbd6864c) |
+| **T-06D-E1** | 待认领 · P2 | `opencode-runtime-protocol.ts` | **旧回合收尾、排队消息和后台子任务怎样跨恢复衔接？** 用一条时间线画清何时恢复旧回合、何时消耗新消息、何时等待子任务回报；验收不丢、不重、没有空回报。 | [新输入排队 #67880](https://github.com/anomalyco/opencode/pull/67880) · [后台等待 #68385](https://github.com/anomalyco/opencode/pull/68385) · [收尾期间恢复 #68568](https://github.com/anomalyco/opencode/commit/0d0dd1997bf62a4b77427a44836e28f0811b8bb4) |
+| **T-07-E1** | 待认领 · P2 | `deepseek-compaction.ts` | **压缩检查点和重启续跑如何衔接？** 从实验性续跑入口追到持久化会话，区分自动续跑和确认后续跑；核对保存了什么、恢复后哪些状态会重建、哪些旧接口已弃用。没有源码或测试佐证，不宣称外部副作用恰好执行一次。 | [DeepSeek Harness v0.2.3-alpha.4](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4) |
+| **T-10-E1** | 待认领 · P2 | `openviking-context-db.ts` | **压缩摘要没按预期产出时怎么退？** 核对对工具输出的检查、重试和退避，验证两次失败后走哪条路径、是否可能发完整历史，以及为什么这不是硬 token 上限。 | [OpenViking 压缩降级 #8907](https://github.com/volcengine/OpenViking/commit/104af1ba9ab72870bc58839d2f60210192a7276c) |
+| **T-15-E1** | 待认领 · P2 | `hermes-self-evolution.ts` | **巡检跑了但没发简报，要不要写记忆？** 追静默、空回复和仅含兜底解释的判定，再查三个记忆交接点；对照有实质回复的 cron 和普通会话，不把最终回复判定当成消息送达回执。 | [Hermes 静默任务记忆判定](https://github.com/NousResearch/hermes-agent/commit/624927802491ea34470da4127f9f0de9e3b27e0b) |
+| **T-18-E1** | 待认领 · P2 | `deerflow-superagent.ts` | **异步批处理如何保持父子 Agent 看到同一套 Skill？** 追 Skill 视图版本何时固定，父任务结束后能否继续共享，以及提供方不支持保留视图时如何处理；验收区分 OpenSandbox 已支持与其他提供方未覆盖。 | [DeerFlow #8938](https://github.com/bytedance/deer-flow/commit/79448fc35096cf49acc97427cd42c67fafbc9083) |
+| **T-19-E1** | 待认领 · P2 | `agentteams-collab-os.ts` | **Worker 换容器后，工具如何留住？** 对照容器重建和命名卷复用；验证 CLI/缓存仍在、创建卷失败有 Warning 但启动可继续，以及持久卷没有放宽任务或工具权限。只讲受支持的托管 Docker Worker，不泛化到 Kubernetes。 | [AgentTeams #1800](https://github.com/agentscope-ai/AgentTeams/pull/1800) |
+
+### 新拆解：单独开篇
+
+| 任务 ID | 状态 | 仓库 · 子系统 | 唯一新建文件（位于 `src/data/teardowns/`） | 核心拆解问题与验收 | 上游证据 |
+| --- | --- | --- | --- | --- | --- |
+| **T-21** | 待认领 · P1 | `openai/openai-agents-python` · runtime-protocol | `openai-agents-run-boundaries.ts` | **Agent 调度边界：什么能并行，什么要等检查？** 对照流式下一轮、`Agent.as_tool()` 子 Agent 首次模型调用和普通首轮工具，写清阻塞模式的差异。可把会话持久化的精确 ID 快路径作为第二节：普通批次怎么走快路，部分已保存或更复杂的批次何时回退。 | [输入检查 #6524](https://github.com/openai/openai-agents-python/pull/6524) · [会话保存 #6249](https://github.com/openai/openai-agents-python/commit/a63c6112882b1c6d9bee9a74b057208d6dd10d92) |
+| **T-22** | 待认领 · P2 | `google/adk-python` · compaction / cache | `google-adk-context-cache.ts` | **首跳输入大小和累计用量不能混用。** 用多跳合成用例检验缓存准入取首跳值、指标保留累计值；对照同一运行、内存会话与持久会话重载后可能回退的边界。不把本地估算解释成账单。 | [ADK 缓存估算修正](https://github.com/google/adk-python/commit/4f9780792182156887ad2b3e6dbd4cac73d17073) |
+| **T-23** | 待认领 · P2 | `TelegramMessenger/Dictator` · sandbox / runtime-protocol | `telegram-dictator-host-vm.ts` | **复用 Hermes 时，宿主自己负责哪些边界？** 只拆其原创的 macOS 宿主、Linux VM 和模型代理；画出密钥留在宿主、代理向上游认证的路径，区分宿主权限、VM 隔离与 Hermes 自身运行时。源码能证明的与尚未运行验证的分开写。 | [固定版本 HarnessCore 源码](https://github.com/TelegramMessenger/Dictator/tree/7072a275de4740284926bfccee569442425f2500/Sources/HarnessCore) |
+
+---
+
+## 四、多 AI 并发合并与汰换纪律
+
+1. **一单一条独立分支**（或 `git worktree`）：`git checkout -b teardown/<id>`。新拆解只新增 `src/data/teardowns/<id>.ts`；演进单只改表内对应的已有文件。
 2. **源码真实性红线**：
    - `commitSha` 必须是从真实克隆仓库 `git rev-parse HEAD` 获取的真实 SHA；
    - `sourceFiles` 中每条路径必须在对应 Commit 下真实存在；
