@@ -125,6 +125,24 @@ const teardown: SourceTeardown = {
         '**进程级 `_StuckCallGate` 熔断器**：因为 Python 无法强杀卡死在网络 IO 上的守护线程，外部记忆服务一旦挂起就会不断钉死线程。Hermes 按 `(hermes_home, provider)` 共享熔断状态：超过 `_BACKGROUND_CALL_STALL_S = 30s` 的在途调用计为卡死，达到 `_MAX_STUCK_CALLS = 4` 即关闸熔断，之后每 `60s` 只放 1 个半开探测请求，且全进程在途硬顶 `_MAX_INFLIGHT_CALLS = 16`。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进（T-15-E1）：静默巡检记忆门控（6249278）与 v1.0 第三方记忆提供方迁出至 Labs（#159622）',
+      body: [
+        '在旧版中，定时巡检任务（cron）即便没有任何新发现而以 `[SILENT]`、`NO_REPLY`、空回复或空响应重试耗尽后的兜底解释结束，仍会触发外部记忆提供方的写入钩子，把同一段巡检指令反复塞进记忆库造成噪声污染；此外，随着 v1.0.0 发布，如何界定核心内置记忆与第三方外部记忆插件的维护边界也成为焦点。',
+        '2026-12 上游通过 `6249278`、**Hermes v1.0.0** 与 `#159622` 厘清了这两条边界（源码核验提交 `12be550`）：',
+      ],
+      bullets: [
+        '**静默/空回复/兜底解释判定与三个记忆交接点（`6249278`）：** `MemoryManager` 引入 `self._cron_retention = CronRunRetention()`（见 `tests/agent/test_memory_cron_silent_run.py`），对 `agent_context="cron"` 的定时巡检在**三个记忆交接点**——`sync_turn`（`sync_all`）、`queue_prefetch`（`queue_prefetch_all`）与 `on_session_end`——统一执行门控。当最终回复为 `[SILENT]`（含 `[SILENT] ...`）、`NO_REPLY`、空字符串/纯空白，或仅含 `TurnExplainersMixin._format_turn_completion_explanation("empty_response_exhausted", ...)` 兜底解释时，三个交接点全部跳过、不写入任何记忆。',
+        '**对照有实质回复的 Cron 与普通会话：** 若 cron 产出了实质简报（即便以 `"⚠️ No reply: ..."` 开头但非合成兜底解释），三个交接点仍正常放行；而普通交互会话（`agent_context="primary"`）即使回复 `"[SILENT]"` 也不受该门控限制。需注意：此处判定依据的是**回合最终回复内容**，不等同于外部 IM/通道的真实消息送达回执。',
+        '**v1.0.0 迁移边界：ByteRover / RetainDB 移入 Hermes Labs（`#159622`）：** `plugin-catalog/byterover.yaml` 与 `plugin-catalog/retaindb.yaml` 表明，这两个原内置第三方记忆提供方已迁出核心至 `NousResearch/hermes-labs-plugins`（社区层、实验性质、不再随核心官方维护）。**已有用户**升级时会自动迁移（`"existing users are migrated automatically"`），原有配置与已存记忆数据（如 `$HERMES_HOME/byterover` 知识树或云端同步库）不受破坏；**新用户**则需按需从插件目录自行安装。此举仅将第三方提供方移出核心，**绝不等于移除 Hermes 核心内置记忆**（`MEMORY.md` / `USER.md` / `MemoryManager` 仍在核心完整保留）。',
+      ],
+      callout: {
+        type: 'warning',
+        title: '边界说明',
+        content:
+          '静默巡检门控基于 `CronRunRetention` 与 `test_memory_cron_silent_run.py` 源码核验，判断的是“本轮是否产出可交付实质回复”而非消息通道送达回执；v1.0.0 的提供方迁移仅影响 ByteRover/RetainDB 等第三方插件的打包与维护归属，核心声明式记忆与 Skill 自进化机制保持不变。',
+      },
+    },
   ],
   invariants: [
     '会话运行期修改 `MEMORY.md` / `USER.md` 必须只写磁盘、绝不改动已发送的 System Prompt 快照，保证 Prompt Cache 命中率。',
@@ -150,6 +168,13 @@ const teardown: SourceTeardown = {
       ref: '1bcc045',
       url: 'https://github.com/NousResearch/hermes-agent/commit/1bcc04596f64c18071b0238b5c3d63114ed8beba',
       change: '首次建立 Hermes Agent 自进化记忆与 Skill 闭环源码拆解：覆盖冻结快照、审批锚定、基线安全扫描、SHA-256 审计账本与线程熔断器。',
+    },
+    {
+      date: '2026.12.09',
+      ref: '6249278 / v1.0.0 / #159622',
+      url: 'https://github.com/NousResearch/hermes-agent/commit/624927802491ea34470da4127f9f0de9e3b27e0b',
+      change:
+        '【T-15-E1 演进】`CronRunRetention` 对 `agent_context="cron"` 的静默/空回复/仅含兜底解释巡检在 `sync_turn`、`queue_prefetch`、`on_session_end` 三个交接点全量跳过（不影响有实质回复的 cron 与普通会话，判定依据为回复内容而非送达回执）；v1.0.0 将 ByteRover/RetainDB 移入 Labs 插件目录（已有用户自动迁移保配置与存量记忆，新用户按需安装，核心内置记忆未移除）。',
     },
   ],
   engineeringChecklist: [

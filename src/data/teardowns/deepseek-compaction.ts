@@ -145,6 +145,24 @@ const teardown: SourceTeardown = {
         '**`image/offload` 投影卸载**：`packages/compaction/compaction-image-offload/src/image-offload.ts` 只针对 `user/message` 和 `tool/result`（排除助手生成的图片），按失败请求的消息顺序选出最旧的若干未卸载图片索引，追加 `image/offload` 事件通过 `SessionMessageProjection` 无损替换掉图片载荷。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进（T-07-E1）：`v0.2.3-alpha.4` 实验性重启续跑与压缩检查点衔接',
+      body: [
+        '在旧版中，DeepSeek Harness 虽然通过不可变事件日志和 `compaction/start`–`compaction/end` 检查点保证了单进程内的压缩一致性，但宿主进程重启或崩溃后仍缺乏统一的“受中断会话自动发现与续跑”编排层。',
+        '在 `dsh-v0.2.3-alpha.4`（源码核验提交 `da0d984` / `086c2aa`）中，仓库通过实验插件 `packages/experimental/session-auto-resume`（`@deepseek-ai/dsh-session-auto-resume`）将持久化会话日志、压缩检查点与重启续跑衔接起来：',
+      ],
+      bullets: [
+        '**自动续跑 vs 确认后续跑：** `SessionAutoResume` 在宿主级 `storageDomain`（`autoResumeDomain`）中为每个打开最新 Turn 的普通会话写入运行标记（含可选 `title`，不扫描全量日志），同时记录上一次宿主进程是否达到 `settleMs`（默认 `60_000 ms`）稳定期。若上次宿主已稳定（`settled`），启动时按 `policy`（默认 `"resume"` 自动续跑，受 `concurrency` 默认 `2` 限流）恢复；若上次宿主在稳定前即退出（`unsettled`，如崩溃循环），则切换至 `unsettledPolicy`（默认 `"ask"`），通过 `sessionAutoResume` 远程命名空间向浏览器 `RecoveryCard` 列出候选会话（超出 `selectionLimit` 则整批确认）等待用户决策后再续跑，或设为 `"off"` 直接遗忘。',
+        '**保存了什么 vs 恢复后重建什么：** 持久化事件日志保存完整不可变事件流（包括历史压缩产生的 `replace` 节点与 `compaction/start` / `compaction/end` 括号）；恢复加载时，`Session` 的完整存储日志作为恢复 seed 载入（保留持久 fork 边界 `inheritedEventCount`），而**进程内捕获偏移量（in-process capture offset）不持久化**，同时宿主机专用的 `turnProjection` 在恢复期重新投影以确认最新 Turn 确实处于中断态，仅在 `wasInterrupted` 成立时才发送 `source: "session-auto-resume"` 的续跑消息（若续跑消息未被持久化确认则标记 `SESSION_AUTO_RESUME_UNFLUSHED`）。',
+        '**旧接口弃用边界：** `packages/core/session/src/session.ts` 已对同步历史读取接口标记 `@deprecated`（禁止新代码调用，既有压缩/剪枝插件暂带 `typescript/no-deprecated` 注释延迟迁移），引导新逻辑统一走投影（`sessionProjections`）与异步持久化边界。',
+      ],
+      callout: {
+        type: 'warning',
+        title: '边界与副作用声明',
+        content:
+          '上述结论基于 `da0d984`（`v0.2.3-alpha.4`）源码静态核验。崩溃前已执行的外部工具/网络副作用不受会话日志事务回滚保护，因此重启续跑**不宣称外部副作用恰好执行一次（exactly-once）**；且 `session-auto-resume` 仍位于 `packages/experimental/` 实验命名空间下。',
+      },
+    },
   ],
   invariants: [
     '任何压缩区间绝不包含 `surfaceNodes[0]` 处的 `system/message`，且区间首尾必须满足 `toolPairingBalancedBefore` / `toolPairingBalancedAfter`，保证无悬空 `tool-call` 或孤儿 `tool/result`。',
@@ -170,6 +188,13 @@ const teardown: SourceTeardown = {
       ref: '841f76d',
       url: 'https://github.com/deepseek-ai/deepseek-harness/commit/841f76d3c51966375ebed9b25512ebce4ac02079',
       change: '首次建立 DeepSeek Harness 压缩子系统源码基准拆解：覆盖不可变日志/Surface 遮蔽、括号事务锁、工具配对缓存、模型切换预压缩、Unicode 剪枝与图片卸载。',
+    },
+    {
+      date: '2026.12.09',
+      ref: 'dsh-v0.2.3-alpha.4',
+      url: 'https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4',
+      change:
+        '【T-07-E1 演进】梳理实验性 `session-auto-resume` 续跑与持久化会话/压缩检查点的衔接：按上轮是否过 `settleMs` 区分自动续跑（`policy`）与确认后续跑（`unsettledPolicy="ask"`），恢复时重放完整日志并重建 `turnProjection` 与内存偏移（不宣称外部副作用 exactly-once）；同步标注 `Session` 同步历史读接口 `@deprecated`。',
     },
   ],
   engineeringChecklist: [

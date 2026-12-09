@@ -116,6 +116,25 @@ const teardown: SourceTeardown = {
         '**`execution_done_event` 生命周期栅栏**：即使配置超时提前对外发布了 `TIMED_OUT`，内部的 `execution_done_event` 也必须等到流关闭（超 10 秒记慢告警）、沙箱租约释放、扩展回调（3 秒超时）与并发配额归还全部完成后才打开，杜绝僵尸沙箱泄漏。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进（T-18-E1）：异步批处理的 Skill 视图版本固定与 `ThreadSkillViewPin` 租约（#8938）',
+      body: [
+        '在 `#8760` 引入独立 Skill 视图后，持久异步批处理 Worker（`batch_task`）在构造 `SubagentExecutor` 时没有继承主代理（Lead）的沙箱 Skill 视图，导致每个声明了 Skill 的子任务都尝试新建独立视图；在不支持线程数据挂载的沙箱提供方（如 `OpenSandboxProvider`）上，子任务首次调用沙箱工具即以 `"cannot share the thread workspace"` 失败。',
+        '2026-12 上游合入 `#8938`（提交 `79448fc`）后，批处理任务通过 **Skill 视图版本固定（`ThreadSkillViewPin`）** 实现了受控的父子共享与安全降级：',
+      ],
+      bullets: [
+        '**何时固定 Skill 视图版本：** 主代理提交 `batch_task` 时即将当前的沙箱 Skill 视图及精确的线程视图版本（thread view revision）写入执行规格（execution spec），并由公共 `skill_view` 模块统一供中间件与 Worker 读取，确保两者对 Skill 列表的判定口径一致。',
+        '**父任务结束后仍可安全共享（直到清理栅栏打开）：** 子任务只有在成功持有对应精确视图版本的 `ThreadSkillViewPin` 时，才以 `parent_sandbox_skills` 共享主代理沙箱；即使主任务已结束或子任务触发硬超时提前发布终态，Worker 的 `finally` 与 detached release 路径也不再凭终态立即撤 pin，而是将 pin 移交给等待 `result.execution_done_event` 清理栅栏的 waiter（按 Worker 生命周期节拍轮询，每租期至少 3 次并按剩余时间封顶休眠，超出一整个租期则自然过期），避免流与沙箱还在拆卸时视图已被重建。',
+        '**防陈旧续租与启动前复检：** `ThreadSkillViewPin.refresh()` 在锁内先检查是否已过期再写续约，杜绝卡顿心跳复活已失效 pin（失效即走 pin-loss 取消路径）；Worker 在启动前最后一次租约续期后还会**无 `await` 间隙地复检 pin 活性**，若已失效则自动退回隔离路径并在后台释放旧 pin。',
+        '**提供方覆盖边界（OpenSandbox vs 其他提供方）：** 只有支持保留线程 Skill 视图版本的提供方（目前源码明确覆盖 **OpenSandbox**）才能走共享视图路径；其他未覆盖保留视图能力的提供方，或当线程 Skill 投影已发生变化/pin 失效时，子任务仍保持原有隔离执行路径，不强行共享。',
+      ],
+      callout: {
+        type: 'insight',
+        title: '边界说明',
+        content:
+          '上述机制基于上游提交 `79448fc`（`#8938`）源码与提交记录核验：视图共享依赖精确版本 pin 与支持该能力的沙箱提供方（OpenSandbox），其他提供方不作泛化承诺；若清理耗时超过单次租期，pin 会按 TTL 过期而非无限占住线程视图。',
+      },
+    },
   ],
   invariants: [
     '`bash_executions` 必须按流式 chunk 增量归并，保证子代理内部触发上下文压缩后早期命令执行证据仍完整保留；当 `shell_persistent` 为 `None` 时验收匹配器必须 Fail-Closed。',
@@ -141,6 +160,13 @@ const teardown: SourceTeardown = {
       ref: '830027f',
       url: 'https://github.com/bytedance/deer-flow/commit/830027f1d03d0bd3c107395f21b0f25a3a7253ed',
       change: '首次建立字节跳动 Deer-Flow 2.0 Subagent 执行内核源码拆解：覆盖抗压缩流式证据链、护栏封顶契约、DAG 批依赖与清理栅栏。',
+    },
+    {
+      date: '2026.12.09',
+      ref: '79448fc (#8938)',
+      url: 'https://github.com/bytedance/deer-flow/commit/79448fc35096cf49acc97427cd42c67fafbc9083',
+      change:
+        '【T-18-E1 演进】异步批处理在提交期固定主代理 Skill 视图版本，经 `ThreadSkillViewPin` 在 `OpenSandbox` 上跨父任务结束持续共享至 `execution_done_event` 清理栅栏打开；启动前无 await 复检 pin 活性、防卡顿心跳复活过期 pin，其他未覆盖提供方或 pin 失效时安全回退隔离路径。',
     },
   ],
   engineeringChecklist: [

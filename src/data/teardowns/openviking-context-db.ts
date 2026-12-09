@@ -131,6 +131,24 @@ const teardown: SourceTeardown = {
         '**检索 Fail-Open 降级与 `Budget.paused()`**：`enhance()` 给记忆准备加了严格耗时预算，超时或存储异常时记录 `degrade(metrics, ...)` 并直接转发 `degraded_body`（必要时剥离签名 thinking）；而内部触发压缩摘要时用 `with budget.paused():` 暂停倒计时，防止长摘要误杀记忆准备预算。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进（T-10-E1）：压缩摘要异常降级退避（#8907）与会话提交期记忆目录合并（#8521）',
+      body: [
+        '在 Gateway 透明压缩场景下，模型生成摘要时可能意外发起工具调用、输出不完整或返回空文本；同时，在长期运行的多轮记忆抽取中，实体与偏好目录下容易长出大小写变体或同义重复目录，但在无目录锁并发提交时若盲目迁移卡片又可能覆盖并发修改。',
+        '2026-12 上游合入 `#8907`（`104af1b`）与 `#8521`（`b30a5da`）分别收口了这两条生产边界（源码核验提交 `3dac919`）：',
+      ],
+      bullets: [
+        '**压缩摘要工具输出检查、一次保缓存重试与 60s 退避（`#8907`）：** Chat Completions 与 Responses 摘要请求在携带 `tools` 时将 `tool_choice` 设为 `"none"`（不影响其缓存前缀）；Anthropic 为保住 Prompt Cache 保留客户端 `tool_choice`。若摘要回复仍调了工具，`adapter.summary_text()` 抛 `SummaryError("summary_tool_call")`，`kernel.py` 通过 `adapter.refuse_calls(ask, response, TOOLS_UNAVAILABLE)` 把原回复与拒绝结果追加在原请求之后**再问一次**（延续前缀复用缓存）。若**第二次仍触发工具调用或空摘要/异常**，进入 `compaction_failed()` 记录 `failed_at`、追加 `compaction_failed` 降级标记并透出 `X-OpenViking-Degraded` 响应头；在随后 `BACKOFF_SECONDS`（60 秒）退避窗口内，后续请求直接跳过压缩（记 `compaction_failed = "backoff"`）并**照常发送完整历史**。因此该压缩机制是软优化而非硬 Token 上限——若压缩后仍超阈值（`still_over_threshold`）或退避期透传完整历史，最终硬上下文上限仍由上游模型服务强制把关。',
+        '**会话提交期合并重复记忆目录与写入前快照复验（`#8521`）：** `ExtractLoop` 与 `MemoryUpdater`（`openviking/session/memory/memory_updater.py`）支持在会话提交时对实体/偏好目录发起受控合并与重命名（偏好目录限定仅合并大小写变体），并在真正落盘前执行快照复验。若单张源卡片在抽取与写入之间发生并发变动而未通过校验，`_skip_unverified_directory_replacements()` 仅将该受损源卡片及其受影响目标移出本批删除/迁移集合并**保留原卡片**，同批内其余无关卡片的写入照常继续，避免“一卡冲突拖垮整批提交”。',
+        '**`memory_diff.json` 审计记录区分迁移来源：** `SessionCompressorV3._build_memory_diff()` 与 `_merge_memory_diffs()` 新增 `directory_merges` 字段，并按 `directory_migration` 标记区分普通卡片移动（记入 `updates`）与目录合并迁移（目标记入 `adds`、源记入 `deletes`），保证归档审计精确反映合并轨迹。',
+      ],
+      callout: {
+        type: 'insight',
+        title: '边界说明',
+        content:
+          '`#8907` 的退避降级遵循 Gateway 一贯的 Fail-Open 原则：宁可带 `X-OpenViking-Degraded` 透传完整历史，也不因摘要器故障卡死主会话；`#8521` 明确保持普通卡片写入无目录级大锁，依赖写入前快照复验与单卡跳过兜底并发安全。以上均基于 `104af1b` 与 `b30a5da` 源码与单测核验。',
+      },
+    },
   ],
   invariants: [
     '目录型 URI 的细节上限严格封顶在 `.overview.md`（`tier_text(..., "full")` 对目录返回 `None`），防止误把整个目录子树展开进上下文。',
@@ -156,6 +174,13 @@ const teardown: SourceTeardown = {
       ref: 'ed367d7',
       url: 'https://github.com/volcengine/OpenViking/commit/ed367d762ddb2fed535f58291487a25cf6d68004',
       change: '首次建立字节火山引擎 OpenViking 源码拆解：覆盖四级细节装配、跨轮去重账本、Fail-Closed 密钥封存与保缓存 Gateway 内核。',
+    },
+    {
+      date: '2026.12.09',
+      ref: '104af1b (#8907) / #8521',
+      url: 'https://github.com/volcengine/OpenViking/commit/104af1ba9ab72870bc58839d2f60210192a7276c',
+      change:
+        '【T-10-E1 演进】摘要回复若误调工具先经 `refuse_calls` 保缓存重试一次，二次失败则记 `compaction_failed`（透出 `X-OpenViking-Degraded`）并进入 60s 退避、期间透传完整历史（非硬 token 上限）；会话提交期支持合并重复记忆目录，写入前快照复验若单卡并发变动则经 `_skip_unverified_directory_replacements` 仅跳过该卡保留原件、其余写入继续，并在 `memory_diff.json` 记录 `directory_merges`。',
     },
   ],
   engineeringChecklist: [

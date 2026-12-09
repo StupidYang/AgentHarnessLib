@@ -144,6 +144,24 @@ const teardown: SourceTeardown = {
         '**跨运行模式 `ExtensionUIContext`**：所有扩展调用的 `select` / `confirm` / `input` / `setWidget` / `setWorkingIndicator` 都面向统一接口编程，在交互 TUI、RPC 远程模式和无头 print 模式下自动切换实现，连阻塞状态都通过 `OSC 7501` 终端协议上报。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进（T-09-E1）：Code Mode 按需工具发现与扩展用量入账 `pi.appendUsage()`',
+      body: [
+        '在旧版实现中，运行期工具变更虽然已经通过 `declareToolChanges` 避免回改第 0 条系统消息，但面对大量 MCP Server 或扩展工具时，把全部工具 Schema 直接铺进工具声明或 `mcp_servers` 列表仍然极易撑爆上下文；同时，扩展自己在后台调用子模型或子代理产生的 Token 消耗，缺乏统一入口计入会话统计。',
+        '2026-12 上游通过 `4d1a0f0`（Code Mode 发现机制）与 `49e0b00`（`pi.appendUsage()` 扩展用量入账）补齐了这两块拼图（源码核验提交 `10724db`）：',
+      ],
+      bullets: [
+        '**Code Mode 固定工具描述 + 命名空间索引 + `api()` 按需展开（`4d1a0f0`）：** `codemode` 工具自身描述收窄为固定精简文本，`codemode.inlineBudget` 默认为 `0`，MCP Server 默认暴露级别为 `exposure: "codemode"`（共 `codemode` / `deferred` / `direct` / `hidden` 四档）。可被脚本调用的工具（含延迟工具与已连 MCP Server 摘要）不再全量内联 Schema，而是以「工具名 + 每命名空间一行」汇总到 `codemode` 段落；脚本运行期通过 `api()` / `describeNamespace()` 按需查询细节（`pi.getAllTools()` 补充上报 `outputSchema` 支撑声明渲染）。',
+        '**提示前缀保持 ≠ 实际缓存命中：** 对照两轮相同工具集与第三轮新增工具的行为：前两轮因 `codemode` 描述固定、命名空间集合稳定，提示前缀得以保持不变；第三轮新增工具时，前缀或增量声明才会发生变动。需要明确区分**本地前缀字节稳定**与**服务端实际 KV-Cache 命中**——前者是后者的必要条件，实际命中仍受服务端 TTL、路由与计费策略约束。',
+        '**扩展显式用量入账 `pi.appendUsage()`（`49e0b00`）：** 扩展通过 `pi.appendUsage({ kind, provider, model, usage, note })` 经 `SessionManager.appendUsage()` 追加一条 `UsageEntry`（`type: "usage"`）。该条目挂载在会话树中并按 `(provider, model)` 归属计入会话总计与按模型统计，但明确**不参与 LLM 上下文构建**，既能准确统计子任务/缓存预热开销，又不污染对话历史。',
+      ],
+      callout: {
+        type: 'warning',
+        title: '账本边界',
+        content:
+          '`SessionManager.appendUsage()` 维护的是本地会话账本统计，依赖扩展上报的 `Usage` 字段，不等同于模型服务商最终结算账单；以上结论基于上游 `4d1a0f0`、`49e0b00` 与 `agent-session.ts` / `session-manager.ts` 源码核验。',
+      },
+    },
   ],
   invariants: [
     '`agentLoopContinue()` 强制校验上下文非空且最后一条消息不能是 `assistant` 角色，防止重试续跑时发出非法双连续助手消息被模型拒收。',
@@ -169,6 +187,13 @@ const teardown: SourceTeardown = {
       ref: '17641b3',
       url: 'https://github.com/badlogic/pi-mono/commit/17641b3082a01a55ce03cc9b3096b8aa70a0928a',
       change: '首次建立 Pi (`pi-mono`) 极简内核与扩展系统源码拆解：覆盖双层循环、双队列、动态工具增量声明与 ExtensionRunner 钩子架构。',
+    },
+    {
+      date: '2026.12.09',
+      ref: '4d1a0f0 / 49e0b00',
+      url: 'https://github.com/earendil-works/pi/commit/4d1a0f0fa4e9ecec85faea66b16ece3cda8914f9',
+      change:
+        '【T-09-E1 演进】Code Mode 收窄为固定精简描述（`inlineBudget` 默认 `0`，MCP 默认 `exposure: "codemode"`），仅列出命名空间摘要并由脚本经 `api()` 按需展开，区分前缀保持与实际缓存命中；新增 `pi.appendUsage()` 追加不进入上下文的 `UsageEntry`，将扩展子任务用量计入会话与按模型账本（非服务商账单）。',
     },
   ],
   engineeringChecklist: [
