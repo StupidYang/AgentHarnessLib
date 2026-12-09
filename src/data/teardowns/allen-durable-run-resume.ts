@@ -17,7 +17,7 @@ const teardown: SourceTeardown = {
     'Allen 将 Agent 执行器崩溃恢复做成一套严格的分布式状态机：接手副本夺回过期租约后，调用 `resume_from_store()` 先检查未决副作用（凡存在 `Unknown` 或 `Claimed` 效应即刻 **Fail-Closed 停机等核对**），再按已提交分支尾部的四种形态决定是补跑缺失工具、直接结算终态还是继续下一轮模型调用，全程在每次 `commit_step` 上校验 `OwnerFence` 防脑裂。',
   keyFindings: [
     '**未知外部副作用强制 Fail-Closed（`resume.rs`）**：接手副本在续跑前必须先查 `store.list_unknown_effects()` 与 `store.list_claimed_effects()`；只要当前 `run_id` 还存在哪怕一条结果不明（`Unknown`）或尚在认领中（`Claimed`）的外部效应，立刻返回 `StoreError::Backend` 拒绝自动续跑——明确承认**租约只能防双活写入，绝不能保证外部副作用恰好执行一次**，必须先由外部对账把效应状态落定。',
-    '**已提交分支尾部的四条恢复路径**：(1) 存在 `Unknown`/`Claimed` 效应或分支为空 → 停机报错；(2) 末尾 `AssistantTurn` 带有未闭合的 `ToolCall`（且无未知效应）→ 只补执行缺失的工具调用并继续主循环；(3) 末尾是完整无待调工具的 `AssistantTurn` 且通过 `FinalAnswerCheck` → **零额外模型调用**直接结算 `TurnStopReason::Completed`；(4) 末尾是 `UserMessage` 或 `ToolResult` → 不重复写入触发 `UserMessage`，直接进入下一轮模型调用。',
+    '**已提交分支尾部的四条恢复路径（先查未闭集合，不单看末条类型）**：(1) 存在 `Unknown`/`Claimed` 效应或分支为空 → 停机报错；(2) `trailing_unresolved_tool_calls_with_args()` 非空（包括同一批发起 A、B 两个调用却只提交了 A 的 `ToolResult`、末尾虽是 `ToolResult` 但 B 仍未闭合的场景，且无未知效应）→ 只补执行缺失的 B，不重发 A 也不抢跑下一轮模型；(3) `pending_tool_calls` 为空且末尾实质条目是完整 `AssistantTurn` 并通过 `FinalAnswerCheck` → **零额外模型调用**直接结算 `TurnStopReason::Completed`；(4) `pending_tool_calls` 为空且末尾是 `UserMessage` 或**本批全部 `ToolCall` 均已落盘对应 `ToolResult`** → 不重复写入触发 `UserMessage`，直接进入下一轮模型调用。',
     '**`OwnerFence` 全链路防脑裂 + 8 级确定性 `turn_fsm`**：恢复后完整水合 `model_id`、`thinking_level`、允许工具集、已提交花费/Token 与 `tainted_by_untrusted_input` 污点标记，后台挂起 `spawn_lease_heartbeat`；每次 `commit_step` 与 `finish_run` 都验 `OwnerFence`（被抢占立即返 `StoreError::StaleFence`）；步进决策交由纯函数 `decide_next_step()` 按 8 级严格优先级裁决（取消 > 硬预算 > 超时 > 人工输入 > 首轮空回复重试 > 软停终轮已用 > 授予单次软停总结轮 > 常规推进）。',
   ],
   sourceFiles: [
@@ -25,6 +25,11 @@ const teardown: SourceTeardown = {
       path: 'crates/allen-runtime/src/loop_engine/resume.rs',
       symbol: 'SessionRuntime::resume_from_store / spawn_lease_heartbeat',
       role: '崩溃接管主入口：加载已提交分支与花费、`Unknown`/`Claimed` 效应 Fail-Closed 门禁、状态水合与四路径尾部恢复调度',
+    },
+    {
+      path: 'crates/allen-runtime/src/loop_engine/helpers.rs',
+      symbol: 'trailing_unresolved_tool_calls_with_args / latest_substantive_tail',
+      role: '按批次追踪最新 `AssistantTurn` 中尚未收到对应 `ToolResult` 的缺失 `ToolCall` 集合，防止部分结果落盘时误跳下一轮模型',
     },
     {
       path: 'crates/allen-runtime/src/turn_fsm.rs',
@@ -68,24 +73,24 @@ const teardown: SourceTeardown = {
   <line x1="252" y1="136" x2="292" y2="148" stroke="var(--ok-text)" stroke-width="2" marker-end="url(#al-ok)" />
 
   <!-- Path A: Stop -->
-  <rect x="298" y="56" width="234" height="58" rx="9" fill="var(--warn-bg)" stroke="var(--warn-border)" />
-  <text x="415" y="78" text-anchor="middle" fill="var(--warn-text)" font-size="12" font-weight="800">路径 1：存在 Unknown/Claimed 效应</text>
-  <text x="415" y="98" text-anchor="middle" fill="var(--text-secondary)" font-size="10.5">Fail-Closed 停机等人工/外部对账，绝不盲重放</text>
+  <rect x="294" y="56" width="228" height="58" rx="9" fill="var(--warn-bg)" stroke="var(--warn-border)" />
+  <text x="408" y="78" text-anchor="middle" fill="var(--warn-text)" font-size="12" font-weight="800">路径 1：存在 Unknown/Claimed 效应</text>
+  <text x="408" y="98" text-anchor="middle" fill="var(--text-secondary)" font-size="10.5">Fail-Closed 停机等对账，绝不重发 B</text>
 
   <!-- Path B/C/D: Safe Resume -->
-  <rect x="298" y="124" width="234" height="60" rx="9" fill="var(--ok-bg)" stroke="var(--ok-border)" />
-  <text x="415" y="145" text-anchor="middle" fill="var(--ok-text)" font-size="12" font-weight="800">路径 2–4：零未知效应 → 检查分支尾</text>
-  <text x="415" y="164" text-anchor="middle" fill="var(--text-secondary)" font-size="10.5">按未闭 ToolCall / 完整答复 / 用户消息分流</text>
+  <rect x="294" y="124" width="228" height="60" rx="9" fill="var(--ok-bg)" stroke="var(--ok-border)" />
+  <text x="408" y="145" text-anchor="middle" fill="var(--ok-text)" font-size="12" font-weight="800">路径 2–4：零未知效应 → 算未闭集合</text>
+  <text x="408" y="164" text-anchor="middle" fill="var(--text-secondary)" font-size="10.5">trailing_unresolved_tool_calls_with_args</text>
 
-  <line x1="532" y1="154" x2="566" y2="154" stroke="var(--ok-text)" stroke-width="2" marker-end="url(#al-ok)" />
+  <line x1="522" y1="154" x2="550" y2="154" stroke="var(--ok-text)" stroke-width="2" marker-end="url(#al-ok)" />
 
   <!-- Right: 3 Resume Actions -->
-  <rect x="572" y="56" width="214" height="128" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
-  <text x="679" y="78" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="700">精确续接动作</text>
-  <text x="586" y="100" fill="var(--text-secondary)" font-size="10.5">• 未闭 ToolCall → 仅补跑缺失工具</text>
-  <text x="586" y="120" fill="var(--text-secondary)" font-size="10.5">• 完整答复过终检 → 0 模型调用结算</text>
-  <text x="586" y="140" fill="var(--text-secondary)" font-size="10.5">• User/ToolResult → 直进下轮模型</text>
-  <text x="586" y="162" fill="var(--text-muted)" font-size="10">全步验 OwnerFence (StaleFence)</text>
+  <rect x="556" y="56" width="230" height="128" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+  <text x="671" y="78" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="700">按未闭 ToolCall 集合精确分流</text>
+  <text x="568" y="100" fill="var(--text-secondary)" font-size="10.5">• 未闭非空(如存A缺B) → 仅补跑缺失项</text>
+  <text x="568" y="120" fill="var(--text-secondary)" font-size="10.5">• 未闭空+完整答复过终检 → 0模型结算</text>
+  <text x="568" y="140" fill="var(--text-secondary)" font-size="10.5">• 未闭空(User/本批全齐) → 进下轮模型</text>
+  <text x="568" y="162" fill="var(--text-muted)" font-size="10">全步验 OwnerFence (StaleFence)</text>
 
   <!-- Bottom: 8-Level Deterministic Turn FSM -->
   <rect x="34" y="202" width="752" height="94" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
@@ -103,8 +108,14 @@ const teardown: SourceTeardown = {
       bullets: [
         '**先查效应表，有 `Unknown` / `Claimed` 立刻停机**：恢复第一步加载已提交分支与累计开销后，紧接着查询 `list_unknown_effects()` 与 `list_claimed_effects()`；只要任一列表非空即直接返回 `StoreError::Backend`（Fail-Closed），强制停下来等待外部系统或人工核对结果，绝不把租约吹嘘成外部副作用“恰好执行一次”。',
         '**完整水合防状态漂移**：续跑不仅读回消息历史，还从分支还原最新 `model_id`、`thinking_level`、受限 `allowed_names` 工具白名单、`committed_cost` / `committed_tokens`（同步进外部花费账本），以及 `is_untrusted_tainted_from_branch()` 安全污点标记，防止崩溃重启“洗白”原本被不可信输入污染的会话。',
-        '**四路径尾部精确分流**：零未知效应时检查尾部——有未闭合 `ToolCall` 就只补跑缺失工具；末尾已是完整 `AssistantTurn` 且通过 `FinalAnswerCheck` 就直接结算 `Completed`（不浪费额外模型调用）；末尾是 `UserMessage` 或 `ToolResult` 则直接进入下一轮模型推理，绝不重复写入触发 `UserMessage`。',
+        '**四路径按“未闭集合”而非“末条类型”分流**：零未知效应时，先通过 `helpers.rs::trailing_unresolved_tool_calls_with_args(&state.branch)` 扫描整段分支——遇到非 `Aborted`/`Length` 的 `AssistantTurn` 就登记该批全部 `ToolCall`，遇到每条 `ToolResult { call_id }` 仅 `retain` 消掉对应 `call_id`。因此即使分支最后一条是 `ToolResult`，只要同批仍有未闭合的 `ToolCall`（`pending_tool_calls` 非空），就会把缺失项交给 `run_turn_loop_body()` **先补跑缺失工具**，绝不抢跑下一轮模型；只有 `pending_tool_calls.is_empty()` 时，才进一步区分「完整 `AssistantTurn` 通过 `FinalAnswerCheck` → 零模型调用直接 `Completed`」与「`UserMessage` 尾部或本批全部 `ToolResult` 均已齐备 → 直接进下一轮模型推理（且不重复写入触发 `UserMessage`）」。',
       ],
+      callout: {
+        type: 'practice',
+        title: '典型验收用例：同批调用 A、B 仅落盘 A 的结果',
+        content:
+          '假设上一个 `AssistantTurn` 同批发出工具调用 A 与 B，崩溃前只提交了 A 的 `ToolResult`（分支末尾是 A 的 `ToolResult`）：① **若 B 尚未留下 `Unknown`/`Claimed` 效应**，`trailing_unresolved_tool_calls_with_args()` 返回 `[B]`，续跑只补执行 B，既不重发 A 也不会跳过 B 直接调下一轮模型；② **若 B 的外部操作可能已成功但回执丢失**（效应表留有 `Unknown` 或 `Claimed`），`resume_from_store()` 在第一步门禁即 Fail-Closed 停机报错，绝不重发 B。',
+      },
     },
     {
       heading: '2. `OwnerFence` 防脑裂与 8 级确定性 `turn_fsm`',
@@ -119,6 +130,7 @@ const teardown: SourceTeardown = {
   ],
   invariants: [
     '只要 `list_unknown_effects()` 或 `list_claimed_effects()` 非空，`resume_from_store()` 必须 Fail-Closed 返回错误，绝不自动重放结果不明的外部副作用。',
+    '不能仅凭“末尾一条是 `ToolResult`”就直接进入下一轮模型：必须由 `trailing_unresolved_tool_calls_with_args()` 确认同批全部 `ToolCall` 均已收到对应 `ToolResult`（`pending_tool_calls.is_empty()`），否则仅补执行尚未闭合的缺失调用。',
     '崩溃续跑必须从已提交分支重新水合 `tainted_by_untrusted_input` 污点状态与 `committed_cost`/`committed_tokens`，防止重启绕过安全污点或预算上限。',
     '租约与 `OwnerFence` 只保证存储层写入不脑裂，绝不构成对外部 HTTP/第三方 API 副作用的 Exactly-Once 保证。',
     '软预算上限（`SoftStopForFinalTurn`）最多授予一次 `final_turn: true` 总结回合；进入 `FinalTurnState::AlreadyUsed` 后下一判定必须立刻结算退出。',
@@ -141,6 +153,12 @@ const teardown: SourceTeardown = {
       ref: '31d4671',
       url: 'https://github.com/National-Compute/allen/blob/31d4671ebf9996b51d8d3a9dee386767b7b6d068/crates/allen-runtime/src/loop_engine/resume.rs',
       change: '首次建立 Allen 持久续跑与租约接管源码拆解：覆盖 `Unknown`/`Claimed` 效应 Fail-Closed 门禁、四路径尾部恢复、`OwnerFence` 与 8 级确定性 `turn_fsm`。',
+    },
+    {
+      date: '2026.12.09',
+      ref: '31d4671 (复核修正)',
+      url: 'https://github.com/National-Compute/allen/blob/31d4671ebf9996b51d8d3a9dee386767b7b6d068/crates/allen-runtime/src/loop_engine/helpers.rs#L97-L132',
+      change: '修正正文与架构图对 `ToolResult` 尾部的表述：续跑按 `trailing_unresolved_tool_calls_with_args()` 计算整批未闭集合而非单看末条类型；补充“同批 A、B 仅落盘 A 的结果”双场景验收用例（B 无未知效应则仅补跑 B；B 外部操作结果不明/回执丢失则 Fail-Closed 停机不重发 B）。',
     },
   ],
   engineeringChecklist: [
