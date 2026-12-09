@@ -68,7 +68,7 @@
 
 ## 三、近几日雷达转入待认领（2026-12-05 至 12-08）
 
-只收有明确行为变化、能拿固定版本和测试讲清楚的题。以下均为**待认领**，不改变上面 23 项的已上线状态；上游合入不等于对应版本已发布。编号 `-E1` 为原拆解的演进单，`T-21+` 为独立新拆解。建议先做 **T-03-E1 → T-06B-E1 → T-21**。
+只收有明确行为变化、能拿固定版本和测试讲清楚的题。以下均为**待认领**，不改变上面 23 项的已上线状态；上游合入不等于对应版本已发布。编号 `-E1` 为原拆解的演进单，`T-21+` 为独立新拆解。首批优先 **T-03-E1、T-06B-E1、T-21**。**12 月 9 日补充**：新增 T-01-E1、T-12-E1、T-24。本批先派 **T-12-E1、T-01-E1**；T-06B-E1 和 T-10-E1 已认领则继续由原负责人处理新增验收点。
 
 - **演进单**：独立分支 `teardown/<任务号小写>`，只改该行指定的已有文件，追加 `evolutionLog`。围绕「以前怎样 → 为什么改 → 现在怎样 → 仍有哪些边界」写；旧版正文和原始 `commitSha` 不动，演进链接指向对应的上游证据。一个目标文件同一时间只安排一个认领者。
 - **新拆解**：按本看板原有 SOP，只新建指定文件。表中 PR、commit 或 release 是起点，不代替直读源码；核验选定提交上每个引用路径与符号，区分源码、发布和复现实测。两类任务都跑 `check:data`、`lint`、`build`，提 PR，不直接推 `main`。
@@ -77,12 +77,14 @@
 
 | 任务 ID | 状态 | 目标文件（位于 `src/data/teardowns/`） | 核心拆解问题与验收 | 上游证据 |
 | --- | --- | --- | --- | --- |
+| **T-01-E1** | 待认领 · P1 | `codex-compaction.ts` | **强制压缩遇到断网时，哪些能等、哪些必须停？** 对照本地压缩、前台远端压缩和回合后的远端压缩：前台复用模型请求重试，回合后仍有每种传输最多两次重试的上限。用短暂断线、WebSocket 转 HTTP、等待期间取消三种场景说明重试预算及原始输入如何保留。 | [Codex #66419](https://github.com/openai/codex/pull/66419) |
 | **T-03-E1** | 待认领 · P1 | `codex-subagent.ts` | **子 Agent 的资源授权和并发额度是两条边界。** 对比默认继承、只授一个环境、显式空授权；核对多 Agent V2 配置门控、后续轮次、再派子任务与冷恢复。另说明临时并发下调怎样计入已加载及已预留槽位。 | [环境授权 #66257](https://github.com/openai/codex/pull/66257) · [临时并发 #65897](https://github.com/openai/codex/pull/65897) |
 | **T-04-E1** | 待认领 · P2 | `codex-app-server.ts` | **初始化并发时通知过滤何时生效？** 对照连接注册、初始化和广播的顺序；验证选择过滤的客户端收不到被屏蔽事件，同时未过滤的客户端不受影响。 | [Codex #65730](https://github.com/openai/codex/pull/65730) |
-| **T-06B-E1** | 待认领 · P1 | `opencode-compaction.ts` | **媒体占用怎么算，服务端拒绝后怎么恢复？** 对照内联音视频与直接引用、请求字节与模型 token；分开媒体数量、请求大小、上下文溢出。核对有限重试、先裁请求媒体、压缩降级，以及已存历史不变。 | [媒体估算 #68645](https://github.com/anomalyco/opencode/commit/38432afcdf7a66ad7827cad26cbcf11c8b53ba92) · [超限恢复 #68824](https://github.com/anomalyco/opencode/commit/a0992364c5d033fb7130d35cc92cadebbbd6864c) |
+| **T-06B-E1** | 待认领 · P1 | `opencode-compaction.ts` | **媒体占用怎么算，服务端拒绝后怎么恢复？** 对照内联音视频与直接引用、请求字节与模型 token；分开媒体数量、请求大小、上下文溢出。核对有限重试、先裁请求媒体、压缩降级，以及已存历史不变。用新增实验接口对照用量估算与请求内容索引；说明索引不等于完整请求录包，估算不等于服务端计费。 | [媒体估算 #68645](https://github.com/anomalyco/opencode/commit/38432afcdf7a66ad7827cad26cbcf11c8b53ba92) · [超限恢复 #68824](https://github.com/anomalyco/opencode/commit/a0992364c5d033fb7130d35cc92cadebbbd6864c) · [上下文只读接口 #68429](https://github.com/anomalyco/opencode/pull/68429) |
 | **T-06D-E1** | 待认领 · P2 | `opencode-runtime-protocol.ts` | **旧回合收尾、排队消息和后台子任务怎样跨恢复衔接？** 用一条时间线画清何时恢复旧回合、何时消耗新消息、何时等待子任务回报；验收不丢、不重、没有空回报。 | [新输入排队 #67880](https://github.com/anomalyco/opencode/pull/67880) · [后台等待 #68385](https://github.com/anomalyco/opencode/pull/68385) · [收尾期间恢复 #68568](https://github.com/anomalyco/opencode/commit/0d0dd1997bf62a4b77427a44836e28f0811b8bb4) |
 | **T-07-E1** | 待认领 · P2 | `deepseek-compaction.ts` | **压缩检查点和重启续跑如何衔接？** 从实验性续跑入口追到持久化会话，区分自动续跑和确认后续跑；核对保存了什么、恢复后哪些状态会重建、哪些旧接口已弃用。没有源码或测试佐证，不宣称外部副作用恰好执行一次。 | [DeepSeek Harness v0.2.3-alpha.4](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4) |
-| **T-10-E1** | 待认领 · P2 | `openviking-context-db.ts` | **压缩摘要没按预期产出时怎么退？** 核对对工具输出的检查、重试和退避，验证两次失败后走哪条路径、是否可能发完整历史，以及为什么这不是硬 token 上限。 | [OpenViking 压缩降级 #8907](https://github.com/volcengine/OpenViking/commit/104af1ba9ab72870bc58839d2f60210192a7276c) |
+| **T-10-E1** | 待认领 · P2 | `openviking-context-db.ts` | **压缩摘要没按预期产出时怎么退？** 核对对工具输出的检查、重试和退避，验证两次失败后走哪条路径、是否可能发完整历史，以及为什么这不是硬 token 上限。另加独立小节：会话提交时合并重复记忆目录，核对写入前快照复验；模拟一张卡片并发变动、其余写入继续，检查保留结果和 `memory_diff.json` 记录。 | [OpenViking 压缩降级 #8907](https://github.com/volcengine/OpenViking/commit/104af1ba9ab72870bc58839d2f60210192a7276c) · [记忆目录合并 #8521](https://github.com/volcengine/OpenViking/pull/8521) |
+| **T-12-E1** | 待认领 · P1 | `graphiti-bitemporal.ts` | **Graphiti 1.0 RC 的组作用域怎么迁移？** 对照 0.32.x 与 RC：写入/按 UUID 读取需指定 `group_id`，列表和搜索需非空 `group_ids`；核对节点、边的新接口及查询过滤是否下推。用双组数据分别验证单组、多组及空输入；已有双时间轴正文保留，区分 RC 合入和正式发布。 | [Graphiti 1.0 RC #2305](https://github.com/getzep/graphiti/pull/2305) · [RC 迁移说明](https://github.com/getzep/graphiti/blob/73499b82056de97cb3359e1bd84c98696c7ef39b/MIGRATION.md) |
 | **T-15-E1** | 待认领 · P2 | `hermes-self-evolution.ts` | **巡检跑了但没发简报，要不要写记忆？** 追静默、空回复和仅含兜底解释的判定，再查三个记忆交接点；对照有实质回复的 cron 和普通会话，不把最终回复判定当成消息送达回执。 | [Hermes 静默任务记忆判定](https://github.com/NousResearch/hermes-agent/commit/624927802491ea34470da4127f9f0de9e3b27e0b) |
 | **T-18-E1** | 待认领 · P2 | `deerflow-superagent.ts` | **异步批处理如何保持父子 Agent 看到同一套 Skill？** 追 Skill 视图版本何时固定，父任务结束后能否继续共享，以及提供方不支持保留视图时如何处理；验收区分 OpenSandbox 已支持与其他提供方未覆盖。 | [DeerFlow #8938](https://github.com/bytedance/deer-flow/commit/79448fc35096cf49acc97427cd42c67fafbc9083) |
 | **T-19-E1** | 待认领 · P2 | `agentteams-collab-os.ts` | **Worker 换容器后，工具如何留住？** 对照容器重建和命名卷复用；验证 CLI/缓存仍在、创建卷失败有 Warning 但启动可继续，以及持久卷没有放宽任务或工具权限。只讲受支持的托管 Docker Worker，不泛化到 Kubernetes。 | [AgentTeams #1800](https://github.com/agentscope-ai/AgentTeams/pull/1800) |
@@ -94,6 +96,7 @@
 | **T-21** | 待认领 · P1 | `openai/openai-agents-python` · runtime-protocol | `openai-agents-run-boundaries.ts` | **Agent 调度边界：什么能并行，什么要等检查？** 对照流式下一轮、`Agent.as_tool()` 子 Agent 首次模型调用和普通首轮工具，写清阻塞模式的差异。可把会话持久化的精确 ID 快路径作为第二节：普通批次怎么走快路，部分已保存或更复杂的批次何时回退。 | [输入检查 #6524](https://github.com/openai/openai-agents-python/pull/6524) · [会话保存 #6249](https://github.com/openai/openai-agents-python/commit/a63c6112882b1c6d9bee9a74b057208d6dd10d92) |
 | **T-22** | 待认领 · P2 | `google/adk-python` · compaction / cache | `google-adk-context-cache.ts` | **首跳输入大小和累计用量不能混用。** 用多跳合成用例检验缓存准入取首跳值、指标保留累计值；对照同一运行、内存会话与持久会话重载后可能回退的边界。不把本地估算解释成账单。 | [ADK 缓存估算修正](https://github.com/google/adk-python/commit/4f9780792182156887ad2b3e6dbd4cac73d17073) |
 | **T-23** | 待认领 · P2 | `TelegramMessenger/Dictator` · sandbox / runtime-protocol | `telegram-dictator-host-vm.ts` | **复用 Hermes 时，宿主自己负责哪些边界？** 只拆其原创的 macOS 宿主、Linux VM 和模型代理；画出密钥留在宿主、代理向上游认证的路径，区分宿主权限、VM 隔离与 Hermes 自身运行时。源码能证明的与尚未运行验证的分开写。 | [固定版本 HarnessCore 源码](https://github.com/TelegramMessenger/Dictator/tree/7072a275de4740284926bfccee569442425f2500/Sources/HarnessCore) |
+| **T-24** | 待认领 · P2 | `National-Compute/allen` · runtime-protocol | `allen-durable-run-resume.ts` | **执行器崩了，接手的人凭什么续跑？** 从租约接手、已提交会话到 `resume_from_store`，对照用户消息已保存、工具有未完成项、外部操作结果不明、末尾已有最终答复四条路径。标明什么会停下来等核对、什么可继续；不要把租约当外部副作用恰好执行一次的保证。 | [固定版本恢复入口](https://github.com/National-Compute/allen/blob/31d4671ebf9996b51d8d3a9dee386767b7b6d068/crates/allen-runtime/src/loop_engine/resume.rs) |
 
 ---
 
