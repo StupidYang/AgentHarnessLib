@@ -132,6 +132,24 @@ const teardown: SourceTeardown = {
         '**有界队列 + 单次懒编码 + 扩展隔离**：`EventFeed` 给每个 SSE 订阅者分配 `SubscriberCapacity = 4_096` 的 `Queue.dropping`。推送事件时先过滤订阅 `types`，只对首个命中的订阅者执行一次 `JSON.stringify` 并复用给其余订阅者；若某个慢客户端队列满载，`offer()` 立即将其移出 `subscribers` 并以 `SubscriberOverflowError` 终止该连接；外部 `Extension` 各自运行在 `Scope.fork(scope)` 子作用域内，扩展报错或编码失败绝不拖垮主事件流。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进（T-06D-E1）：旧回合收尾、排队消息与后台子任务的跨恢复时间线',
+      body: [
+        '在进程重启或用户中断与新消息并发到达的边缘窗口，最容易出现三类故障：旧回合收尾期间崩溃后重复消费或丢失新输入、排队消息抢在未完结旧回合之前执行、以及后台子任务在父会话收尾瞬间产生空回报或漏回报。',
+        '2026-12 上游通过 `#67880`（新输入排队）、`#68385`（后台等待）与 `#68568`（`0d0dd19`，收尾期间恢复）在 `execution.ts`、`run-coordinator.ts` 与 `inbox.ts` 上收拢为一条清晰的跨恢复时间线（源码核验提交 `491b0b8`）：',
+      ],
+      bullets: [
+        '**阶段 1 · 崩溃/重启恢复旧回合：** 服务关闭（`outcome.reason === "shutdown"`）触发 `settled` 时，刻意调用 `subagentReport.clear(sessionID)` 并**保留**会话 claim 与运行中的 `Job` 记录，不误标取消；重启后以 `continued: true`（`{ _tag: "Continue", step: 1 }`）先接续未完结的旧回合，而不是直接切到新排队消息。',
+        '**阶段 2 · 门铃交接与消耗排队新消息：** `run-coordinator.ts::settle()` 在当前执行退出瞬间检查 `execution.pendingWake`——若旧回合运行或收尾清理期间有新输入入队，立刻 `start(key, false, execution.pendingWake)` 启动后继执行。用户中断带 `{ resume: true }` 时，通过 `SessionInbox.boundary(db, sessionID, "control")` 仅唤醒 `steer` / `control` 项，排队中的下一轮 `input` 保持停泊直到回合真正空闲，保证不丢不重。',
+        '**阶段 3 · 等待后台子任务与原子回报：** `execution.ts::settled` 对非 shutdown 终态先执行 `subagentReport.prepare(sessionID, outcome)`（声明 Job generation 并写 Outbox），再通过 `publishTerminal(bus, sessionID, outcome, settlement.commit)` 在单次事务内原子发布终态与落库，随后 best-effort 投递 `settlement.deliver`；若投递前崩溃，保留的 Outbox 标记在下一次重启时恢复重投，且因 `startedSeq` 与 `boundGeneration` 绑定了真实执行周期，避免产生无内容的空回报。',
+      ],
+      callout: {
+        type: 'practice',
+        title: '边界与核验范围',
+        content:
+          '上述时间线基于 `packages/core/src/session/execution.ts`、`run-coordinator.ts` 与 `inbox.ts` 源码静态核验：跨重启恢复依赖 SQLite 持久化的 claim、Job 与 Outbox 标记；若外部工具已产生不可逆副作用，重启接续不提供“外部副作用恰好执行一次”的分布式事务保证。',
+      },
+    },
   ],
   invariants: [
     '`SessionRunCoordinator` 对任意 `sessionID` 严格维持单活跃 Fiber 不变量；`draining` 快照显式排除 `stopping` 和 `owner === undefined` 的结算窗口期。',
@@ -157,6 +175,13 @@ const teardown: SourceTeardown = {
       ref: 'd916b9a',
       url: 'https://github.com/anomalyco/opencode/commit/d916b9a71b96bc1228586c0efe189ced59dc0bfe',
       change: '首次建立 OpenCode 运行时内核与事件协议源码拆解：覆盖 Doorbell 协调器、三级收件箱、事务性 Bus 与背压 SSE EventFeed。',
+    },
+    {
+      date: '2026.12.09',
+      ref: 'PR #67880 / #68385 / 0d0dd19',
+      url: 'https://github.com/anomalyco/opencode/commit/0d0dd1997bf62a4b77427a44836e28f0811b8bb4',
+      change:
+        '【T-06D-E1 演进】厘清旧回合收尾、排队新输入与后台子任务回报的跨恢复时间线：shutdown 保留 claim/Job 供重启优先 `Continue` 恢复旧回合，`settle()` 按 `pendingWake` 门铃与 `SessionInbox.boundary` 隔离 steer/control 与 queued input，`subagentReport.prepare` + 事务 `publishTerminal` 保证回报不丢、不重、无空回报。',
     },
   ],
   engineeringChecklist: [

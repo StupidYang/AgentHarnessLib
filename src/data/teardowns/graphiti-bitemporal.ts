@@ -129,6 +129,24 @@ const teardown: SourceTeardown = {
         '**多图后端操作抽象**：`Edge` 与检索层优先委托给 `driver.graph_operations_interface`，透明适配 Neo4j、FalkorDB 与 Amazon Neptune，并保留标准 Cypher 回退路径。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进（T-12-E1）：Graphiti 1.0 RC 强制组作用域与 Namespace 接口迁移',
+      body: [
+        '在 0.32.x 及之前版本中，Graphiti 允许不传 `group_id`（自动回退到空字符串 `""` 或 FalkorDB 的 `"_"` 默认图），并且按 UUID 读/删节点与边时直接挂载在 `EntityNode.get_by_uuid()` / `EntityEdge.delete()` 等模型类静态方法上，容易在多租户/多 Agent 共享图库时意外跨组越权读取或污染默认组。',
+        '2026-12 合入 `main` 的 **Graphiti 1.0.0rc1**（PR `#2305`，提交 `73499b8`，详见上游 `MIGRATION.md`）彻底收紧了组作用域契约（原双时间轴语义保持不变）：',
+      ],
+      bullets: [
+        '**强制显式 `group_id` 与非空 `group_ids`：** 移除 `get_default_group_id()` 及默认组回退。所有写入与按 UUID 读/删操作必须传入非空 `group_id: str`（仅允许 ASCII 字母、数字、`-`、`_`，否则抛 `GroupIdValidationError`）；所有列表与检索接口（`search`、`search_`、`retrieve_episodes` 等）必须传入非空 `group_ids: list[str]`（空列表或含非法字符直接拒绝）。按 UUID 写/读前还会经 `driver.graph_ops.get_group_ids_by_uuid()` 核对存储记录的组归属，跨组访问直接抛 `GroupIdValidationError`。',
+        '**数据库操作迁出模型类至 Namespace：** `Node` / `Edge` 模型退回纯数据结构，持久化 CRUD 统一迁移到 `graphiti.nodes.*`（`NodeNamespace`）和 `graphiti.edges.*`（`EdgeNamespace`），由实例统一持有 `driver` 与 `embedder`。',
+        '**查询过滤下推与多图库差异：** 单组/多组过滤条件直接下推到图查询；在多图隔离架构的 FalkorDB 上，`@handle_multiple_group_ids` 装饰器对多组查询按 `group_id` 拆分成单图并发执行再合并结果，且历史 `"_"` 记录路由至 `default_db`。Neo4j / Neptune 升级前必须先将 0.x 遗留的 `group_id = ""` 数据迁移至显式组 ID。',
+      ],
+      callout: {
+        type: 'warning',
+        title: 'RC 合入 ≠ 1.0 GA 正式发布',
+        content:
+          '本次核验基于合入 `main` 的 `1.0.0rc1`（`73499b8`）源码与 `MIGRATION.md`，尚未等同于 1.0.0 GA 正式版；上游明确 `0.32.x` 分支仅维护安全 CVE 补丁。若线上使用双组数据（如 `tenant_a` / `tenant_b`）迁移验证，需分别覆盖单组精确命中、多组合并检索与空 `group_ids=[]` 拒绝三条路径。',
+      },
+    },
   ],
   invariants: [
     '`_apply_temporal_invalidation()` 的所有比较都依赖已解析并经 `ensure_utc` 归一化的日期，调用方必须先完成时间戳抽取与将来时归一化。',
@@ -154,6 +172,13 @@ const teardown: SourceTeardown = {
       ref: '736cc2a',
       url: 'https://github.com/getzep/graphiti/commit/736cc2a1bf96a375242c94d2642b5ecb1b1fe1e2',
       change: '首次建立 Graphiti 双时间轴知识图谱源码拆解：覆盖双向乱序失效、将来时/截止日期正则归一化与四作用域混合检索。',
+    },
+    {
+      date: '2026.12.09',
+      ref: '1.0.0rc1 (#2305)',
+      url: 'https://github.com/getzep/graphiti/pull/2305',
+      change:
+        '【T-12-E1 演进】Graphiti 1.0 RC 取消默认空组，强制写入/按 UUID 读写传合法 `group_id`、列表与搜索传非空 `group_ids`（非法/跨组抛 `GroupIdValidationError`）；CRUD 从模型类迁移到 `graphiti.nodes.*` / `graphiti.edges.*` 命名空间，过滤条件按图库下推（FalkorDB 多组经 `handle_multiple_group_ids` 按图并发合并）。注：此为合入 `main` 的 RC 版本，非 1.0 GA。',
     },
   ],
   engineeringChecklist: [

@@ -150,6 +150,24 @@ const teardown: SourceTeardown = {
         '在真正超窗的兜底函数 `trim_function_call_history_to_fit_context_window` 中，还有两处老道细节：一是累加 Token 时专门使用 `i128`（源码注释指出，普通估算器的 `i64` 饱和加法可能会掩盖真实溢出，导致删掉一项后估算值仍不准确）；二是通过 `compact_retained_tool_outputs.rs` 检查元数据 `retain_across_windows.unwrap_or(client_authored)`，显式跳过需要跨窗口常驻的客户端保留输出。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进（T-01-E1）：强制压缩断网重试、后台开关门控与历史音频总量裁剪',
+      body: [
+        '此前版本中，强制压缩路径在遇到瞬时断网或上游拒绝历史音频总量时，重试语义与主模型采样链路并不对齐：前台远端压缩若中途断线容易直接失败，后台异步压缩在线程关闭自动压缩后仍存在启动/等待边界，且历史音频超限时容易与网络重试预算混在一起。',
+        '在 2026-12 上游演进（`#66419`、`#65473`、`#66469`，源码核验提交 `9290ff0`）中，Codex 把压缩重试与取消边界拆得极为清晰：',
+      ],
+      bullets: [
+        '**前台远端压缩 vs 回合后压缩 vs 本地压缩：** 前台远端压缩（`compact_remote_v2.rs::run_remote_compaction_request_v2`）改为复用与普通模型采样一致的 `ResponsesStreamRetryState` + `handle_response_stream_error` 状态机，支持短暂断线重试与 WebSocket 失败自动回退 HTTP，同时通过 `.or_cancel(cancellation)` 在等待退避期间响应用户/回合取消，且原始 `prompt.input` 仅临时压入 `ResponseItem::CompactionTrigger {}` 并在失败回退时立刻 `pop()`，确保原始输入不被污染；回合后（Background/post-turn）远端压缩仍受限于更克制的传输重试上限（每种传输最多两次重试），防止后台投机任务无限占用连接；本地压缩则走独立摘要生成调用。',
+        '**关闭自动压缩后的后台门控（`#65473`）：** `session/async_compaction.rs::enabled()` 显式校验 `sess.allows_auto_compaction()`（与 `Feature::AsyncCompaction`、`AsyncCompactionRootOnly`、`!Feature::TokenBudget` 共同组成门控）。当线程关闭自动压缩后，既不再发起新的投机后台压缩请求，也不会在检查点等待遗留的后台候选结果。',
+        '**历史音频总量被拒的独立裁剪循环（`#66469`）：** `compact_remote_v2_attempt.rs` 在网络重试外层维护独立的 `audio_retries` 计数与 `retried_file` 标记。当上游返回 `compact_audio::combined_limit(error.details())` 时，调用 `compact_audio::retry_compaction` 按音频预算（`MAX_HYDRATED_AUDIO_BYTES = 64 MiB`）裁剪并保留引用转写，同时执行 `client.discard_websocket_continuation("audio_retry")` 丢弃旧 WS 续传态；这与网络流断线重试完全分账，且裁剪结果通过正常压缩检查点（`prompt_input` / `prompt_input_metadata`）持久化以支持跨检查点恢复。',
+      ],
+      callout: {
+        type: 'warning',
+        title: '边界与核验范围',
+        content:
+          '上述行为均基于上游 `main` 源码（`compact_remote_v2.rs`、`compact_remote_v2_attempt.rs`、`compact_audio.rs`、`session/async_compaction.rs`）静态核验，不等同于已全量发布或线网实测结果；若文件在 preflight 后消失（`rejected_file_id`），最多给予一次文件级回退重试（`retried_file = true`），避免在缺失音频文件上死循环。',
+      },
+    },
   ],
   invariants: [
     '前台未建立 `turn_state` 时禁止在 `PreTurn` 阶段抢跑启动后台压缩（`async_compaction.rs`），确保后端先完成模型固定（model pin）。',
@@ -205,6 +223,13 @@ let (window_number, window_ids) = state.advance_auto_compact_window();`,
       ref: 'ec746e0',
       url: 'https://github.com/openai/codex/commit/ec746e0366ab26dae37f3a24d46fc081238e4c05',
       change: '首次建立基准源码拆解：覆盖本地压缩、远端 V2 压缩、投机式异步预压缩、原子前缀替换与 Token-Budget 零摘要换窗。',
+    },
+    {
+      date: '2026.12.09',
+      ref: 'PR #66419 / #65473 / #66469',
+      url: 'https://github.com/openai/codex/pull/66419',
+      change:
+        '【T-01-E1 演进】前台远端压缩复用 `ResponsesStreamRetryState` + `handle_response_stream_error`（支持断线重试、WebSocket 转 HTTP 与退避期取消），回合后压缩保持每种传输最多两次重试上限；`async_compaction::enabled()` 增加 `sess.allows_auto_compaction()` 门控；历史音频总量超限走独立 `audio_retries` + `compact_audio::retry_compaction` 裁剪并跨检查点恢复，与断网重试分账。',
     },
   ],
   engineeringChecklist: [

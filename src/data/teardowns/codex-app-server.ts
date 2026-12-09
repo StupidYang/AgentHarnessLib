@@ -125,6 +125,24 @@ const teardown: SourceTeardown = {
         '多端客户端（CLI、VS Code、Desktop、Web）往往版本参差不齐。`codex-app-server-protocol` 以 Rust 结构体为单一事实源，自动派生 `JsonSchema` 与 TypeScript 类型（`TS`）；针对灰度新特性，用 `experimental_reason_expr!` 宏实现方法级与参数字段级（`inspect_params: true`）门控，并在 `transport.rs` 的 `should_skip_notification_for_connection` 中自动过滤未开启实验开关或客户端已通过 `opted_out_notification_methods` 显式退订的通知，避免旧版客户端被未知事件撑爆或报错。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进（T-04-E1）：初始化并发下的通知过滤时序与独立审批句柄',
+      body: [
+        '在多客户端并发接入或同一回合触发多条并行审批时，此前存在两类微妙竞态：一是连接刚建立尚未完成 `initialize` 握手就提前收到广播，导致 `opted_out_notification_methods` 尚未生效却已漏发被屏蔽事件；二是同一回合内出现两条并行审批时，若审批状态只按回合或宽松键关联，客户端反序答复或服务端撤回后重连容易产生串投或重放。',
+        '2026-12 上游演进（`#65730` 通知过滤初始化时序、`#66206` 独立审批句柄，源码核验提交 `9290ff0`）从连接状态机和回调表两处收口：',
+      ],
+      bullets: [
+        '**先初始化策略、再激活连接注册（`#65730`）：** `message_processor.rs` 明确约束 `/// Only a successful initialize starts connection registration.` —— `ConnectionState::initialize()` 通过 `OnceLock` 一次性写入 `InitializedConnectionSessionState`（含通知过滤与策略），直到 `initialize` 成功并调用 `connection_initialized()` 后才把该连接纳入广播目标。因此选择退订的客户端绝不会在并发广播窗口内收到被屏蔽事件，而其他未过滤的已注册客户端照常接收，互不干扰。',
+        '**按独立 `RequestId` 交付与撤回（`#66206`）：** `OutgoingMessageSender` 为每条服务端反向审批请求分配唯一 `RequestId` 并在 `request_id_to_callback: Mutex<HashMap<RequestId, PendingCallbackEntry>>` 中维护独立句柄与 `human_approval_recipients` 路由集合。同一回合内两条并行审批各自持有独立句柄：客户端反序答复时按精确 `request_id` 取出并移除对应回调，不会投递给另一条。',
+        '**撤回与回合切换不重放：** 调用 `withdraw_prompt(&request_id)` 会原子 `take_request_callback` 摘除回调并上报 `track_server_request_aborted`；`resolve_server_request` 额外广播 `ServerRequestResolvedNotification`；回合状态切换时 `abort_pending_server_requests()` 统一取消该线程未决请求。因此已撤回或已结算的审批在客户端重连回放（`replay_connections`）时不会再被重放。',
+      ],
+      callout: {
+        type: 'warning',
+        title: '边界说明',
+        content:
+          '该演进依赖 `app-server` 的单次 `initialize` 协议契约与客户端按原 `request_id` 回传响应；若在 `withdraw_prompt` 与客户端回包之间发生微秒级并发竞争，先拿到 `request_id_to_callback` 锁的一方胜出，分析归约器保证同一次审查仅关闭一次。以上基于上游 `main` 源码静态核验。',
+      },
+    },
   ],
   invariants: [
     '同一连接上的请求必须携带 `(ConnectionId, RequestId)` 组合键（`ConnectionRequestId`），防止多客户端复用相同自增 ID 导致响应串线。',
@@ -155,6 +173,13 @@ const teardown: SourceTeardown = {
       ref: 'ec746e0',
       url: 'https://github.com/openai/codex/commit/ec746e0366ab26dae37f3a24d46fc081238e4c05',
       change: '基准拆解：记录多传输接入、细粒度 `ClientRequestSerializationScope`、双通道防阻塞与字段级实验 API 门控。',
+    },
+    {
+      date: '2026.12.09',
+      ref: 'PR #65730 / #66206',
+      url: 'https://github.com/openai/codex/pull/65730',
+      change:
+        '【T-04-E1 演进】确保仅在 `initialize` 成功固化通知过滤策略后才注册连接参与广播（避免初始化并发窗口漏发被屏蔽事件，且不影响未过滤客户端）；并行审批按独立 `RequestId` 句柄绑定回调，反序答复不串投，撤回/解决后重连不重放。',
     },
   ],
   engineeringChecklist: [

@@ -136,6 +136,24 @@ const teardown: SourceTeardown = {
         '**字素边界安全落盘**：`packages/core/src/tool-output.ts` 对每条工具返回实施 `MAX_LINES = 2,000` 与 `MAX_BYTES = 50 KiB` 双上限，取先到达者截断。`byteBoundary()` 先用 `TextEncoder.encodeInto` 找不拆码点的字节边界，再针对非 ASCII 字符用 `Intl.Segmenter(..., { granularity: "grapheme" })` 回退到完整字素簇起点，同时避免劈开 `\r\n`；全文落盘至 `tool_<id>` 并返回 `[showing lines 1-N of M; full output saved to ...]`。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进（T-06B-E1）：内联媒体估算、服务端三类超限恢复与只读上下文索引',
+      body: [
+        '此前版本在多模态（特别是内联音视频）进入长会话时存在两个盲区：一是缺乏对内联 Base64 音视频的 token 估算，容易在真正发往模型时才被服务端以媒体数量或请求体积拒收；二是缺少只读诊断视图来对照本地估算与即将发送的请求组成。',
+        '2026-12 上游合入 `#68645`（`38432af`）、`#68824`（`a099236`）与 `#68429`（源码核验提交 `491b0b8`）后，形成了完整的估算—恢复—观测闭环：',
+      ],
+      bullets: [
+        '**内联音视频 vs 直接引用、请求字节 vs 模型 Token（`#68645`）：** `compaction.ts` 为内联 Base64 载荷新增 `VIDEO_BASE64_PER_TOKEN = 500` 与 `AUDIO_BASE64_PER_TOKEN = 650` 启发式换算，区分内联字节流与直接引用；将本地字节/字符估算与服务端实际模型 token 预算解耦。',
+        '**三类服务端拒绝分流恢复（`#68824`）：** `deliver()` 在捕获 `AIError` 后明确拆开 `cause.details.kind === "media-limit"`（媒体数量/媒体上限）、`"payload-too-large"`（请求体字节超限）与 `"context-overflow"`（上下文窗口溢出）三条分支。遇到 `media-limit` 或 `payload-too-large` 且尚未降为纯文本时，优先置 `asText = true` 仅对**本次出站请求**剥离媒体重发，不触碰已持久化的会话历史；若仍 `payload-too-large` 或触发 `context-overflow`，则按有限步数 `SHRINK_STEPS` 逐级缩小 `target` 并走 `flattenAndDropOldest` 降解，步数耗尽后显式返回 `compaction.failed`，杜绝无限重试。',
+        '**实验性上下文只读接口（`#68429`）：** 通过 `SessionContextUsage`（`session/context-usage.ts` 及 `api/session/context.md`）暴露只读用量估算与请求内容索引，便于排查系统提示、工具快照、历史消息与附件各自的占比。',
+      ],
+      callout: {
+        type: 'warning',
+        title: '观测边界：索引 ≠ 完整请求录包，估算 ≠ 服务端计费',
+        content:
+          '只读上下文接口返回的是结构化请求内容索引与启发式估算值，不包含上游 HTTP 线网级完整请求录包，也不能直接等同于模型服务商账单 token；且出站请求级的媒体剥离与文本降解均只作用于当次重试载荷，数据库内已存原始会话历史保持不变。',
+      },
+    },
   ],
   invariants: [
     '后台预计算摘要在触发自动压缩前绝不提前替换当前上下文，保证活跃回合的 Prompt Cache 前缀稳定；缓存剩余寿命不足 `30s` 时不启动预计算。',
@@ -161,6 +179,13 @@ const teardown: SourceTeardown = {
       ref: 'd916b9a',
       url: 'https://github.com/anomalyco/opencode/commit/d916b9a71b96bc1228586c0efe189ced59dc0bfe',
       change: '首次建立 OpenCode 上下文压缩与 ToolOutput 落盘源码拆解：覆盖护缓存预计算、五级渐进降解、Native 双机制、子代理/后台快照与字素安全截断。',
+    },
+    {
+      date: '2026.12.09',
+      ref: '38432af / a099236 / #68429',
+      url: 'https://github.com/anomalyco/opencode/commit/a0992364c5d033fb7130d35cc92cadebbbd6864c',
+      change:
+        '【T-06B-E1 演进】新增内联音视频估算常量（`VIDEO_BASE64_PER_TOKEN = 500` / `AUDIO_BASE64_PER_TOKEN = 650`）；`deliver()` 分开处理 `media-limit`、`payload-too-large` 与 `context-overflow`，先对出站请求剥离媒体（`asText = true`，不改已存历史）再按有限 `SHRINK_STEPS` 降级；新增实验性上下文只读用量估算与请求内容索引接口（非完整录包，非服务商账单）。',
     },
   ],
   engineeringChecklist: [

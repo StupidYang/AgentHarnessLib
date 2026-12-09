@@ -131,6 +131,24 @@ const teardown: SourceTeardown = {
         '成本防线方面，`budget.rs` 由 `LocalAgentControl` 统一维护跨父子共享的 `rollout_budget`；预算告警遵循两阶段确认——先取 `pending_budget_reminder`，只有当提醒消息真正写入对话历史后才调用 `mark_budget_reminder_delivered`，防止提醒丢失导致静默超支。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进（T-03-E1）：子 Agent 环境资源授权边界与临时并发下调 accounting',
+      body: [
+        '此前版本中，子 Agent 的运行环境绑定与并发槽位主要依赖静态配置继承：派活方难以把子 Agent 收窄到单个特定环境或完全剥离环境权限，运行时动态调低并发上限时也容易忽略已在途预留但尚未完全加载的槽位。',
+        '在 2026-12 上游演进（`#66257` 环境授权、`#65897` 临时并发下调，源码核验提交 `9290ff0`）中，Codex 把「资源授权」与「并发额度」明确拆为两条正交边界：',
+      ],
+      bullets: [
+        '**三态环境授权模型（`spawn_environment_ids`）：** 对比 `None`（默认继承父/配置环境）、`Some([env_a])`（仅授单个指定环境）与 `Some([])`（显式空授权，剥离全部环境访问）。该策略受 Multi-Agent V2 配置门控约束，并在子 Agent 后续轮次、再派孙任务时持续传递，防止二次派生绕过环境收口。',
+        '**冷恢复不串授权（`spawn.rs::ensure_v2_agent_loaded`）：** 当被换出的子 Agent 由兄弟 Agent 唤醒（`parent.is_none()`）时，系统先清空调用方携带的 `config.spawn_environment_ids = None`，再从 `registry.evicted_environments(thread_id)` 恢复该 Worker 自己的 `spawn_environment_ids`、`permissions`、`approvals_reviewer` 与 `selections`（见 `residency.rs::EvictedEnvironments`），杜绝“用唤醒者的环境授权污染被唤醒 Worker”。',
+        '**临时并发下调同时计入已加载与已预留槽位（`residency.rs::V2ResidencyState`）：** `V2ResidencyState` 在同一把 `Mutex` 下维护 `residents: VecDeque<ThreadId>`（已加载驻留，含空闲 Worker）、`pending: Vec<ThreadId>`（并发加载/派生中的预留槽位）与 `limit_override: Option<usize>`。`occupied_slots()` 定义为 `residents.len() + pending.len()`；调用 `set_subagent_limit(limit)` / `check_limit(limit)` 时，若新上限小于 `occupied_slots()` 直接报错拒绝，确保不会把正在启动中的子任务挤爆配额。',
+      ],
+      callout: {
+        type: 'insight',
+        title: '边界与版本说明',
+        content:
+          '`LocalAgentRuntime::subagent_limit()` 仅对 `MultiAgentVersion::V2 | V3` 读取 `limit_override`，V1/Disabled 仍回退静态 `effective_agent_max_threads`；且 `supports_subagent_limit_update()` 仅在本地控制器初始化了 `agent_execution_limiter` 时开启。以上基于上游 `main` 源码核验，未假设对应版本已全量发布。',
+      },
+    },
   ],
   invariants: [
     '派生边状态写入严格保序：`PendingSpawn::drop` 必须先等待挂起的 `Open` 边写入完成，才能执行 `Closed` 边更新，杜绝数据库乱序覆盖。',
@@ -161,6 +179,13 @@ const teardown: SourceTeardown = {
       ref: 'ec746e0',
       url: 'https://github.com/openai/codex/commit/ec746e0366ab26dae37f3a24d46fc081238e4c05',
       change: '基准拆解：同步记录当日最新提交在跨 Worker 与 Fork 间保留模型侧 ID 别名的背景与控制面完整机制。',
+    },
+    {
+      date: '2026.12.09',
+      ref: 'PR #66257 / #65897',
+      url: 'https://github.com/openai/codex/pull/66257',
+      change:
+        '【T-03-E1 演进】拆分环境授权（`spawn_environment_ids` 支持默认继承 / 单环境 / 显式空授权，冷恢复时从 `EvictedEnvironments` 还原而非借用唤醒方授权）与并发额度（`V2ResidencyState::check_limit` 强制下调上限不得低于 `residents.len() + pending.len()`，同时覆盖已加载空闲 Worker 与预留槽位）。',
     },
   ],
   engineeringChecklist: [

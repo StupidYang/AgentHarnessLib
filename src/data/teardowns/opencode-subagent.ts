@@ -144,6 +144,24 @@ const teardown: SourceTeardown = {
         '`SubagentCompletion.deliver()` 渲染 `<background-result>` 时，只要 `input.status === "completed" && recovery.outstanding?.length > 0`，就会把对外状态降级为 `state="running"` 并在正文末尾追加 `Background work still running:` 列表，让父代理准确知道子代理只是阶段性空闲。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进（T-06-E1）：定时自动化为子 Agent 单独指定模型与 Variant',
+      body: [
+        '此前版本中，Automation 定时任务触发子会话时只能依赖目标 Agent 的默认配置或创建者会话的模型设置，无法按单条定时任务为子 Agent 单独选定更省钱或更强的模型/推理档位（variant）。',
+        '2026-12 上游合入 `#68503`（`packages/core/src/automation.ts`，源码核验提交 `491b0b8`）后，定时任务目标增加了可选 `model` 字段，并将解析与校验贯穿到「创建期」和「每次运行期」：',
+      ],
+      bullets: [
+        '**三态模型解析路径：** `automation.ts` 中的 `subagent(owner, id, invocation, model?)` 接收运行目标的 `model?: string`：若**显式指定模型**（含纯模型引用或**带 variant** 的模型引用），在目标 Agent 所属的同一个 `Location` 下通过 `Model.resolveRef(models, model)` 解析并绑定到子会话；若**未指定模型**（`model === undefined`），则保持旧配置兼容行为，按目标 Agent 配置或创建者会话默认模型回退。',
+        '**创建期与每次运行期双重校验：** 无论创建自动化规则还是每次定时触发执行，都会在创建者会话的 `Location` 中重新检验项目归属、子代理深度上限（`SubagentDepth.reached`）、非隐藏/非 `primary` 限制、`Permission.assert({ action: "subagent" })`（无人值守 `Permission.Unattended` 下绝不借用环境临时授权）以及 `Model.resolveRef` 有效性；一旦模型被移除或不可用，运行直接报 `InvalidError` 而非静默降级。',
+        '**严格区分自动化行为与普通子 Agent 工具：** 上述 `model` 字段与无人值守权限断言属于 `Automation` 定时目标的专属路径，并不改变普通交互式 `subagent` 工具调用的默认模型继承语义。',
+      ],
+      callout: {
+        type: 'insight',
+        title: '边界与核验范围',
+        content:
+          '该演进基于上游 `packages/core/src/automation.ts` 源码静态核验：若创建者会话目录已迁出原项目或权限被收回，即使定时规则创建时合法，后续触发也会在运行期被 `InvalidError` 拦截。',
+      },
+    },
   ],
   invariants: [
     '新创建的子会话若未在运行，`sessions.prompt` 必须带 `resume: false`，将首次启动权完全交给 `SubagentJob.start`，防止子会话在 Job 边界注册前抢跑。',
@@ -169,6 +187,13 @@ const teardown: SourceTeardown = {
       ref: 'd916b9a',
       url: 'https://github.com/anomalyco/opencode/commit/d916b9a71b96bc1228586c0efe189ced59dc0bfe',
       change: '首次建立 OpenCode 模块化重构后（`packages/core`）的 Subagent 源码基准拆解：覆盖全后台 Job、事务 Outbox 回报、子树活跃度感知与动态权限注入。',
+    },
+    {
+      date: '2026.12.09',
+      ref: 'PR #68503',
+      url: 'https://github.com/anomalyco/opencode/pull/68503',
+      change:
+        '【T-06-E1 演进】Automation 定时任务目标支持为子 Agent 单独指定 `model`（含带 variant 引用），在创建与每次运行期都在目标 `Location` 下通过 `Model.resolveRef` 校验；未指定模型时仍按 Agent 配置或创建者会话回退，不改变普通 `subagent` 工具默认行为。',
     },
   ],
   engineeringChecklist: [
