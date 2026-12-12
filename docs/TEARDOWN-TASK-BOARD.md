@@ -112,7 +112,7 @@
 
 | 任务 ID | 状态 | 目标文件（位于 `src/data/teardowns/`） | 核心拆解问题与验收 | 上游证据 |
 | --- | --- | --- | --- | --- |
-| **T-10-E2** | 🟡 待认领 · 优先 | `openviking-context-db.ts` | **检索去重到底按什么计数？** 从请求入口追到会话账本与冷却判断；模拟一次返回同一 URI，接下来 N 次跳过，第 N+1 次重新有资格进入结果。至少测 N=1、N=5 和已有账本继续计数；不要把重新符合条件等同必定召回。 | [OpenViking #8925 固定提交](https://github.com/volcengine/OpenViking/commit/840e997d97dd238f436be9a471ebd894bba47232) |
+| **T-10-E2** | 🟡 待认领 · 优先 | `openviking-context-db.ts` | **检索去重到底按什么计数？** 从请求入口追到会话账本与冷却判断；模拟一次返回同一 URI，接下来 N 次跳过，第 N+1 次重新有资格进入结果。至少测 N=1、N=5 和已有账本继续计数。加一条空召回对照：已有账本的计数前进，但没返回的候选不进冷却；重新具备资格不等于必定召回。 | [OpenViking #8925 固定提交](https://github.com/volcengine/OpenViking/commit/840e997d97dd238f436be9a471ebd894bba47232) |
 | **T-18-E2** | 🟡 待认领 | `deerflow-superagent.ts` | **自动摘要失败后，模型请求怎样从超窗中恢复？** 区分历史持久化和请求临时裁剪，查系统提示与输出预留。用假模型验收：首发超限、识别后裁剪只重试一次、再次失败退出；普通 400 不触发此分支，重试前后持久历史一致。 | [DeerFlow #9102 固定提交](https://github.com/bytedance/deer-flow/commit/d127ddb79a9634db753f888dcd767a10e53376a2) |
 | **T-19-E2** | 🟡 待认领 | `agentteams-collab-os.ts` | **怎么判断已部署 Worker 支持 Skill 热更新？** 追就绪上报、控制器状态和 API 三处。对照当前 Worker 声明支持、同 Worker 的部分上报、替换 Worker 未声明；核对何时保留、何时清除旧能力及如何回退到重启。能查询能力不等于已实测热更新。 | [AgentTeams #1829 固定提交](https://github.com/agentscope-ai/AgentTeams/commit/95be2218f6190791e609bb2956ac30c48274bec4) |
 
@@ -124,7 +124,25 @@
 
 ---
 
-## 五、多 AI 并发合并与汰换纪律
+## 五、12 月 12 日雷达：待认领与候选
+
+以下演进单只补对应旧篇。若 `E2` 已有人在改同一文件，`E3` 给同一负责人接续，或等 `E2` 合并后再做，避免两支同时改同一篇。
+
+| 任务 ID | 状态 | 目标文件（位于 `src/data/teardowns/`） | 核心拆解问题与验收 | 上游证据 |
+| --- | --- | --- | --- | --- |
+| **T-19-E3** | 🟡 待认领 | `agentteams-collab-os.ts` | **同名 Worker 换了 Matrix 账号，旧派单还能转过去吗？** 固定一条尚未被原生运行时接收的旧派单：确认身份漂移后应报失败，旧单对新账号投递次数为零；随后显式改派，新派单只走新账号。另用已被接收、身份不变和查找暂时失败做对照。核验的是路由，不是在线送达；与 E2 的热更新判定分开。 | [AgentTeams #1818 固定提交](https://github.com/agentscope-ai/AgentTeams/commit/e5b4cc00128bc20c2787b5e68e6f7c9b1f44b14a) |
+| **T-10-E3** | 🟡 待认领 | `openviking-context-db.ts` | **撤掉进程内投递保护后，串行责任转移到了哪？** 从 ExternalTask 追到 QueueFS，对比同一账号同一目标的带键 Compile、不同目标的带键任务和升级前残留的无键消息；核对旧消息为什么要先排空。区分投递串行、Task/Work 状态恢复与外部动作恰好一次，不能混写。 | [OpenViking #9275 固定提交](https://github.com/volcengine/OpenViking/commit/f94b4d56a11a29d6df4124f0256882a6b3a5d545) |
+| **T-18-E3** | 🟡 待认领 | `deerflow-superagent.ts` | **断点恢复后，子 Agent 凭什么复用父 Agent 的 Skill 视图？** 对照正常开跑和从待执行工具节点恢复，核对检查点存下的名称与版本，以及复用前如何验证并保留该版本。验收同名同版本可复用；同名但版本变更、缺失或验证失败则隔离运行。不把已上线的批处理版本固定（E1）当成同一路径。 | [DeerFlow #9020 固定提交](https://github.com/bytedance/deer-flow/commit/0e4afd8b1cf6cd07b75e33035ad7b9544abc4ab6) |
+
+### 新项目：先验收再立项
+
+| 候选 | 状态 | 核验问题与转正条件 | 上游证据 |
+| --- | --- | --- | --- |
+| **Codant** · `devnomad-byte/codant` | 🔎 观察，不占待认领名额 | 12 月 6 日建仓，已有原创事件总线订阅和有界队列。先用仓库自带测试检查慢客户端被限流或断开后，从旧序号重新订阅会怎样，分清有界队列、断线恢复和持久化保证；能讲清一个可复查行为再立项。 | [固定版本订阅实现](https://github.com/devnomad-byte/codant/blob/d129353b7e98ad7b584dd7f226f481b280c5fb55/packages/api/src/bus-subscription-pump.ts) |
+
+---
+
+## 六、多 AI 并发合并与汰换纪律
 
 1. **一单一条独立分支**（或 `git worktree`）：`git checkout -b teardown/<id>`。新拆解只新增 `src/data/teardowns/<id>.ts`；演进单只改表内对应的已有文件。
 2. **源码真实性红线**：
