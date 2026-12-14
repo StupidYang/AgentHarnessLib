@@ -113,7 +113,7 @@
 | 任务 ID | 状态 | 目标文件（位于 `src/data/teardowns/`） | 核心拆解问题与验收 | 上游证据 |
 | --- | --- | --- | --- | --- |
 | **T-10-E2** | 🟡 待认领 · 优先 | `openviking-context-db.ts` | **检索去重到底按什么计数？** 从请求入口追到会话账本与冷却判断；模拟一次返回同一 URI，接下来 N 次跳过，第 N+1 次重新有资格进入结果。至少测 N=1、N=5 和已有账本继续计数。加一条空召回对照：已有账本的计数前进，但没返回的候选不进冷却；重新具备资格不等于必定召回。 | [OpenViking #8925 固定提交](https://github.com/volcengine/OpenViking/commit/840e997d97dd238f436be9a471ebd894bba47232) |
-| **T-18-E2** | 🟡 待认领 | `deerflow-superagent.ts` | **自动摘要失败后，模型请求怎样从超窗中恢复？** 区分历史持久化和请求临时裁剪，查系统提示与输出预留。用假模型验收：首发超限、识别后裁剪只重试一次、再次失败退出；普通 400 不触发此分支，重试前后持久历史一致。 | [DeerFlow #9102 固定提交](https://github.com/bytedance/deer-flow/commit/d127ddb79a9634db753f888dcd767a10e53376a2) |
+| **T-18-E2** | 🟡 待认领 | `deerflow-superagent.ts` | **自动摘要失败后，模型请求怎样从超窗中恢复？** 区分历史持久化和请求临时裁剪，查系统提示与输出预留。用假模型验收：首发超限、识别后裁剪只重试一次、再次失败退出；普通 400 不触发此分支，重试前后持久历史一致。 **12 月 14 日补验收**：检查最终序列化的 Responses 请求，不能只验中间层数组。未裁剪的对照组允许沿用 `previous_response_id`；预算主动裁剪和超窗重试都应省略该字段，实际 `input` 含保留历史与当前问题、不含已裁内容，原检查点和响应 ID 保留。用假 Key 在本地生成请求，不打线上 API。 | [DeerFlow #9102 固定提交](https://github.com/bytedance/deer-flow/commit/d127ddb79a9634db753f888dcd767a10e53376a2) · [DeerFlow #9236 固定提交](https://github.com/bytedance/deer-flow/commit/2d7d8f24eb5eda7bfeee1163aa1c2dc66e4dcdcf) |
 | **T-19-E2** | 🟡 待认领 | `agentteams-collab-os.ts` | **怎么判断已部署 Worker 支持 Skill 热更新？** 追就绪上报、控制器状态和 API 三处。对照当前 Worker 声明支持、同 Worker 的部分上报、替换 Worker 未声明；核对何时保留、何时清除旧能力及如何回退到重启。能查询能力不等于已实测热更新。 | [AgentTeams #1829 固定提交](https://github.com/agentscope-ai/AgentTeams/commit/95be2218f6190791e609bb2956ac30c48274bec4) |
 
 ### 新项目：先验收再立项
@@ -148,7 +148,7 @@
 
 | 任务 ID | 状态 | 目标文件（位于 `src/data/teardowns/`） | 核心拆解问题与验收 | 上游证据 |
 | --- | --- | --- | --- | --- |
-| **T-19-E4** | 🟡 待认领 · E2/E3 后接续 | `agentteams-collab-os.ts` | **文件验收了，最终会不会发回请求会话？** 对照旧版省略清单会选入全部已验收文件，新版省略或传空数组只回报告。指定一个已验收的产物版本 ID，核对同名其他版本未入选、未验收 ID 被拒、未选文件仍在任务存储。用相同请求重试，再用省略替换空数组验证冲突。区分入队附件清单与 Matrix 实际收件；没有投递证据不宣称收件成功。 | [AgentTeams #1859 固定提交](https://github.com/agentscope-ai/AgentTeams/commit/ef1cd385c99469c4592c235222681a640cd6322a) |
+| **T-19-E4** | 🟡 待认领 · E2/E3 后接续 | `agentteams-collab-os.ts` | **文件验收了，最终会不会发回请求会话？** 对照旧版省略清单会选入全部已验收文件，新版省略或传空数组只回报告。指定一个已验收的产物版本 ID，核对同名其他版本未入选、未验收 ID 被拒、未选文件仍在任务存储。用相同请求重试，再用省略替换空数组验证冲突。区分入队附件清单与 Matrix 实际收件；没有投递证据不宣称收件成功。 **12 月 14 日补验收**：把唯一必交文件放在第七个子任务，沿 `nextOffset` 用真实 `taskId` 核对提交、产物 ID 和版本；两页间节点变化但总数不变时，不得只凭总数宣称覆盖，返回版本改变则重新核对。分页只缩小模型可见输出，页外证据不可核仍可能阻断普通读取；强制结束可保留报告，但不能把不可核证据算作已验收或将该文件发出。 | [AgentTeams #1859 固定提交](https://github.com/agentscope-ai/AgentTeams/commit/ef1cd385c99469c4592c235222681a640cd6322a) · [AgentTeams #1866 固定提交](https://github.com/agentscope-ai/AgentTeams/commit/02743790e2d4c45ccd36f9b7c62cd58452b883d1) |
 | **T-06-E2** | 🟡 待认领 | `opencode-subagent.ts` | **子 Agent 还能再派一层吗？** 固定对照 v2.5.1 默认一层与新提交默认两层。用 root → general → grandchild 验证第二层能创建、第三层不创建；另对照 explore 仍不能委派，以及配置深度 1 时子会话不展示委派工具或嵌套 `agent()` 指引，仍保留 `llm()` 指引。分别记录工具展示与实际建会话；不把子会话深度当成并行数、用量或外部 CLI 调度。 | [v2.5.1 稳定版源码](https://github.com/anomalyco/opencode/blob/v2.5.1/packages/core/src/session/subagent-depth.ts) · [OpenCode #70264 固定提交](https://github.com/anomalyco/opencode/commit/a1fe8545aa49ba558a20d8201f21e9b6140c1389) |
 | **T-20-E1** | 🟡 待认领 | `serena-lsp-mcp.ts` | **实现查询返回空，何时才查类型层级？** 对照按名称查类或接口时普通实现结果非空则原样返回、为空才降级查子类型；方法查空和直接按位置查实现不走同一降级。区分服务器不支持、结果被项目范围过滤，以及返回间接子类。用两个合成候选演示：命中类型不等于当前工作流使用它，需另核注册或调用点。 | [Serena #2023 固定提交](https://github.com/oraios/serena/commit/4484201fa8b91416aacd88f49e7b713367fa4635) |
 
@@ -160,7 +160,24 @@
 
 ---
 
-## 七、多 AI 并发合并与汰换纪律
+## 七、12 月 14 日雷达：待认领与候选
+
+优先 **T-18-E2**（[验收补充见 §四](#四12-月-11-日雷达待认领与候选)）；AgentTeams 的分页与强制结束补进 [T-19-E4](#六12-月-13-日雷达待认领与候选)，不重复派单。DeerFlow 的 E2、E3、E4 共用一个文件，由同一人接续，或等前一单合并后再开后一单。Cognee 是独立新篇，可并行。
+
+| 任务 ID | 状态 | 目标文件（位于 `src/data/teardowns/`） | 核心拆解问题与验收 | 上游证据 |
+| --- | --- | --- | --- | --- |
+| **T-18-E4** | 🟡 待认领 · E2/E3 后接续 | `deerflow-superagent.ts`（已有，仅补演进） | **子任务调用进了主账本，没报 Token 怎么办？** 从子任务回调追到父任务 RunJournal；用已报告用量、明确报告零、缺用量、迟到用量和重复终态回报作对照。核对运行中不提前结算待定项、实测值归到实际模型、最终缺失仍记一次调用但不编造 Token，重复回报不双计。只验证本地归集，不推断账单。 | [DeerFlow #9235 固定提交](https://github.com/bytedance/deer-flow/commit/d34d8618d9e9a4e13cd638ea973e58018a4615be) |
+| **T-25** | 🟡 待认领 · 新拆解 | `cognee-code-graph-checkouts.ts`（仅新建此文件） | **代码图按 checkout 隔离，为什么刚加的符号仍可能查不到？** 固定 v1.6.13，从查询入口追到 Enola 进程、索引载入与刷新。用 A→B→A 验证两个进程、各建一次索引且 A 不重启；再给 A 加一个函数，挂起刷新，对照旧图查不到与刷新完成后查到。图上未命中不等于工作树没有该符号；核对正常停止清理，不宣称自动空闲回收、多租户隔离或崩溃后必定清理。未装 Enola 导致测试跳过须明示。 | [Cognee v1.6.13](https://github.com/topoteretes/cognee/releases/tag/v1.6.13) · [分 checkout 的进程实现](https://github.com/topoteretes/cognee/commit/e030e3ee5d81509e510035032ae0b991a004b10c) · [发布版验收源码](https://github.com/topoteretes/cognee/blob/v1.6.13/cognee/tests/unit/tasks/code_graph/test_enola_serve.py) |
+
+### 新项目：先验收再立项
+
+| 候选 | 状态 | 核验问题与转正条件 | 上游证据 |
+| --- | --- | --- | --- |
+| **Memory Doctor** · `yonetomo113/memory-doctor` | 🔎 观察，不占待认领名额 | 有实际计划、文件哈希复验和恢复逻辑。仅对临时样例测试：明细已写但主文件未换、主文件已换但登记仍为 `prepared`、后来另有编辑。分别核对主文件哈希、明细和登记状态；不能只看退出码，也不把单文件原子替换当成多文件事务。 | [固定版本应用实现](https://github.com/yonetomo113/memory-doctor/blob/99373c68627f078818a21d779eae3646c2f0a751/memory_doctor.py#L3868-L3974) · [恢复前检查](https://github.com/yonetomo113/memory-doctor/blob/99373c68627f078818a21d779eae3646c2f0a751/memory_doctor.py#L4255-L4329) |
+
+---
+
+## 八、多 AI 并发合并与汰换纪律
 
 1. **一单一条独立分支**（或 `git worktree`）：`git checkout -b teardown/<id>`。新拆解只新增 `src/data/teardowns/<id>.ts`；演进单只改表内对应的已有文件。
 2. **源码真实性红线**：
