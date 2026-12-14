@@ -109,6 +109,24 @@ const teardown: SourceTeardown = {
         '**`LSPFileBuffer` 单调递增 `version`**：`src/solidlsp/ls.py` 维护打开文件的 `mtime` 与 `version`。当检测到文件在磁盘上被改动时，`_open_in_ls()` 不仅重读内容，还严格执行 `self.version += 1` 再发 `didChange`——注释明确指出，`rust-analyzer` 和 `pyright` 等语言服务器以 `VersionedTextDocumentIdentifier.version` 区分新旧诊断，若复用旧版本号会让新旧报错混在一起。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进（T-20-E1）：`find_implementations` 查空时的类型层级降级与边界（#2023）',
+      body: [
+        '此前版本中，针对 Python 的 `pyright` / `pyrefly` 等语言服务器调用 `find_implementations` 查询某个抽象基类或接口本身时，因为这些 LSP 服务器的 `textDocument/implementation` 只回答“方法覆写”而不回答“类的子类”，工具往往直接返回空列表 `[]`，迫使 Agent 退回全文 grep。',
+        '2026-12 上游合入 `#2023`（固定提交 `4484201f`）后，SolidLSP 新增 `textDocument/prepareTypeHierarchy` + `typeHierarchy/subtypes|supertypes` 支持（同步暴露可选工具 `FindTypeHierarchyTool`），并在 `src/serena/symbol.py` 中为实现查询建立了严格受控的降级路径：',
+      ],
+      bullets: [
+        '**何时降级、何时不降级：** 仅在按名称查询实现（`find_implementing_symbols()`）且普通 `find_implementing_symbols_by_location()` 返回为空、并且目标符号种类满足 `symbol.symbol_kind in (SymbolKind.Class, SymbolKind.Interface)` 时，才降级调用 `find_subtype_symbols_by_location()` 查子类。如果普通实现结果**非空**则原样返回绝不混入；如果是**方法**查空，或者调用方直接走**按位置查询** `find_implementing_symbols_by_location()`，均**不走**该类型层级降级。',
+        '**区分三类空结果与间接子类差异：** ① 若底层语言服务器不支持 `typeHierarchyProvider`（如 `typescript-language-server 5.1.3` 抛出 `MethodNotFound`），SolidLSP 静默返回空列表而非报错；② 项目范围过滤使用 `Path.is_relative_to()` 跳过仓外类型（如 `typeshed` / 标准库，且修复了 Windows 跨盘符下 `os.path.commonpath` 抛 `ValueError` 的隐患），因此仓外子类不会出现在结果里；③ 按 LSP 规范 `subtypes` 应返回直接子类，但部分服务器（如 `pyrefly`）也会包含**间接子类**，调用方不能假设返回结果必然只有一层继承。',
+        '**合成候选警示（命中类型 ≠ 工作流已启用）：** 即使接口 `IHandler` 下通过类型层级查到两个实现类 `ProdHandler` 与 `LegacyStubHandler`，类型继承命中只说明代码里定义了该子类，绝不等于当前业务工作流实际注册或调用了它——仍需配合引用查询核对工厂注册表或调用点。',
+      ],
+      callout: {
+        type: 'insight',
+        title: '核验范围说明',
+        content:
+          '上述逻辑基于 `#2023`（`4484201f`）中 `src/serena/symbol.py`、`src/serena/tools/symbol_tools.py`、`src/solidlsp/ls.py` 与 `test/serena/test_type_hierarchy.py` 源码核验，上游合入不等同于已发布到稳定版本。',
+      },
+    },
   ],
   invariants: [
     '`LSPFileBuffer` 在检测到磁盘文件 `mtime` 变更发送 `didChange` 时必须严格递增 `self.version`，否则 `rust-analyzer` / `pyright` 等严格语言服务器的诊断状态将与实际代码失步。',
@@ -134,6 +152,13 @@ const teardown: SourceTeardown = {
       ref: '46f5dca',
       url: 'https://github.com/oraios/serena/commit/46f5dca7a0847be965bee988b4efa3ca14cedb3b',
       change: '首次建立 Serena 符号级代码检索与原子重构 MCP 源码拆解：覆盖 `name_path` 寻址、编辑后诊断闭环与 `LSPFileBuffer` 版本同步机制。',
+    },
+    {
+      date: '2026.12.14',
+      ref: '4484201f (#2023)',
+      url: 'https://github.com/oraios/serena/commit/4484201fa8b91416aacd88f49e7b713367fa4635',
+      change:
+        '【T-20-E1 演进】新增 `FindTypeHierarchyTool` 与 LSP 类型层级支持；按名称查询 `Class`/`Interface` 实现且普通结果为空时自动降级查 `subtypes`（非空原样返回，方法查空与按位置直查不降级）；不支持类型层级的服务器返回空而不报错，仓外类型以 `Path.is_relative_to` 过滤，且提示部分服务器含间接子类及“命中子类 ≠ 当前工作流已注册调用”。',
     },
   ],
   engineeringChecklist: [

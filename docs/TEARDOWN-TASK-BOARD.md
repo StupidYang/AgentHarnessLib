@@ -149,8 +149,8 @@
 | 任务 ID | 状态 | 目标文件（位于 `src/data/teardowns/`） | 核心拆解问题与验收 | 上游证据 |
 | --- | --- | --- | --- | --- |
 | **T-19-E4** | 🟡 待认领 · E2/E3 后接续 | `agentteams-collab-os.ts` | **文件验收了，最终会不会发回请求会话？** 对照旧版省略清单会选入全部已验收文件，新版省略或传空数组只回报告。指定一个已验收的产物版本 ID，核对同名其他版本未入选、未验收 ID 被拒、未选文件仍在任务存储。用相同请求重试，再用省略替换空数组验证冲突。区分入队附件清单与 Matrix 实际收件；没有投递证据不宣称收件成功。 **12 月 14 日补验收**：把唯一必交文件放在第七个子任务，沿 `nextOffset` 用真实 `taskId` 核对提交、产物 ID 和版本；两页间节点变化但总数不变时，不得只凭总数宣称覆盖，返回版本改变则重新核对。分页只缩小模型可见输出，页外证据不可核仍可能阻断普通读取；强制结束可保留报告，但不能把不可核证据算作已验收或将该文件发出。 | [AgentTeams #1859 固定提交](https://github.com/agentscope-ai/AgentTeams/commit/ef1cd385c99469c4592c235222681a640cd6322a) · [AgentTeams #1866 固定提交](https://github.com/agentscope-ai/AgentTeams/commit/02743790e2d4c45ccd36f9b7c62cd58452b883d1) |
-| **T-06-E2** | 🟡 待认领 | `opencode-subagent.ts` | **子 Agent 还能再派一层吗？** 固定对照 v2.5.1 默认一层与新提交默认两层。用 root → general → grandchild 验证第二层能创建、第三层不创建；另对照 explore 仍不能委派，以及配置深度 1 时子会话不展示委派工具或嵌套 `agent()` 指引，仍保留 `llm()` 指引。分别记录工具展示与实际建会话；不把子会话深度当成并行数、用量或外部 CLI 调度。 | [v2.5.1 稳定版源码](https://github.com/anomalyco/opencode/blob/v2.5.1/packages/core/src/session/subagent-depth.ts) · [OpenCode #70264 固定提交](https://github.com/anomalyco/opencode/commit/a1fe8545aa49ba558a20d8201f21e9b6140c1389) |
-| **T-20-E1** | 🟡 待认领 | `serena-lsp-mcp.ts` | **实现查询返回空，何时才查类型层级？** 对照按名称查类或接口时普通实现结果非空则原样返回、为空才降级查子类型；方法查空和直接按位置查实现不走同一降级。区分服务器不支持、结果被项目范围过滤，以及返回间接子类。用两个合成候选演示：命中类型不等于当前工作流使用它，需另核注册或调用点。 | [Serena #2023 固定提交](https://github.com/oraios/serena/commit/4484201fa8b91416aacd88f49e7b713367fa4635) |
+| **T-06-E2** | ✅ 已上线 | `opencode-subagent.ts` | **子 Agent 还能再派一层吗？** 固定对照 v2.5.1 默认一层与新提交默认两层。用 root → general → grandchild 验证第二层能创建、第三层不创建；另对照 explore 仍不能委派，以及配置深度 1 时子会话不展示委派工具或嵌套 `agent()` 指引，仍保留 `llm()` 指引。分别记录工具展示与实际建会话；不把子会话深度当成并行数、用量或外部 CLI 调度。 | [v2.5.1 稳定版源码](https://github.com/anomalyco/opencode/blob/v2.5.1/packages/core/src/session/subagent-depth.ts) · [OpenCode #70264 固定提交](https://github.com/anomalyco/opencode/commit/a1fe8545aa49ba558a20d8201f21e9b6140c1389) |
+| **T-20-E1** | ✅ 已上线 | `serena-lsp-mcp.ts` | **实现查询返回空，何时才查类型层级？** 对照按名称查类或接口时普通实现结果非空则原样返回、为空才降级查子类型；方法查空和直接按位置查实现不走同一降级。区分服务器不支持、结果被项目范围过滤，以及返回间接子类。用两个合成候选演示：命中类型不等于当前工作流使用它，需另核注册或调用点。 | [Serena #2023 固定提交](https://github.com/oraios/serena/commit/4484201fa8b91416aacd88f49e7b713367fa4635) |
 
 ### 新项目：先验收再立项
 
@@ -167,7 +167,7 @@
 | 任务 ID | 状态 | 目标文件（位于 `src/data/teardowns/`） | 核心拆解问题与验收 | 上游证据 |
 | --- | --- | --- | --- | --- |
 | **T-18-E4** | 🟡 待认领 · E2/E3 后接续 | `deerflow-superagent.ts`（已有，仅补演进） | **子任务调用进了主账本，没报 Token 怎么办？** 从子任务回调追到父任务 RunJournal；用已报告用量、明确报告零、缺用量、迟到用量和重复终态回报作对照。核对运行中不提前结算待定项、实测值归到实际模型、最终缺失仍记一次调用但不编造 Token，重复回报不双计。只验证本地归集，不推断账单。 | [DeerFlow #9235 固定提交](https://github.com/bytedance/deer-flow/commit/d34d8618d9e9a4e13cd638ea973e58018a4615be) |
-| **T-25** | 🟡 待认领 · 新拆解 | `cognee-code-graph-checkouts.ts`（仅新建此文件） | **代码图按 checkout 隔离，为什么刚加的符号仍可能查不到？** 固定 v1.6.13，从查询入口追到 Enola 进程、索引载入与刷新。用 A→B→A 验证两个进程、各建一次索引且 A 不重启；再给 A 加一个函数，挂起刷新，对照旧图查不到与刷新完成后查到。图上未命中不等于工作树没有该符号；核对正常停止清理，不宣称自动空闲回收、多租户隔离或崩溃后必定清理。未装 Enola 导致测试跳过须明示。 | [Cognee v1.6.13](https://github.com/topoteretes/cognee/releases/tag/v1.6.13) · [分 checkout 的进程实现](https://github.com/topoteretes/cognee/commit/e030e3ee5d81509e510035032ae0b991a004b10c) · [发布版验收源码](https://github.com/topoteretes/cognee/blob/v1.6.13/cognee/tests/unit/tasks/code_graph/test_enola_serve.py) |
+| **T-25** | ✅ 已上线 | `cognee-code-graph-checkouts.ts`（仅新建此文件） | **代码图按 checkout 隔离，为什么刚加的符号仍可能查不到？** 固定 v1.6.13，从查询入口追到 Enola 进程、索引载入与刷新。用 A→B→A 验证两个进程、各建一次索引且 A 不重启；再给 A 加一个函数，挂起刷新，对照旧图查不到与刷新完成后查到。图上未命中不等于工作树没有该符号；核对正常停止清理，不宣称自动空闲回收、多租户隔离或崩溃后必定清理。未装 Enola 导致测试跳过须明示。 | [Cognee v1.6.13](https://github.com/topoteretes/cognee/releases/tag/v1.6.13) · [分 checkout 的进程实现](https://github.com/topoteretes/cognee/commit/e030e3ee5d81509e510035032ae0b991a004b10c) · [发布版验收源码](https://github.com/topoteretes/cognee/blob/v1.6.13/cognee/tests/unit/tasks/code_graph/test_enola_serve.py) |
 
 ### 新项目：先验收再立项
 

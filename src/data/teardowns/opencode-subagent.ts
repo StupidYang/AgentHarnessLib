@@ -162,6 +162,24 @@ const teardown: SourceTeardown = {
           '该演进基于上游 `packages/core/src/automation.ts` 源码静态核验：若创建者会话目录已迁出原项目或权限被收回，即使定时规则创建时合法，后续触发也会在运行期被 `InvalidError` 拦截。',
       },
     },
+    {
+      heading: '5. 2026.12 演进（T-06-E2）：子 Agent 默认嵌套深度升至两层与工具暴露门控（#70264）',
+      body: [
+        '在 `v2.5.1` 稳定版中，`packages/core/src/session/subagent-depth.ts` 的 `experimental.subagent_depth` 默认值是 `1`，同时内置 `general` 子代理的权限列表硬编码了 `{ action: "subagent", resource: "*", effect: "deny" }`——这意味着根会话派出的 `general` 子代理无法再往下委派一层子任务。',
+        '2026-12 上游合入 `#70264`（固定提交 `a1fe8545`，尚未等同于正式版发布）后，默认嵌套深度提升至 `2` 并同步收紧了工具展示与实际建会话两道门控：',
+      ],
+      bullets: [
+        '**默认两层嵌套（`root → general → grandchild`）与 `explore` 对照：** `subagent-depth.ts::reached()` 将默认 `limit` 从 `1` 改为 `2`（同时防御父会话已被删除 `if (!next) return undefined`），`packages/core/src/plugin/agent.ts` 移除了 `general` 代理的 `subagent` deny 规则（保留 `question` deny）。因此默认配置下 `root → general → grandchild` 可以创建第二层子会话，而 `grandchild` 试图再派第三层时被 `SubagentDepth.reached()` 拦截不创建；只读探索型 `explore` 代理仍保留对委派的限制，不能继续派生子代理。',
+        '**工具展示门控 vs 实际建会话（配置 `subagent_depth = 1` 对照）：** `packages/core/src/session/context.ts` 新增统一判断 `const delegate = !Permission.Policy.isActionDenied(policy, "subagent") && (yield* SubagentDepth.reached(session, store, config)) === undefined`。当 `subagent_depth` 显式设为 `1`（或已触达深度上限）时，子会话会同步执行 `available.hidden.add("subagent")` 隐藏委派工具，并把 `delegate = false` 传给 `CodeModeAgents.instructions()`——从而隐藏嵌套 `agent()` 指引，同时仍保留普通无嵌套的 `llm()` 指引；这既避免模型在工具列表里看到不可用工具而盲目试探，又与服务端实际建会话时的深度检查形成双重防线。',
+        '**概念边界：** `subagent_depth` 仅约束**会话父子嵌套层级**，不代表同一层的并行子任务数上限、总 Token/费用用量配额，也不约束外部 CLI 进程调度。',
+      ],
+      callout: {
+        type: 'warning',
+        title: '版本与核验说明',
+        content:
+          '上述对照基于 `v2.5.1` 稳定版源码与 `#70264`（`a1fe8545`）合入提交静态核验，上游合入不等同于已随新稳定版发布。',
+      },
+    },
   ],
   invariants: [
     '新创建的子会话若未在运行，`sessions.prompt` 必须带 `resume: false`，将首次启动权完全交给 `SubagentJob.start`，防止子会话在 Job 边界注册前抢跑。',
@@ -194,6 +212,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/anomalyco/opencode/pull/68503',
       change:
         '【T-06-E1 演进】Automation 定时任务目标支持为子 Agent 单独指定 `model`（含带 variant 引用），在创建与每次运行期都在目标 `Location` 下通过 `Model.resolveRef` 校验；未指定模型时仍按 Agent 配置或创建者会话回退，不改变普通 `subagent` 工具默认行为。',
+    },
+    {
+      date: '2026.12.14',
+      ref: 'a1fe8545 (#70264)',
+      url: 'https://github.com/anomalyco/opencode/commit/a1fe8545aa49ba558a20d8201f21e9b6140c1389',
+      change:
+        '【T-06-E2 演进】默认 `experimental.subagent_depth` 由 v2.5.1 的 `1` 升至 `2` 并解除 `general` 的 `subagent` deny（允许 `root → general → grandchild`、拦截第三层，`explore` 仍不可委派）；`context.ts` 在触达深度上限（如配置为 1）时同步隐藏 `subagent` 工具与嵌套 `agent()` 指引但保留 `llm()` 指引。深度仅控层级，不等同并行数/用量/外部 CLI 调度。',
     },
   ],
   engineeringChecklist: [
