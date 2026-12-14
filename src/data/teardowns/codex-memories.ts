@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: 'ec746e0366ab26dae37f3a24d46fc081238e4c05',
   analyzedDate: '2026.12',
   sortOrder: 20261202,
-  title: 'openai/codex 记忆系统深拆：两阶段后台巩固、Git 基线 Diff 驱动与无网锁权子代理',
-  subtitle: '直读 codex-rs/memories 源码：看 Codex 如何用 State DB 租约 + ~/.codex/memories/.git 实现可审计的跨会话长期记忆',
+  title: 'openai/codex 长期记忆：怎么让 AI 越用越懂你，还不用装向量数据库？',
+  subtitle: '看 Codex 如何用“后台两阶段整理 + Git Diff 查变化 + 断网整理员”把 ~/.codex/memories/ 管得明明白白',
   difficulty: '专家',
-  readMinutes: 11,
+  readMinutes: 9,
   oneLiner:
-    'Codex 将长期记忆拆为独立读写 Crate（`codex-memories-read` / `codex-memories-write`），在根会话启动时异步执行“Phase 1 并行 Rollout 抽取脱敏 → Phase 2 双重加锁 + Git Diff 驱动巩固子代理”，把 `~/.codex/memories/` 当作一个受版本基线控制的只读/受限工作区来维护。',
+    '很多记忆系统越用越慢、越存越脏，还要外挂向量库。Codex 的做法非常接地气：后台先并行从闲置旧对话里抽要点并脱敏，再用 **Git Diff** 看看记忆文件夹到底有没有真变化——没变化一分钱不花直接退出，有变化才派一个**断网、只能改记忆目录**的小代理增量更新 `MEMORY.md`。',
   keyFindings: [
-    '读写解耦与触发门禁：只有非临时（non-ephemeral）、非子代理的 Root Session 启动时才异步触发写管线；`codex-memories-read` 仅负责指令注入、引用解析与读取遥测，完全不依赖写管线。',
-    'Phase 1 用 DB 租约防重并强制脱敏：按 `min_rollout_idle_hours` 跳过仍在活跃中的会话，并行抽取 `raw_memory / rollout_summary / rollout_slug`，写入 State DB 前统一经过 `codex_secrets::redact_secrets` 脱敏。',
-    'Phase 2 最精妙的设计是 **Git 基线 Diff 脏检查**：把 `~/.codex/memories/` 初始化成独立 `.git` 基线目录，同步完 `raw_memories.md`（按线程 ID 升序防排名抖动）后跑 `memory_workspace_diff`；无变更直接零成本退出，有变更才生成 `phase2_workspace_diff.md` 并派生一个**无网络、免审批、仅限本地写、禁用 collab 递归**的巩固子代理去更新 `MEMORY.md` 与 `skills/`。',
+    '**只整理“聊完歇着”的旧对话，且先抹掉密钥**：只有主会话启动时才在后台异步跑记忆管线（子代理绝不触发），专挑闲置一段时间的历史会话并行提炼要点，落库前强制跑一遍密钥脱敏，防止把 API Key 写进长期记忆。',
+    '**拿 Git Diff 当“要不要花钱整理”的开关**：把 `~/.codex/memories/` 变成一个本地 Git 目录。有真变化才把 `diff` 喂给巩固小代理做增量修改；没变化直接零成本退出，省 Token 还防 AI 乱改旧规则。',
+    '**记忆库有进有出，不用的自动淘汰**：读记忆时会统计每条记忆被真正引用了多少次（`usage_count`），长期没人问津的旧记忆会自动清理，并在下一次 Git Diff 里通知巩固代理从 `MEMORY.md` 里摘掉。',
   ],
   sourceFiles: [
     {
@@ -114,36 +114,33 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 为什么拆成 Phase 1（并行）与 Phase 2（串行）两阶段？',
+      heading: '1. 为什么拆成两步走？“并行抽草稿” + “排队写定稿”',
       body: [
-        '如果在一个后台任务里既读几十个历史会话又直接改写 `MEMORY.md`，不仅上下文会爆，多窗口并发启动时还会把共享记忆文件写花。Codex 在 `codex-rs/memories/` 中把问题一分为二：',
-        '**Phase 1（per-thread 并行抽取）** 负责横向扩展：在 Root Session 启动时，按 `max_rollouts_per_startup`、年龄上限 `max_rollout_age_days` 和最小空闲时长 `min_rollout_idle_hours` 从 State DB 认领一批已沉寂的交互式会话，并发调用抽取模型产出结构化的 `raw_memory`、`rollout_summary` 与 `rollout_slug`，经 `redact_secrets` 强制抹掉密钥后存入 DB，并支持 `succeeded / succeeded_no_output / failed` 三态与失败退避重试。',
-        '**Phase 2（global 串行巩固）** 负责全局一致性：通过非阻塞文件锁 `MemoryWorkspaceLock::try_acquire` 与 DB 全局锁保证全机同一时刻只有一个巩固进程能操作 `~/.codex/memories/`，将分散的 Stage-1 记录沉淀为高信噪比的 `MEMORY.md`、`memory_summary.md` 与 `skills/`。',
+        '如果让一个后台任务一口气读完几十个历史对话、再直接改写 `MEMORY.md`，不仅上下文瞬间爆炸，你同时开两个终端窗口时还会互相覆盖把文件写花。',
+        'Codex 把它拆成了流水线两阶段：**第一步（Phase 1）并行抽草稿**——专挑已经沉寂一段时间的旧会话，并发提炼出原始记忆要点，强行把里面的密钥/Token 抹掉后再存进数据库；**第二步（Phase 2）加锁写定稿**——全机同时只允许一个进程拿到文件锁 + 数据库锁，把这些草稿汇总整理进人类也能直接打开看的 `MEMORY.md` 和 `skills/`。',
       ],
     },
     {
-      heading: '2. 用 Git Baseline Diff 决定“要不要调巩固模型”，而非盲信 DB 水位',
+      heading: '2. 最巧妙的一招：用 Git Diff 判断“到底有没有必要调模型”',
       body: [
-        '这是 `phase2.rs` 中极具启发性的工程细节：很多系统用数据库时间戳水位（Watermark）判断是否需要重跑整理，但一旦出现筛选淘汰、扩展资源过期或手动编辑文件，水位就和磁盘实际状态脱节。',
-        'Codex 的做法是直接把 `~/.codex/memories/` 初始化成一个本地 `.git` 基线目录，按以下顺序推进：',
+        '很多记忆系统靠数据库时间戳决定要不要重新整理，但只要你手动改了文件、或者删了几条旧记忆，时间戳就对不上了。Codex 直接把 `~/.codex/memories/` 初始化成一个本地 `.git` 仓库，干了三件极其漂亮的事：',
       ],
       bullets: [
-        '**按使用热度筛选 Top-N：** 从 DB 加载未超过 `max_unused_days` 的记忆（从未被用过的新记忆回退按 `generated_at` 计，避免刚生成就被淘汰），按 `usage_count` 降序、最近使用时间次之选出 Top-N。',
-        '**按线程 ID 升序渲染防假 Diff：** 写入 `raw_memories.md` 时刻意按 `thread_id` 升序而非热度排序，防止仅仅因为两条记忆的使用次数互换就触发整文件 diff 浪费一次巩固调用。',
-        '**Git Diff 既做脏检查又做 Prompt 上下文：** 运行 `memory_workspace_diff` 对比上次基线；若无任何增删改且产物校验合法，直接标记成功退出；若有变更，把 diff 落盘为 `phase2_workspace_diff.md` 直接喂给巩固子代理，让模型只盯着“新增、修改、被淘汰”的增量变化更新 `MEMORY.md`。',
-        '**完成后清理隐私痕迹并重置基线：** 巩固子代理跑完后，先删除 `phase2_workspace_diff.md` 再调用 `reset_memory_workspace_baseline`，确保已淘汰或删除的旧记忆不会残留在 diff 文件或不可达 Git 对象里。',
+        '**按 ID 固定排序，防止“假变化”**：把高热度记忆渲染进 `raw_memories.md` 时，刻意按线程 ID 升序排列而不是按热度排——这样就算两条记忆的热度名次互换，文件内容也不会整篇乱跳，不会白花钱触发整理。',
+        '**没 Diff 直接退出，有 Diff 只改增量**：跟上次 Git 基线一比，如果完全没变化就直接下班；有变化才把差异存成 `phase2_workspace_diff.md` 喂给巩固小代理，让它只盯着“新增了啥、删了啥”精准更新 `MEMORY.md`。',
+        '**整理完擦掉隐私痕迹**：巩固完成后先删掉 diff 文件再重置 Git 基线，确保已经被淘汰或删除的旧记忆不会残留在临时文件里。',
       ],
       callout: {
         type: 'practice',
-        title: '巩固子代理的安全收口配置',
+        title: '后台整理员权限锁死到极致',
         content:
-          'Phase 2 派生的内部巩固子代理不是普通编码 Agent：`phase2.rs` 专门为其构造了锁死权限的 `agent_config`——**无网络访问（`NetworkSandboxPolicy` 关闭）、免人工审批、仅限写入记忆目录、禁用 collab 多代理协作**（防止巩固代理自己再派生子代理引发递归失控），运行期间由宿主定期给全局 DB 租约发心跳续期。',
+          '负责改写 `MEMORY.md` 的内部巩固子代理不是普通编程 Agent：它运行在**彻底断网、只能写记忆目录、禁止再派生子代理**的最小权限沙箱里，既不会乱改你项目代码，也不会自己无限递归。',
       },
     },
     {
-      heading: '3. Read 路径与生命周期淘汰：让记忆库“有进有出”',
+      heading: '3. 记忆库怎么不变成垃圾场？“谁常被用到谁留下”',
       body: [
-        '没有淘汰机制的记忆系统跑两个月就会变成垃圾场。Codex 通过 `codex-memories-read` 解析模型对记忆文件的真实引用（`citations.rs`）并上报使用遥测（`usage.rs`），把热度反馈回写到 DB 的 `usage_count` 与 `last_usage`。下次启动时，`phase1::prune()` 会按 `max_unused_days` 批量清理长期无人问津的 Stage-1 死记录，并在 Phase 2 的 Git Diff 中以“删除变更”的形式通知巩固代理把对应过时规则从 `MEMORY.md` 中摘除。',
+        '没有淘汰机制的记忆库用两个月就会堆满过时偏好。Codex 专门在读记忆时解析模型到底引用了哪几条，把真实的引用次数（`usage_count`）和最后使用时间写回数据库。长期无人问津的旧记忆会被定期清理，下次整理时 Git Diff 里出现“删除记录”，巩固代理就会顺手把过时条目从 `MEMORY.md` 里删干净。',
       ],
     },
   ],

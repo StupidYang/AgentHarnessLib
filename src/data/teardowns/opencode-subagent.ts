@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: 'd916b9a71b96bc1228586c0efe189ced59dc0bfe',
   analyzedDate: '2026.12',
   sortOrder: 20261204,
-  title: 'anomalyco/opencode 原生 Subagent 深拆：全后台异步子会话、Outbox 崩溃恢复与深度门禁',
-  subtitle: '直读 packages/core 源码：看 OpenCode 如何用 Effect + SQLite 事务 Outbox 解决“子代理重启丢回报”和“父代理盲等轮询”两大顽疾',
+  title: 'anomalyco/opencode 子代理系统：为什么派出去全走后台、重启也不丢回报？',
+  subtitle: '看 OpenCode 如何让主模型不再傻等轮询、防止“子代理嘴上说完了其实后台还在编译”，并管住两层嵌套深度',
   difficulty: '进阶',
-  readMinutes: 10,
+  readMinutes: 9,
   oneLiner:
-    'OpenCode 将所有 Subagent 设计为“始终后台运行”的独立子会话：调用立即返回 `sessionID`，子会话每次进入空闲时通过 `Bus.publish` 事务内写入 Outbox 并在事务外以 `steer` 注入 `<background-result kind="subagent">` 唤醒父会话，同时追踪子会话名下尚未结束的后台任务避免误报完成。',
+    '很多框架里的子 Agent 像同步函数一样卡住主对话，或者一重启就丢消息。OpenCode 把所有子代理都做成**全后台异步任务**：派活立刻返回 ID，干完后靠数据库事务 Outbox 主动“拍醒”父会话汇报结果；如果子代理下面还有没跑完的后台命令，绝不误报“已完成”。',
   keyFindings: [
-    '**全后台异步契约 + 禁止轮询**：`SubagentTool` 固定 `background: true` 且显式声明 `options: { codemode: false }`（禁止在 Code Mode 脚本中递归调用），调用立即返回 `sessionID` 并通过 `<background-result kind="subagent">` 在子会话空闲时主动回调父会话。',
-    '**事务内 Outbox + 事务外 `steer` 投递**：`SubagentReport.prepare()` 把 `store.release` 和 `jobs.recordSubagentReport` 放进 `Bus.publish` 的 `BEGIN IMMEDIATE` 事务内原子落盘，事务提交后再 `Effect.uninterruptible` 投递到父会话 `SessionInbox`（`delivery: "steer"`）并 `wake(parentID)`；服务器重启时仅显式取消才释放 claim，否则自动断点续跑。',
-    '**子任务子树活跃度感知**：`SubagentCompletion.deliver()` 会检查 `recovery.outstanding`——即使子会话模型本身已经输出完文本并进入空闲，只要它名下还有未结束的 `shell` / `codemode` / `image` / `video` / 孙子 `subagent`，回报状态会被强制标为 `state="running"` 并在正文附上 `Background work still running:` 清单。',
+    '**派出去立刻返回，严禁主模型傻等轮询**：调用 `subagent` 工具后立刻拿到 `sessionID` 继续干别的，工具说明直接禁止模型 `sleep` 轮询；等子代理干完进入空闲，系统自动发一条合成消息把父会话唤醒。',
+    '**事务 Outbox 保底：服务重启不丢回报**：子代理结束时，在同一个 SQLite 事务里把“释放占位”和“写待发回报单”原子落盘，事务提交后再投递给父会话；服务关机重启不会误当成用户取消，重启后自动接着跑。',
+    '**会查“后台还有没有活没干完”**：子代理如果刚拉起一个耗时编译命令就嘴上说“我好了”，系统会扫一遍它名下的所有后台命令和孙子任务——只要还有活在跑，汇报状态就强行标成 `running` 而不是 `completed`。',
   ],
   sourceFiles: [
     {
@@ -107,78 +107,32 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 为什么 OpenCode 强制“全后台 Subagent”且禁用轮询？',
+      heading: '1. 为什么强制所有子代理都跑在后台？',
       body: [
-        '在 `packages/core/src/tool/plugin/subagent.ts` 中，OpenCode 彻底取消了阻塞等待式的同步子代理调用：每次 `subagent` 工具执行都会通过 `SubagentJob.start()` 启动后台 Job，并立即返回 `status: "running"` 与 `sessionID`。',
-        '工具输出与工具描述明确告诉主模型：`DO NOT sleep, poll, proactively check on its progress`，主代理可以继续并行处理不重叠任务，或直接结束本轮回复，等子代理进入空闲时由系统自动投递 `<background-result kind="subagent">` 消息将其唤醒。',
-      ],
-      bullets: [
-        '**深度与模式双门禁**：`SubagentDepth.reached()` 沿 `parentID` 向上遍历，默认最大深度 `1`（由 `experimental.subagent_depth` 控制）；同时明确拒绝 `agent.mode === "primary"`（如默认主代理 `build`），防止主代理被当成子代理嵌套派生。',
-        '**动态能力裁剪**：`SubagentTool.Plugin` 同时挂载了 `context`、`compaction`、`generate` 三个会话钩子，按当前父 Agent 的 `Permission.evaluate("subagent", agent.id, selected.permissions)` 结果实时过滤非 `primary`、非 `hidden` 的子代理并拼进工具描述——被策略禁止的子代理根本不会出现在模型视野里。',
-        '**模型优先级与类型保护**：`resolveModelRef()` 解析 `"providerID/modelID#variant"` 并校验其必须是聊天模型（显式拒绝 `image` / `video` / `decision` 模型）；新建与续聊统一遵循 `显式 override > agent.model > parent.model` 的继承顺序。',
-      ],
-      callout: {
-        type: 'insight',
-        title: '关键竞态防护：`{ resume: false }` 边界移交',
-        content:
-          '对尚未处于 `active` / `running` 的子会话，`subagent.ts` 在调用 `sessions.prompt()` 时刻意传入 `{ resume: false }`，避免 prompt 直接唤醒子会话；紧接着由 `subagents.start(recovery)` 统一持有启动边界，确保 Job 周期的 `startedSeq` 与恢复记录一定先于子会话执行注册完成。',
-      },
-    },
-    {
-      heading: '2. 事务 Outbox 与“重启不丢回报”的崩溃恢复设计',
-      body: [
-        '后台子代理最难处理的边界是**进程重启、父会话被删除、以及子会话自己又派出了后台命令**。OpenCode 在 `packages/core/src/session/execution/subagent-report.ts` 与 `subagent-job.ts` 中用标准的事务性 Outbox 模式解决：',
-      ],
-      bullets: [
-        '**区分用户取消与服务关闭**：`SubagentJob.start()` 在 `Effect.onInterrupt` 中先查 `jobs.isCancelled(id)`——只有显式取消才调用 `execution.interrupt(id)` 释放子会话 claim；服务器重启触发的中断不释放 claim，重启后可直接通过 `execution.resume(id, { continued: true })` 接续中断的回合。',
-        '**两阶段 `commit` / `deliver`**：`SubagentReport.prepare()` 返回 `commit` 与 `deliver` 两个闭包。`commit` 运行在 `Bus.publish` 的 `BEGIN IMMEDIATE` SQLite 事务内（注释硬性规定严禁碰 `SynchronizedRef` 或开嵌套事务），原子完成 `store.release()` 与 `jobs.recordSubagentReport(report)`；事务提交后再在 `Effect.uninterruptible` 中执行 `deliverReport()`。',
-        '**幂等入队与孤儿保护**：`deliverReport()` 以固定 `notificationID` 写入父会话 `SessionInbox`（`delivery: "steer"`）。若触发 `SessionInbox.LifecycleConflict`，刻意**保留** Outbox 记录并记告警（说明该 ID 已被占用，不能盲删）；若父会话在微秒级窗口内被删除导致外键 defect，则二次查库确认父会话不存在后自动 `completeBackground` 清理。',
-        '**Code Mode / Automation 静默过滤**：通过 `CodeModeAgents.sessionMarker()` 与 `Automation.isRunSession()` 识别由脚本或自动化创建的子会话，若非父会话主动通过 Job 续聊，结束时保持静默不向父会话发噪声汇报。',
+        '同步子代理有两个毛病：一是父会话干等着卡死半天，二是主模型容易陷入无意义的 `sleep` 轮询白烧 Token。OpenCode 干脆一刀切——所有 `subagent` 调用都在后台启动独立 Job，立刻返回 `status: "running"` 和 `sessionID`，让主模型继续并行干别的，等子代理干完由系统主动推送 `<background-result>` 把它叫醒。',
+        '而且工具列表是**动态按权限裁剪**的：父代理当前没权限调用的子代理，根本不会出现在工具描述里，省 Token 也不让模型白试探；同时禁止把主代理（`primary`）当子代理嵌套调用。',
       ],
     },
     {
-      heading: '3. 子树未完结感知：防止“子代理嘴上说完了，后台 shell 还在跑”',
+      heading: '2. 进程重启、父会话被删、子代理背后还在编译——三个经典坑怎么防？',
       body: [
-        '在真实工程中，子代理经常启动一个耗时编译或测试 shell 后先输出一段文字结束当前回合。如果父代理收到 `state="completed"` 就以为大功告成，后续流程会直接读到半成品。',
-        '`SubagentReport.prepare()` 在提交前调用 `SessionBackground.outstanding()` 扫描该子会话整个子树中所有仍在运行的后台任务（`codemode` / `shell` / `image` / `video` / 嵌套 `subagent`），写入 `recovery.outstanding`。',
-        '`SubagentCompletion.deliver()` 渲染 `<background-result>` 时，只要 `input.status === "completed" && recovery.outstanding?.length > 0`，就会把对外状态降级为 `state="running"` 并在正文末尾追加 `Background work still running:` 列表，让父代理准确知道子代理只是阶段性空闲。',
+        '把子代理放进后台后，最难处理的就是异常和边界情况。OpenCode 用了三招非常扎实的设计：',
+      ],
+      bullets: [
+        '**重启不丢回报（事务 Outbox）**：子代理结算时，在同一个数据库事务里同时完成“释放运行状态”和“把待汇报内容写进 Outbox 表”，事务提交后再投递给父会话收件箱；万一投递前进程崩了，重启后扫 Outbox 补发即可。而且系统明确区分“用户点取消”和“服务重启”——重启不释放占位，起来直接续跑。',
+        '**父会话被删也不死循环**：如果子代理汇报那一瞬间父会话刚好被用户删掉了，系统二次查库确认父会话不存在后会自动清理，不卡死在报错重试里。',
+        '**防止“嘴上说完了，后台命令还在跑”**：汇报前先扫一遍子代理名下所有还在跑的 shell、脚本、媒体或孙子任务；只要还有活跃后台任务，就把对外状态降级为 `running` 并附上清单，提醒父代理别急着读半成品。',
       ],
     },
     {
-      heading: '4. 2026.12 演进（T-06-E1）：定时自动化为子 Agent 单独指定模型与 Variant',
+      heading: '3. 2026.12 新能力：定时任务单独选模型 + 默认支持两层嵌套',
       body: [
-        '此前版本中，Automation 定时任务触发子会话时只能依赖目标 Agent 的默认配置或创建者会话的模型设置，无法按单条定时任务为子 Agent 单独选定更省钱或更强的模型/推理档位（variant）。',
-        '2026-12 上游合入 `#68503`（`packages/core/src/automation.ts`，源码核验提交 `491b0b8`）后，定时任务目标增加了可选 `model` 字段，并将解析与校验贯穿到「创建期」和「每次运行期」：',
+        '2026 年 12 月，OpenCode 对子代理补齐了两项实用演进（完整 PR 细节见底部演进日志）：',
       ],
       bullets: [
-        '**三态模型解析路径：** `automation.ts` 中的 `subagent(owner, id, invocation, model?)` 接收运行目标的 `model?: string`：若**显式指定模型**（含纯模型引用或**带 variant** 的模型引用），在目标 Agent 所属的同一个 `Location` 下通过 `Model.resolveRef(models, model)` 解析并绑定到子会话；若**未指定模型**（`model === undefined`），则保持旧配置兼容行为，按目标 Agent 配置或创建者会话默认模型回退。',
-        '**创建期与每次运行期双重校验：** 无论创建自动化规则还是每次定时触发执行，都会在创建者会话的 `Location` 中重新检验项目归属、子代理深度上限（`SubagentDepth.reached`）、非隐藏/非 `primary` 限制、`Permission.assert({ action: "subagent" })`（无人值守 `Permission.Unattended` 下绝不借用环境临时授权）以及 `Model.resolveRef` 有效性；一旦模型被移除或不可用，运行直接报 `InvalidError` 而非静默降级。',
-        '**严格区分自动化行为与普通子 Agent 工具：** 上述 `model` 字段与无人值守权限断言属于 `Automation` 定时目标的专属路径，并不改变普通交互式 `subagent` 工具调用的默认模型继承语义。',
+        '**定时自动化可单独给子代理选模型（含推理档位 variant）**：比如主对话用贵模型，但每天定时巡检的子代理可以单独指定便宜模型；创建规则和每次定时触发时都会重新校验权限和模型是否仍有效，且不影响普通手动调用子代理的默认继承逻辑。',
+        '**默认嵌套深度从 1 层升到 2 层**：此前 `general` 子代理被禁止再派下一层；现在默认允许 `根会话 → general → 孙子代理` 两层嵌套，第三层才拦截（只读的 `explore` 代理仍不可委派）。如果把深度手动配成 `1`，子会话里不仅建不了下一层，还会直接隐藏 `subagent` 工具和嵌套 `agent()` 说明（但保留普通 `llm()` 说明），不让模型看着不能用的工具瞎折腾。',
       ],
-      callout: {
-        type: 'insight',
-        title: '边界与核验范围',
-        content:
-          '该演进基于上游 `packages/core/src/automation.ts` 源码静态核验：若创建者会话目录已迁出原项目或权限被收回，即使定时规则创建时合法，后续触发也会在运行期被 `InvalidError` 拦截。',
-      },
-    },
-    {
-      heading: '5. 2026.12 演进（T-06-E2）：子 Agent 默认嵌套深度升至两层与工具暴露门控（#70264）',
-      body: [
-        '在 `v2.5.1` 稳定版中，`packages/core/src/session/subagent-depth.ts` 的 `experimental.subagent_depth` 默认值是 `1`，同时内置 `general` 子代理的权限列表硬编码了 `{ action: "subagent", resource: "*", effect: "deny" }`——这意味着根会话派出的 `general` 子代理无法再往下委派一层子任务。',
-        '2026-12 上游合入 `#70264`（固定提交 `a1fe8545`，尚未等同于正式版发布）后，默认嵌套深度提升至 `2` 并同步收紧了工具展示与实际建会话两道门控：',
-      ],
-      bullets: [
-        '**默认两层嵌套（`root → general → grandchild`）与 `explore` 对照：** `subagent-depth.ts::reached()` 将默认 `limit` 从 `1` 改为 `2`（同时防御父会话已被删除 `if (!next) return undefined`），`packages/core/src/plugin/agent.ts` 移除了 `general` 代理的 `subagent` deny 规则（保留 `question` deny）。因此默认配置下 `root → general → grandchild` 可以创建第二层子会话，而 `grandchild` 试图再派第三层时被 `SubagentDepth.reached()` 拦截不创建；只读探索型 `explore` 代理仍保留对委派的限制，不能继续派生子代理。',
-        '**工具展示门控 vs 实际建会话（配置 `subagent_depth = 1` 对照）：** `packages/core/src/session/context.ts` 新增统一判断 `const delegate = !Permission.Policy.isActionDenied(policy, "subagent") && (yield* SubagentDepth.reached(session, store, config)) === undefined`。当 `subagent_depth` 显式设为 `1`（或已触达深度上限）时，子会话会同步执行 `available.hidden.add("subagent")` 隐藏委派工具，并把 `delegate = false` 传给 `CodeModeAgents.instructions()`——从而隐藏嵌套 `agent()` 指引，同时仍保留普通无嵌套的 `llm()` 指引；这既避免模型在工具列表里看到不可用工具而盲目试探，又与服务端实际建会话时的深度检查形成双重防线。',
-        '**概念边界：** `subagent_depth` 仅约束**会话父子嵌套层级**，不代表同一层的并行子任务数上限、总 Token/费用用量配额，也不约束外部 CLI 进程调度。',
-      ],
-      callout: {
-        type: 'warning',
-        title: '版本与核验说明',
-        content:
-          '上述对照基于 `v2.5.1` 稳定版源码与 `#70264`（`a1fe8545`）合入提交静态核验，上游合入不等同于已随新稳定版发布。',
-      },
     },
   ],
   invariants: [

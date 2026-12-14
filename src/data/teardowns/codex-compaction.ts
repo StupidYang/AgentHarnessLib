@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: 'ec746e0366ab26dae37f3a24d46fc081238e4c05',
   analyzedDate: '2026.12',
   sortOrder: 20261203,
-  title: 'openai/codex 上下文压缩深拆：三套引擎、投机式异步预压缩与原子前缀替换',
-  subtitle: '直读 codex-rs 源码：看 OpenAI 如何在不阻塞主循环、不丢中途新消息的前提下完成生产级 Context Compaction',
+  title: 'openai/codex 上下文压缩：聊太长快爆窗了，怎么做到“边聊边压缩”不卡顿？',
+  subtitle: '看 OpenAI 如何把枯燥的“写摘要”做成后台提前预热、断网能重试、还不拆散工具调用的防爆窗引擎',
   difficulty: '专家',
-  readMinutes: 11,
+  readMinutes: 10,
   oneLiner:
-    'Codex 的上下文压缩早已不是简单的“调一次模型写摘要”，而是演进为三套并行策略（本地摘要 / 远端 V2 / Token-Budget 零摘要重置）+ 投机式后台预压缩 + 持锁原子前缀替换 + 原子历史分组保护的完整子系统。',
+    '普通 Agent 聊到快爆窗时，整个界面会卡死十几秒等模型写完摘要。Codex 的绝招是**“提前在后台偷偷压缩前半段”**：前台照常跟你聊天，等后台压完了，再把新聊的几句无缝拼回后面；遇到断网、音频超限或工具配对边界，也有各自独立的兜底机制。',
   keyFindings: [
-    '三套策略共用同一套生命周期协议：无论走本地 `compact.rs`、远端 V2 `compact_remote_v2.rs`，还是跳过摘要直接开新窗的 `compact_token_budget.rs`，都统一触发 `PreCompact` / `PostCompact` Hooks 与 `ContextCompactionItem` 事件。',
-    '核心杀手锏是**投机式异步预压缩（Speculative Async Compaction）**：上下文触及 `async_compaction_threshold_percent` 阈值时，后台通过 `oneshot` 提前发起远端压缩；到检查点时再持锁校验 `history_version / model_slug / comp_hash / auth_owner`，把压缩后的前缀与中途新产生的 `suffix` 原子拼合。',
-    '用 `HistoryItemGroup` 与 `i128` 预算计算守住协议不变量：把 `(tool_call, output, ImageResizeNotice)` 捆成不可拆分的原子组，并显式跳过带 `retain_across_windows` 标记的保留输出，防止压缩边界破坏工具配对。',
+    '**先打提前量，不卡主界面**：快到上下文上限时，Codex 不等彻底爆窗，先在后台偷偷把前半段历史发去压缩；前台照常跑，压完后持锁把“压缩后的前半段 + 刚才新聊的后半段”原位拼回（`async_compaction.rs`）。',
+    '**绝不把一次工具调用劈成两半**：压缩或截断时，把“模型调用工具 + 工具返回结果 + 图片缩放提示”捆成不可拆分的整体，绝不删了调用却留下孤零零的结果把模型搞糊涂（`HistoryItemGroup`）。',
+    '**三条兜底路线 + 断网/音频分账重试**：支持本地摘要、远端服务端压缩、直接硬开新窗三种模式；前台远端压缩遇到断网会自动重试或从 WebSocket 切回 HTTP，历史音频超限时则走独立的音频裁剪重试，不浪费网络重试次数。',
   ],
   sourceFiles: [
     {
@@ -118,55 +118,41 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 三套压缩实现并存，为什么都要走同一套 Hook 与 Item 生命周期？',
+      heading: '1. 为什么要有三套压缩办法？因为不同场景下“要省钱还是要快”不一样',
       body: [
-        '在 `codex-rs/core/src/` 下，压缩并不是单一函数，而是针对不同 Provider 能力与产品特性拆出了三套并行实现：`compact.rs`（本地向模型发 `SUMMARIZATION_PROMPT` 生成摘要）、`compact_remote_v2.rs`（调用服务端远端 V2 压缩接口，保留最高 `64,000` token 的近期关键消息）以及 `compact_token_budget.rs`（开启 `Feature::TokenBudget` 时完全跳过模型摘要，直接调用 `sess.start_new_context_window` 开启全新窗口）。',
-        '值得注意的设计细节是：即便是完全不做摘要的 `compact_token_budget.rs`，依然显式发射 `TurnItem::ContextCompaction` 并完整执行 `run_pre_compact_hooks` 与 `run_post_compact_hooks`。原因很直接——外围的遥测统计、插件钩子与客户端 UI 只需要订阅统一的 Compaction 生命周期事件，不必关心底层到底走的是本地摘要、远端压缩还是硬切新窗。',
+        '做长对话编程助手，上下文迟早会撞天花板。Codex 没把鸡蛋放一个篮子里，而是准备了三套打法：**本地叫模型写摘要**（通用，什么模型都能跑）、**交给服务端远端压缩**（省本地带宽，还能保留最近 64,000 token 的原话），以及**干脆不写摘要、直接硬开一个新窗口**（`TokenBudget` 模式，只留最初需求、持久状态和最近关键对话，换取极低延迟）。',
+        '最聪明的地方在于：不管底层用哪一种，对外发出的事件和前后钩子（`PreCompact` / `PostCompact`）长得一模一样。UI 界面、统计插件完全不用操心底层换了哪种策略。',
       ],
     },
     {
-      heading: '2. 投机式异步预压缩：如何在不阻塞主循环的同时保证并发安全？',
+      heading: '2. 后台“偷偷预压缩”：怎么做到不卡顿，还不会把新聊的话覆盖掉？',
       body: [
-        '长会话里最伤体验的瞬间，往往是上下文撞线后整个 CLI 卡住十几秒等压缩返回。`session/async_compaction.rs` 给出的解法是**投机式后台预压缩（Speculative Async Compaction）**：只要 `Feature::AsyncCompaction` 开启、Provider 支持 `RemoteCompactionSupport::V2` 且未启用 `TokenBudget`，当活跃上下文达到 `async_compaction_threshold_percent` 时，不等到真正撞线就在后台 `TaskTracker` 中预先发起一次压缩请求。',
-        '源码里对并发竞态和成本控制的处理非常克制：',
+        '用过早期 CLI 工具的人都体会过那种尴尬：正改代码改到一半，突然撞上限，终端卡死十几秒干等写摘要。Codex 的办法很像“提前备菜”——上下文快到阈值但还没满时，就在后台偷偷把当前的前半段历史拍个快照送去压缩，前台继续正常干活。',
+        '但“一边干活一边换底稿”最怕把新聊的内容弄丢或盖花，Codex 用了三道保险：',
       ],
       bullets: [
-        '**四元组防重复与防错配：** `CompactionAttempt` 记录 `(history_version, model_slug, compaction_hash, auth_owner)`。如果历史版本没变，绝不重复发起后台压缩；如果在等待期间切换了模型或认证身份，`wait_for_pending` 和 `build_and_install_compaction` 会直接丢弃过期候选。',
-        '**锁外准备、锁内注册防关闭竞态：** `maybe_start` 先在 `sess.state` 锁内克隆历史快照并调用 `tasks.token()` 注册占位，随即释放锁在主任务上完成异步输入归一化（注释强调“保持归一化在工具归因采集之前，且不让前台步进抢跑”），最后把网络请求交由后台 `tasks.spawn` 执行。',
-        '**安装期原子拼回 `suffix`：** 真正采纳后台结果时，`PrefixCompactionInstallation::assemble_replacement` 在持有 `SessionState` 锁的状态下切出后台压缩期间新增的 `suffix = &current[self.prefix.len..]`，先验证 `history_version` 与长度合法，再把 `prefix_context` + 压缩后历史 + `suffix` 拼装成新历史，并专门通过 `reset_world_state_sections` 清除易变世界状态段，迫使新窗口刷新环境信息。',
-      ],
-      callout: {
-        type: 'insight',
-        title: '拼上 live suffix 后依然超窗怎么办？',
-        content:
-          '`compact_remote_v2_installation.rs` 的 `run_compaction` 在安装完后台候选前缀后，会立刻再测一次 `context_window_token_status`。如果后台压缩耗时较长、期间主循环又塞进了超大工具输出导致拼完 `suffix` 仍然触发 `token_limit_reached`，它会自动把 `started_item` 置空并回退执行一次前台 V2 压缩（且前台压缩失败时支持 `should_retry_with_current_model` 切回当前模型重试）。',
-      },
-    },
-    {
-      heading: '3. 原子历史分组与 `i128` 截断兜底：如何不把工具配对劈成两半？',
-      body: [
-        '上下文压缩最常见的线上事故不是“摘要写得不够优美”，而是**破坏了消息协议不变量**（例如删掉了 `FunctionCall` 却留下孤立的 `FunctionCallOutput`，或把图片和紧随其后的 `ImageResizeNotice` 拆散）。',
-        '在 `compact_remote_history.rs` 中，Codex 通过 `newest_history_item_groups` 从尾部向前迭代，把一条核心项 `source` 与其紧邻的前置匹配 `tool_call`（当两者均被 pin 住且 `is_matching_tool_output` 为真）以及紧邻的后置 `ImageResizeNotice` 绑定为一个 `HistoryItemGroup`。选择保留或截断时一律以 Group 为最小原子单位。',
-        '在真正超窗的兜底函数 `trim_function_call_history_to_fit_context_window` 中，还有两处老道细节：一是累加 Token 时专门使用 `i128`（源码注释指出，普通估算器的 `i64` 饱和加法可能会掩盖真实溢出，导致删掉一项后估算值仍不准确）；二是通过 `compact_retained_tool_outputs.rs` 检查元数据 `retain_across_windows.unwrap_or(client_authored)`，显式跳过需要跨窗口常驻的客户端保留输出。',
+        '**先对暗号再换底稿**：后台任务会记住拍快照时的“历史版本号、当前模型、摘要哈希、登录身份”。如果等待期间你换了模型或切了账号，这份过期的后台摘要会直接作废，绝不硬塞。',
+        '**加锁把新消息无缝拼回尾巴**：真正替换时，系统先加锁，把“后台压缩期间新产生的对话（`suffix`）”原封不动切出来，拼成「系统前缀 + 压缩后的前半段 + 刚才新聊的后半段」，并顺手刷新易变的环境信息（比如当前目录状态）。',
+        '**拼完还超长就立刻前台兜底**：万一后台压得太慢，期间你又贴了一大段报错日志，导致拼完还是超窗，系统会自动再补跑一次前台压缩，绝不带病发给模型。',
       ],
     },
     {
-      heading: '4. 2026.12 演进（T-01-E1）：强制压缩断网重试、后台开关门控与历史音频总量裁剪',
+      heading: '3. 压缩时最容易翻车的坑：把“工具调用”和“工具结果”劈成两半',
       body: [
-        '此前版本中，强制压缩路径在遇到瞬时断网或上游拒绝历史音频总量时，重试语义与主模型采样链路并不对齐：前台远端压缩若中途断线容易直接失败，后台异步压缩在线程关闭自动压缩后仍存在启动/等待边界，且历史音频超限时容易与网络重试预算混在一起。',
-        '在 2026-12 上游演进（`#66419`、`#65473`、`#66469`，源码核验提交 `9290ff0`）中，Codex 把压缩重试与取消边界拆得极为清晰：',
+        '上下文压缩最常见的线上故障，根本不是摘要写得不好，而是**切坏了对话格式**——比如把模型发出的“我要读文件 A”删掉了，却把“文件 A 的内容”留了下来，模型 API 收到直接报格式错误。',
+        'Codex 的做法很干脆：从最新往最旧扫历史时，把“工具调用 + 对应的工具输出 + 紧跟的图片缩放提示”打包成一个不可拆分的原子组（`HistoryItemGroup`）。要留一起留，要删一起删；同时跳过被打上“跨窗口必须保留”标记的审批或客户端输出，防止把重要约束误删。',
+      ],
+    },
+    {
+      heading: '4. 2026.12 新补齐的三条硬边界：断网重试、关闭自动压缩、音频超限',
+      body: [
+        '长会话上线后很快会撞上三类极端情况，Codex 在 2026 年 12 月把它们的边界拆得很清楚（详细 PR 见底部演进日志）：',
       ],
       bullets: [
-        '**前台远端压缩 vs 回合后压缩 vs 本地压缩：** 前台远端压缩（`compact_remote_v2.rs::run_remote_compaction_request_v2`）改为复用与普通模型采样一致的 `ResponsesStreamRetryState` + `handle_response_stream_error` 状态机，支持短暂断线重试与 WebSocket 失败自动回退 HTTP，同时通过 `.or_cancel(cancellation)` 在等待退避期间响应用户/回合取消，且原始 `prompt.input` 仅临时压入 `ResponseItem::CompactionTrigger {}` 并在失败回退时立刻 `pop()`，确保原始输入不被污染；回合后（Background/post-turn）远端压缩仍受限于更克制的传输重试上限（每种传输最多两次重试），防止后台投机任务无限占用连接；本地压缩则走独立摘要生成调用。',
-        '**关闭自动压缩后的后台门控（`#65473`）：** `session/async_compaction.rs::enabled()` 显式校验 `sess.allows_auto_compaction()`（与 `Feature::AsyncCompaction`、`AsyncCompactionRootOnly`、`!Feature::TokenBudget` 共同组成门控）。当线程关闭自动压缩后，既不再发起新的投机后台压缩请求，也不会在检查点等待遗留的后台候选结果。',
-        '**历史音频总量被拒的独立裁剪循环（`#66469`）：** `compact_remote_v2_attempt.rs` 在网络重试外层维护独立的 `audio_retries` 计数与 `retried_file` 标记。当上游返回 `compact_audio::combined_limit(error.details())` 时，调用 `compact_audio::retry_compaction` 按音频预算（`MAX_HYDRATED_AUDIO_BYTES = 64 MiB`）裁剪并保留引用转写，同时执行 `client.discard_websocket_continuation("audio_retry")` 丢弃旧 WS 续传态；这与网络流断线重试完全分账，且裁剪结果通过正常压缩检查点（`prompt_input` / `prompt_input_metadata`）持久化以支持跨检查点恢复。',
+        '**断网了哪些能等、哪些必须停？** 前台正在等的远端压缩，复用和普通聊天一样的重试机制——短暂断线会自动重连、WebSocket 挂了自动切回 HTTP，你按取消也能立刻停下来，且原始输入不会被临时触发标记污染；但回合结束后跑的后台压缩最多每种传输只试两次，绝不在后台无限死磕。',
+        '**用户关了自动压缩，后台就彻底闭嘴**：只要当前会话关闭了自动压缩，后台预压缩既不会偷偷发起，也不会在检查点傻等旧任务。',
+        '**历史音频太大被拒，单独裁剪不占网络重试次数**：以前对话里语音太多被服务端拒绝时，容易和断网重试混为一谈；现在拆出独立的音频裁剪循环（按 64 MiB 预算逐步裁掉旧音频、保留文字转写），并且裁剪结果会存进检查点，崩溃恢复后依然生效。',
       ],
-      callout: {
-        type: 'warning',
-        title: '边界与核验范围',
-        content:
-          '上述行为均基于上游 `main` 源码（`compact_remote_v2.rs`、`compact_remote_v2_attempt.rs`、`compact_audio.rs`、`session/async_compaction.rs`）静态核验，不等同于已全量发布或线网实测结果；若文件在 preflight 后消失（`rejected_file_id`），最多给予一次文件级回退重试（`retried_file = true`），避免在缺失音频文件上死循环。',
-      },
     },
   ],
   invariants: [

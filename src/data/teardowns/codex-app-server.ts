@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: 'ec746e0366ab26dae37f3a24d46fc081238e4c05',
   analyzedDate: '2026.12',
   sortOrder: 20261200,
-  title: 'openai/codex App Server 深拆：多传输双向 JSON-RPC、细粒度串行化与审批回调通道',
-  subtitle: '直读 codex-rs/app-server 源码：看同一套无头 Agent 运行时如何同时支撑 CLI、IDE、Desktop 与远程控制端',
+  title: 'openai/codex App Server：一套后台引擎，怎么同时稳稳伺候 CLI、IDE 和桌面端？',
+  subtitle: '看双向 JSON-RPC 如何做到“跨会话并发、同会话排队、审批反向弹窗、打字不被刷屏卡死”',
   difficulty: '专家',
-  readMinutes: 10,
+  readMinutes: 9,
   oneLiner:
-    'Codex App Server 将底层 `ThreadManager` 封装为支持 `stdio / WebSocket / Control Socket` 的多端无头守护服务：用细粒度 `ClientRequestSerializationScope` 替代全局大锁、用 `OutgoingMessageSender` 的 `request_id_to_callback` 跑通服务端反向审批挂起，并支持连接级通知退订与字段级实验 API 门控。',
+    '把 Agent 做成多端产品（命令行 + VS Code + 桌面端 + 远程控制）时，最怕一个慢请求拖死所有界面、流式吐字把交互终端卡死、或者多端审批弹窗串线。Codex App Server 用“按会话分队列 + 反向审批回调 + 双通道防堵塞”一次解决。',
   keyFindings: [
-    '细粒度并发串行化（`ClientRequestSerializationScope`）：按 `Global`、`GlobalSharedRead`、`Thread { thread_id }`、`ThreadPath`、`Process`、`FsWatch` 分队列串行——不同会话完全并发，同一会话内的 `thread/start / resume / fork` 与 `turn/start` 严格保序。',
-    '双向 JSON-RPC 与防队头阻塞双通道：`OutgoingMessageSender` 既能向客户端广播流式通知，也能分配 `next_server_request_id` 发起反向 `ServerRequest`（人工审批 / 用户验证）并在 `request_id_to_callback` 挂起等待回包；同时为 `process/*` 交互单独辟出 `process_reply_sender` 通道防高频流事件阻塞终端输入。',
-    '连接级能力协商与向后兼容治理：每个连接独立维护 `experimental_api_enabled` 与 `opted_out_notification_methods`（允许薄客户端按方法名退订不需要的通知）；并通过 `#[experimental(...)]` 宏支持方法级乃至参数字段级（`inspect_params: true`）门控，以及显式拒绝已废弃字段（如 `permissionProfile`）。',
+    '**按对象分队列，不用全局大锁**：不同会话完全并行，互不耽误；但针对同一个会话的操作（比如同时发“开始对话”和“分叉会话”）自动排进同一条小队列，保证状态绝不写乱（`ClientRequestSerializationScope`）。',
+    '**服务端反向弹审批 + 终端独立快车道**：AI 跑高危命令时，服务端主动给客户端发审批请求并挂起等回复；同时专门给交互式终端（PTY）留了独立回包通道，防止大模型疯狂流式输出文字时把你在终端里敲的按键堵死。',
+    '**多端版本不齐也能和平共处**：握手阶段每个客户端可以按需退订自己不认识的通知；新功能在字段级别做实验开关门控，Rust 协议代码一份定义自动导出 TypeScript 类型。',
   ],
   sourceFiles: [
     {
@@ -102,46 +102,32 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 为什么用细粒度 SerializationScope 替代全局锁？',
+      heading: '1. 怎么做到“多标签页互不卡顿，但同一个对话不写乱”？',
       body: [
-        '在多端无头 Agent 服务里，用户可能同时在两个标签页开着不同的 Thread，同时 IDE 插件还在后台跑 `fuzzyFileSearch` 或监听文件变化。如果把所有 RPC 请求丢进单线程串行执行，一个慢请求就会拖死整个 IDE；但如果完全无锁并发，同一个 Thread 上同时收到 `turn/start` 和 `thread/fork` 又会把会话状态写乱。',
-        '`codex-app-server-protocol/src/protocol/common.rs` 用 `ClientRequestSerializationScope` 优雅地解决了这一矛盾：每个客户端请求在协议层就声明自己的串行化作用域——`Thread { thread_id }`、`ThreadPath`、`CommandExecProcess`、`Process`、`FuzzyFileSearchSession`、`FsWatch` 或 `Global / GlobalSharedRead`。调度层只需按 Key 分队列串行，天然实现“跨会话全并发、同会话严格保序”。',
+        '想象你在 IDE 里同时开着两个对话窗口，后台还在搜文件。如果服务端用一把全局大锁，搜文件卡一秒，所有窗口全冻住；但如果完全不加锁，同一个窗口里连续点“发送”和“分叉”，后台状态马上写乱。',
+        'Codex App Server 的做法很干净：每个请求自带一个“排队范围标签”（`ClientRequestSerializationScope`）——有的按会话 ID 排，有的按进程 ID 排，有的按文件监听排。不同标签全并发，同标签严格排队，既快又稳。',
       ],
     },
     {
-      heading: '2. 反向审批 RPC、独立进程通道与断线重放',
+      heading: '2. 审批弹窗、交互终端与断线重连怎么不打架？',
       body: [
-        '与普通 REST/GraphQL 服务最大的不同在于：Agent 运行到一半遇到高危命令或需要用户身份验证时，**是服务端反向向客户端发请求并挂起等待**。`outgoing_message.rs` 展示了生产级双向 RPC 的关键细节：',
+        'Agent 服务和普通网站后端最大的区别是：**跑到一半经常要反过来问人类“这行命令能执行吗？”**。Codex 在消息发送中枢（`OutgoingMessageSender`）里做了三项关键设计：',
       ],
       bullets: [
-        '**服务端反向请求挂起表：** `OutgoingMessageSender` 用原子计数器 `next_server_request_id` 分配 ID，将待响应回调登记到 `request_id_to_callback`，同时用 `PENDING_SERVER_REQUESTS` 指标实时追踪未决审批数量。',
-        '**双通道防队头阻塞：** 除了主通道 `sender`，专门为 `process/spawn / writeStdin / resizePty / kill` 维护独立的 `process_reply_sender`，防止模型流式输出海量 Token Delta 时把交互式 PTY 终端回包堵在队列后面。',
-        '**审批连接与重放连接显式追踪：** 维护 `human_approval_connections`、`verification_connections` 与 `replay_connections`，确保审批弹窗只路由给具备审批能力的人类连接，并在客户端重连后能无缝接续。',
+        '**服务端反向发请求 + 挂起回调表**：服务端分配唯一请求 ID 发给客户端弹窗，把“收到回复后接着干什么”存进回调表等着，不卡死主循环。',
+        '**给交互终端单独开条快车道**：大模型每秒吐出大量流式文字时，如果和终端交互（敲键盘、改窗口大小）挤在一条队列里，终端就会明显卡顿；Codex 专门分出独立通道（`process_reply_sender`）保终端手感。',
+        '**认准“能审批的客户端”**：单独记着哪些连接是人类审批端、哪些支持重连回放，保证弹窗只发给对的人，断网重连也能接上。',
       ],
     },
     {
-      heading: '3. 协议演进治理：单一代码源 + 字段级实验门控 + 连接级退订',
+      heading: '3. 2026.12 补齐的两处并发竞态：初始化通知过滤 & 并行审批不串线',
       body: [
-        '多端客户端（CLI、VS Code、Desktop、Web）往往版本参差不齐。`codex-app-server-protocol` 以 Rust 结构体为单一事实源，自动派生 `JsonSchema` 与 TypeScript 类型（`TS`）；针对灰度新特性，用 `experimental_reason_expr!` 宏实现方法级与参数字段级（`inspect_params: true`）门控，并在 `transport.rs` 的 `should_skip_notification_for_connection` 中自动过滤未开启实验开关或客户端已通过 `opted_out_notification_methods` 显式退订的通知，避免旧版客户端被未知事件撑爆或报错。',
-      ],
-    },
-    {
-      heading: '4. 2026.12 演进（T-04-E1）：初始化并发下的通知过滤时序与独立审批句柄',
-      body: [
-        '在多客户端并发接入或同一回合触发多条并行审批时，此前存在两类微妙竞态：一是连接刚建立尚未完成 `initialize` 握手就提前收到广播，导致 `opted_out_notification_methods` 尚未生效却已漏发被屏蔽事件；二是同一回合内出现两条并行审批时，若审批状态只按回合或宽松键关联，客户端反序答复或服务端撤回后重连容易产生串投或重放。',
-        '2026-12 上游演进（`#65730` 通知过滤初始化时序、`#66206` 独立审批句柄，源码核验提交 `9290ff0`）从连接状态机和回调表两处收口：',
+        '多端并发连接时容易撞上两个隐蔽小坑，Codex 在 2026 年 12 月把它们彻底收口（详细 PR 见底部演进日志）：',
       ],
       bullets: [
-        '**先初始化策略、再激活连接注册（`#65730`）：** `message_processor.rs` 明确约束 `/// Only a successful initialize starts connection registration.` —— `ConnectionState::initialize()` 通过 `OnceLock` 一次性写入 `InitializedConnectionSessionState`（含通知过滤与策略），直到 `initialize` 成功并调用 `connection_initialized()` 后才把该连接纳入广播目标。因此选择退订的客户端绝不会在并发广播窗口内收到被屏蔽事件，而其他未过滤的已注册客户端照常接收，互不干扰。',
-        '**按独立 `RequestId` 交付与撤回（`#66206`）：** `OutgoingMessageSender` 为每条服务端反向审批请求分配唯一 `RequestId` 并在 `request_id_to_callback: Mutex<HashMap<RequestId, PendingCallbackEntry>>` 中维护独立句柄与 `human_approval_recipients` 路由集合。同一回合内两条并行审批各自持有独立句柄：客户端反序答复时按精确 `request_id` 取出并移除对应回调，不会投递给另一条。',
-        '**撤回与回合切换不重放：** 调用 `withdraw_prompt(&request_id)` 会原子 `take_request_callback` 摘除回调并上报 `track_server_request_aborted`；`resolve_server_request` 额外广播 `ServerRequestResolvedNotification`；回合状态切换时 `abort_pending_server_requests()` 统一取消该线程未决请求。因此已撤回或已结算的审批在客户端重连回放（`replay_connections`）时不会再被重放。',
+        '**先完成握手配置、再加入广播名单**：以前连接刚连上、还没走完 `initialize` 握手设置“我想屏蔽哪些通知”时，可能刚好撞上广播而漏收到屏蔽事件。现在强制规定只有 `initialize` 成功落定过滤策略后才把连接注册进广播列表——屏蔽端绝对清净，其他未屏蔽端照常收消息。',
+        '**同一回合弹出两条审批，反序回复也不串、撤回重连不重放**：每条审批请求各自拿独立 `RequestId` 句柄挂回调。哪怕客户端先点了第二条再点第一条，也精准按 ID 交付，绝不投错人；审批被撤回或回合切换取消时，回调会被原子摘除并广播已解决通知，客户端断线重连也不会把旧弹窗再弹出来。',
       ],
-      callout: {
-        type: 'warning',
-        title: '边界说明',
-        content:
-          '该演进依赖 `app-server` 的单次 `initialize` 协议契约与客户端按原 `request_id` 回传响应；若在 `withdraw_prompt` 与客户端回包之间发生微秒级并发竞争，先拿到 `request_id_to_callback` 锁的一方胜出，分析归约器保证同一次审查仅关闭一次。以上基于上游 `main` 源码静态核验。',
-      },
     },
   ],
   invariants: [

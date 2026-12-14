@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: 'd916b9a71b96bc1228586c0efe189ced59dc0bfe',
   analyzedDate: '2026.12',
   sortOrder: 20261204,
-  title: 'anomalyco/opencode 上下文压缩与工具落盘深拆：护缓存预计算、五级渐进降解与字素安全截断',
-  subtitle: '直读 session/compaction*.ts 与 tool-output.ts：看 OpenCode 如何同时兼顾 Prompt Cache 命中率、超窗自救、后台任务记忆与零乱码文件化落盘',
+  title: 'anomalyco/opencode 上下文压缩：怎么既省缓存钱，又能在爆窗/超大图时体面自救？',
+  subtitle: '看 OpenCode 如何把大日志存文件、趁缓存还热提前算好摘要、爆窗时五级温和瘦身，还不忘掉后台任务',
   difficulty: '专家',
-  readMinutes: 12,
+  readMinutes: 10,
   oneLiner:
-    'OpenCode 的上下文治理由“前端工具输出双阈值落盘（`2,000 行 / 50 KiB` 字素边界截断）+ 后台护缓存预计算摘要（`60k` 提前量 + 缓存 TTL 余量检查）+ 五级渐进文本降解与四档退避重试 + 原生/摘要双引擎”四层构成，并在检查点中固化 `<subagents>` 与 `<background-work>` 防止压缩后“失忆”。',
+    '很多 Agent 一压缩就把昂贵的 Prompt Cache 打碎，或者直接一刀砍掉半截历史导致上下文错乱。OpenCode 从入口到爆窗建了四道防线：**超大工具输出先存盘**、**趁缓存还热在后台预计算但不提前替换**、**压缩后顺带记住谁还在后台干活**、**真爆窗或图片太大时按五级温和瘦身且不动已存历史**。',
   keyFindings: [
-    '**护缓存后台预计算（Cache-Aware Precompute）**：当上下文距上限还剩 `PRECOMPUTE_LEAD = 60,000` tokens 时启动后台摘要 Fiber，但**前提是最新响应仍在 Prompt Cache TTL 内（`age <= ttl - 30s`）**且未切换模型；算完后**暂存不立刻替换**（避免提前改写前缀毁掉剩余步数的缓存），等到真正触发自动压缩且尾巴长度不超过 `40%` 预算时直接瞬时切换。',
-    '**五级渐进降解 + 四档溢出退避**：当原文放不下或服务端拒收时，`flattenAndDropOldest()` 按轮次（Exchange）逐级从最旧往最新降解：`0 原文 → 1 截断工具输出(2k字) → 2 移除工具输出并截断入参 → 3 仅保留用户文本 → 4 整轮省略`，**所有轮次升完一级才升下一级，且最新一轮永不省略**；若仍被拒则按 `SHRINK_STEPS = [0.85, 0.7, 0.5, 0.35]` 退避重算。',
-    '**字素簇安全的工具输出落盘（`ToolOutput`）**：工具输出超出 `2,000 行` 或 `50 KiB` 时，`byteBoundary()` 结合 `TextEncoder.encodeInto` 与 `Intl.Segmenter(granularity: "grapheme")` 精确定位截断点（不劈裂 UTF-8、`\r\n` 或多码点 Emoji/国旗），全文落盘至 `<data>/tool-output/tool_<id>` 并由按需唤醒的 7 天清道夫回收。',
+    '**算好了也不急着换，专为了保住 Prompt Cache**：快到上限前（还剩 60k token）在后台提前算摘要，但前提是服务端缓存还热着（剩 30 秒以上寿命）；算完先存着不立刻替换，免得提前改写前缀毁掉当前缓存，真撞线时再瞬时切换。',
+    '**爆窗不“一刀切”，而是五级温和瘦身**：真塞不下时，按轮次从最旧往最新逐级压缩——先剪旧工具输出 → 再去掉工具输出 → 再只留用户说的话 → 最后才省略整轮，且**最新一轮永远不删**。',
+    '**大日志不直接糊进上下文，截断还防中文/Emoji 乱码**：工具输出超 2,000 行或 50 KiB 就全文存进本地文件，只把头尾和路径给模型；截断时用 `Intl.Segmenter` 按字素簇对齐，绝不把一个 Emoji 或多字节字符劈成乱码。',
   ],
   sourceFiles: [
     {
@@ -98,61 +98,32 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 护缓存后台预计算：为什么“算好了也不立刻换”？',
+      heading: '1. 为什么要“算好了摘要也不立刻替换”？账单经济学',
       body: [
-        '很多 Agent 看到上下文快满了就直接提前压缩，结果反而把原本命中的 Prompt Cache 彻底打碎，后面每一步都要重付全量 prefill 费用。`packages/core/src/session/compaction.ts` 的 `precompute()` 把 Prompt Cache 经济学写进了状态机：',
-      ],
-      bullets: [
-        '**固定提前量 + 小窗保护**：在距 `ceiling`（默认预留 `max(15%, 16k)`，吸收 p99 ~22k 的单步突增）还剩 `min(PRECOMPUTE_LEAD=60_000, (ceiling - cycleStart) / 2)` 时，后台 `Effect.forkIn(scope)` 发起摘要，目标覆盖最新一条已计量响应 `anchorIndex` 之前的前缀——这恰好是供应商刚刚缓存好的前缀。',
-        '**缓存余温门禁**：若切换了模型/variant，或 `now - anchor.time.created > cacheLifetime(5m) - 30s`（例如用户离开 5 分钟回来，缓存已过期），直接放弃预计算，避免冷缓存下同时把整段前缀重算两遍。',
-        '**暂存待换与四重失效条件**：预计算结果存入 `precomputed` Map 而**不立刻替换**；真正到达自动压缩点时，`usePrecomputed()` 校验是否切到 Native 压缩、历史是否被改写（`firstID` / `keepID` 不匹配）、以及 `keepID` 之后的尾巴是否超过 `PRECOMPUTED_TAIL_SHARE = 0.4`（40% 预算）；任一不满足即取消 Fiber 回退同步重算；连续失败 `PRECOMPUTE_MAX_FAILURES = 2` 次则暂停本周期预计算。',
+        '大模型有个隐藏成本：只要前缀保持不变，Prompt Cache 能省掉高达 90% 的输入费用；一旦提前把前半段替换成摘要，剩下的几轮全变冷启动，反而更贵。',
+        'OpenCode 的做法非常精明：离上限还剩 60k token 且**确认服务端缓存还没过期（剩余寿命 > 30s）**时，趁热在后台把摘要算好存起来，但**绝不提前替换当前上下文**。等真正撞上限时，只要后面新聊的尾巴没超过 40% 预算，立刻把这份现成摘要瞬时切上去，既省钱又不卡顿。',
       ],
     },
     {
-      heading: '2. 摘要模板、单次 NUDGE 纠偏与双形态 Native 压缩',
+      heading: '2. 压缩最怕“失忆”：7 段模板 + 记住后台还有谁在干活',
       body: [
-        'OpenCode 同时支持**文本检查点摘要**与**供应商原生加密压缩（`compactNatively`）**：',
+        '写摘要最常见两个翻车点：一是模型自由发挥漏掉关键进度，二是压缩完忘了自己刚才派出去的后台编译或子代理。OpenCode 的应对很直接：',
       ],
       bullets: [
-        '**7 段结构化模板 + 旧格式一次性瘦身**：`SUMMARY_TEMPLATE` 强制要求 `Objective / Requirements / Decisions / Work State (Completed/Active/Blocked) / Next Move / Relevant Files (≤15) / Important Context`，并明确禁止复述 `AGENTS.md` 等会被重新注入的仓库规范；若检测到旧版 `#48058` 之前带 `## Additional Context` 的膨胀检查点，自动追加一次性重写指令防滚雪球。',
-        '**单次 NUDGE 纠偏**：如果模型输出的摘要未包含任何模板 `##` 标题，`summarize()` 会追加一条 `NUDGE` 消息再试一次，仍不合规才返回 `compaction.failed`，且 `deliver()` 对这类格式失败永不走网络重试策略。',
-        '**Native 压缩双机制**：`compactNatively()` 同时适配 `mechanism: "trigger"`（发送触发器拿回加密 checkpoint，由本地补回 `recentUserMessages` 拼成 `[U U][item]`）与 `mechanism: "endpoint"`（由服务端直接返回 replacement window）。且 `due()` 显式等待加密窗收到至少一条实测响应后再允许下一次自动压缩，避免加密窗估算为 0 触发误判。',
-      ],
-      callout: {
-        type: 'practice',
-        title: '检查点固化运行态：`<subagents>` 与 `<background-work>`',
-        content:
-          '压缩最容易丢掉“还有谁在后台干活”。`SessionCompactionSubagents.collect()` 与 `SessionCompactionBackground.collect()` 在写入持久压缩事件时，把直属子代理（含运行中与最近 10 个空闲，总上限 20）及当前会话的后台 shell/codemode/media 任务快照进检查点 metadata，后续重放时渲染为 `<subagents>` 和 `<background-work>` 块，彻底消除压缩后的后台失忆。',
-      },
-    },
-    {
-      heading: '3. 五级按轮次渐进降解与字素安全 `ToolOutput` 落盘',
-      body: [
-        '当上下文已经爆窗或带图导致 `payload-too-large` 时，粗暴砍掉前半段历史会破坏工具配对和最近推理。OpenCode 在 `deliver()` 与 `flattenAndDropOldest()` 中实现了一套极其克制的降解算法，并与前端 `ToolOutput` 形成上下游配合：',
-      ],
-      bullets: [
-        '**广度优先的五级降解**：先把历史按 `user` 消息边界切成若干 Exchange，预先在 `TRANSCRIPT_LEVELS = [0, 1, 2, 3, 4]` 下渲染每个 Exchange 并计算 token 差值；然后**按级数外循环、从最旧轮次到最新轮次内循环**逐步压低体积——先剪旧工具输出（首尾各留 `2,000` 字符），再移除旧工具输出并剪入参，再只留用户话术，最后才整轮省略，且**最新一轮永不省略**。',
-        '**区分字节超限与 Token 溢出**：收到 `payload-too-large`（通常是内联图片/PDF 引起）时先置 `asText = true` 剥离媒体重发，不消耗 `SHRINK_STEPS` 次数；真正的 `isContextOverflow` 才按 `0.85 → 0.70 → 0.50 → 0.35` 四档退避。',
-        '**字素边界安全落盘**：`packages/core/src/tool-output.ts` 对每条工具返回实施 `MAX_LINES = 2,000` 与 `MAX_BYTES = 50 KiB` 双上限，取先到达者截断。`byteBoundary()` 先用 `TextEncoder.encodeInto` 找不拆码点的字节边界，再针对非 ASCII 字符用 `Intl.Segmenter(..., { granularity: "grapheme" })` 回退到完整字素簇起点，同时避免劈开 `\r\n`；全文落盘至 `tool_<id>` 并返回 `[showing lines 1-N of M; full output saved to ...]`。',
+        '**7 段固定模板 + 最多提醒一次**：强制摘要包含目标、需求、决策、当前进展、下一步、关键文件等 7 段；如果模型没按格式写，只发一次 `NUDGE` 提醒重来，再不行就明确报错不死循环；若供应商支持原生加密压缩（Native），优先走原生。',
+        '**把后台活儿写进检查点**：压缩那一刻，顺手把当前直属子代理列表和正在跑的后台命令/脚本快照成 `<subagents>` 与 `<background-work>` 块塞进检查点，压缩完醒来照样记得“谁还在后台干活”。',
       ],
     },
     {
-      heading: '4. 2026.12 演进（T-06B-E1）：内联媒体估算、服务端三类超限恢复与只读上下文索引',
+      heading: '3. 塞不下、图片太大、音频太多怎么办？五级瘦身 + 三路分流自救',
       body: [
-        '此前版本在多模态（特别是内联音视频）进入长会话时存在两个盲区：一是缺乏对内联 Base64 音视频的 token 估算，容易在真正发往模型时才被服务端以媒体数量或请求体积拒收；二是缺少只读诊断视图来对照本地估算与即将发送的请求组成。',
-        '2026-12 上游合入 `#68645`（`38432af`）、`#68824`（`a099236`）与 `#68429`（源码核验提交 `491b0b8`）后，形成了完整的估算—恢复—观测闭环：',
+        '遇到超大日志、多模态图片/音视频或者真爆窗时，OpenCode 按“先入口控流 → 再临时瘦身出站请求 → 绝不破坏已存历史”的原则处理（2026.12 演进细节见底部日志）：',
       ],
       bullets: [
-        '**内联音视频 vs 直接引用、请求字节 vs 模型 Token（`#68645`）：** `compaction.ts` 为内联 Base64 载荷新增 `VIDEO_BASE64_PER_TOKEN = 500` 与 `AUDIO_BASE64_PER_TOKEN = 650` 启发式换算，区分内联字节流与直接引用；将本地字节/字符估算与服务端实际模型 token 预算解耦。',
-        '**三类服务端拒绝分流恢复（`#68824`）：** `deliver()` 在捕获 `AIError` 后明确拆开 `cause.details.kind === "media-limit"`（媒体数量/媒体上限）、`"payload-too-large"`（请求体字节超限）与 `"context-overflow"`（上下文窗口溢出）三条分支。遇到 `media-limit` 或 `payload-too-large` 且尚未降为纯文本时，优先置 `asText = true` 仅对**本次出站请求**剥离媒体重发，不触碰已持久化的会话历史；若仍 `payload-too-large` 或触发 `context-overflow`，则按有限步数 `SHRINK_STEPS` 逐级缩小 `target` 并走 `flattenAndDropOldest` 降解，步数耗尽后显式返回 `compaction.failed`，杜绝无限重试。',
-        '**实验性上下文只读接口（`#68429`）：** 通过 `SessionContextUsage`（`session/context-usage.ts` 及 `api/session/context.md`）暴露只读用量估算与请求内容索引，便于排查系统提示、工具快照、历史消息与附件各自的占比。',
+        '**入口先截断存盘**：单条工具输出超 2,000 行或 50 KiB 直接落盘保存 7 天，只把摘要和路径给模型，并用字素级边界对齐防止劈烂中文和 Emoji。',
+        '**三类服务端拒收分开救**：发给模型时如果被拒，代码明确区分「媒体数量超限（`media-limit`）」「请求体积过大（`payload-too-large`）」和「上下文溢出（`context-overflow`）」。前两种先仅对**这一次出站请求**剥离音视频/图片转纯文本重发（数据库里的原始历史分毫不改）；真溢出再按五级从最旧轮次逐步瘦身，并按 85% → 70% → 50% → 35% 最多退避 4 次，保住最新一轮不删。',
+        '**新增只读上下文诊断视图**：支持估算内联音视频占比并提供只读的上下文内容索引，方便排查到底是谁把窗口撑爆了（注意：估算值不是服务商账单，索引也不是完整抓包）。',
       ],
-      callout: {
-        type: 'warning',
-        title: '观测边界：索引 ≠ 完整请求录包，估算 ≠ 服务端计费',
-        content:
-          '只读上下文接口返回的是结构化请求内容索引与启发式估算值，不包含上游 HTTP 线网级完整请求录包，也不能直接等同于模型服务商账单 token；且出站请求级的媒体剥离与文本降解均只作用于当次重试载荷，数据库内已存原始会话历史保持不变。',
-      },
     },
   ],
   invariants: [

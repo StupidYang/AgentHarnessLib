@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: 'd916b9a71b96bc1228586c0efe189ced59dc0bfe',
   analyzedDate: '2026.12',
   sortOrder: 20261204,
-  title: 'anomalyco/opencode 运行时内核与事件协议深拆：门铃协调器、三级收件箱与背压 SSE 总线',
-  subtitle: '直读 run-coordinator.ts、inbox.ts、bus.ts 与 server/event-feed.ts：看 OpenCode 如何用 Effect 纤维 + SQLite 持久事件流实现并发安全的多端 Agent 运行时',
+  title: 'anomalyco/opencode 运行时内核：多端同时发消息、中途插话和重启恢复怎么不打架？',
+  subtitle: '看 OpenCode 如何用“门铃防漏唤醒 + 三级收件箱 + 事务事件总线 + 慢连接熔断”稳住并发执行',
   difficulty: '专家',
-  readMinutes: 11,
+  readMinutes: 9,
   oneLiner:
-    'OpenCode 的新架构将 Agent 执行引擎彻底拆成“单会话单纤维门铃协调器（`SessionRunCoordinator`）+ 三级语义收件箱（`steer / control / input`）+ 原子事务持久事件总线（`Bus`）+ 有界背压 SSE 推送流（`EventFeed`）”四层，彻底消除高并发多端操作下的竞态与漏唤醒。',
+    '当命令行、桌面端、网页端和后台子代理同时往同一个对话塞消息时，最容易出现“两条循环把历史写花”“消息刚到却没人唤醒”或“一个卡死的网页拖垮整个后台”。OpenCode 用门铃协调器 + 三级收件箱 + 事务事件总线把这些并发坑全部抹平。',
   keyFindings: [
-    '**门铃协调器（Doorbell Coordinator）消除空闲竞态**：`SessionRunCoordinator` 为每个 `sessionID` 保证至多一条活跃 Fiber，用 `pendingWake` 门铃变量封死“最后一次队列检查”与“转入空闲”之间的非原子窗口；多条并发唤醒按范围合并（`"input"` 吸收 `"steer"`），且 `settled` 钩子在 Fiber 退出前于同一纤维内跑完再解锁所有 `Deferred` 等待者。',
-    '**三级收件箱投递语义 + 幂等首入胜出**：`SessionInbox` 精细区分 `steer`（回合中途步骤边界即可插队纠偏）、`control`（队头控制指令，不放行普通排队 prompt）与 `input`（空闲边界取下一条新任务），并在 `KeyedMutex` 下跨 `SessionInboxTable` 与 `SessionMessageTable` 做幂等对账，防重试重复入队。',
-    '**事务内投影 Bus + 有界背压 `EventFeed`**：`Bus.publish` 支持把本地状态投影 `commit(seq)` 绑进同一 SQLite 事务（失败即整体回滚不发事件）；`EventFeed` 为每条 SSE 连接分配 `4,096` 容量有界队列，慢客户端满队直接抛出 `SubscriberOverflowError` 精准踢出而不拖垮全局，同时跨多订阅者懒编码同一事件仅序列化一次 JSON。',
+    '**每个会话只跑一条主循环，靠“门铃”防漏唤醒**：同一会话绝不并发跑两条执行流；如果新消息刚好在上一轮刚准备下班的瞬间到达，门铃状态位（`pendingWake`）会把它留下来顺手接力跑完，永不睡死。',
+    '**消息分三档进场，该插队的插队、该排队的排队**：用户中途纠偏或子代理汇报走 `steer`（工具步之间就能插进来看）；`/compact` 等控制命令走 `control`；普通新提问走 `input`（等当前回合彻底闲下来再消费）。',
+    '**落库和发事件绑在同一个事务，慢网页单独踢掉**：事件和状态更新同事务提交，要么全成要么全回滚；给每个 SSE 订阅端配 4,096 条有界队列，谁卡死了单独断开它，绝不拖慢其他客户端。',
   ],
   sourceFiles: [
     {
@@ -97,58 +97,33 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. `SessionRunCoordinator`：把“单会话并发排空”写到教科书级别',
+      heading: '1. “门铃协调器”：怎么保证一个会话绝不跑双份，也绝不漏掉新消息？',
       body: [
-        '在多客户端（TUI + Desktop + Web + 后台 Subagent 回报）同时向同一个会话发消息时，最容易踩的坑有两个：**并发起两条主循环把上下文写乱**，或者**新消息恰好在主循环刚判定完“无新任务”但还没退出时到达导致永久睡死**。',
-        '`packages/core/src/session/run-coordinator.ts` 用不到 210 行纯 Effect 原语（`FiberSet` + `Deferred`）给出了极优雅的解法：',
-      ],
-      bullets: [
-        '**门铃（`pendingWake`）与范围吸收**：每条会话在 `executions` Map 中至多对应一条 Fiber。若会话正在跑，`wake(key, scope)` 不起新 Fiber，而是把 `execution.pendingWake` 置为更宽的范围（`"input"` 永远吸收 `"steer"`）；每轮 `drain` 结束后检查门铃，若响了就通过 `Effect.yieldNow` 蹦床递归继续排空，彻底杜绝同步排空爆栈。',
-        '**后置结算与接力执行**：即使门铃在排空循环决定退出之后、或在失败/中断清理期间才响起，`settle()` 也会检测到残留的 `execution.pendingWake`，在释放当前 `Deferred` 前立刻拉起下一棒接力执行（successor execution），永不漏单。',
-        '**即时中断 + 清理期新请求隔离**：`interrupt(key, reason)` 只置 `stopping = true`、清空本次意图已累积的 `pendingWake` 并异步 `fork(Fiber.interrupt(owner))`，**立刻返回 `true`** 不阻塞 HTTP 中断接口；而在清理期间新到达的 `wake` 会被视作全新意图并在 `settle()` 时正常启动。',
-        '**拒绝加入垂死执行**：`run(key)` 若看到 `execution.stopping === true`，拒绝直接复用它的退出状态，而是 `Deferred.await(done)` 等清理完毕后再重新拉起全新执行。',
+        '做多端 Agent 后台时，最经典的两个并发事故是：**同时启动两条循环把对话写乱**，或者**主循环刚查完队列说“没活了”准备睡觉，下一毫秒新消息到了，结果永远没人叫醒它**。',
+        'OpenCode 的协调器（`SessionRunCoordinator`）给每个会话只发一张“执行通行证”加一个“门铃（`pendingWake`）”：正在干活时有新消息来，不去另起循环，而是按响门铃；本轮收尾退出前看一眼门铃，只要响过就立刻接力开下一棒。用户点中断时立刻返回，但清理期间新发进来的消息会被当成新意图保留下来继续跑。',
       ],
     },
     {
-      heading: '2. `SessionInbox` 三级消费边界与幂等对账',
+      heading: '2. 为什么收件箱要分三档？插话、命令、新任务不能混在一起',
       body: [
-        '并非所有进入会话的消息都该在同一个时机被模型看到。`packages/core/src/session/inbox.ts` 抽象了清晰的 `Reach = "steer" | "control" | "input"` 三级消费契约：',
+        '不是所有发进来的消息都该立刻打断模型。`SessionInbox` 把进入会话的消息清清楚楚分成三档：',
       ],
       bullets: [
-        '**`steer`（步间纠偏）**：在多步工具循环中途的步骤边界即可消费（例如用户中途插话纠正方向，或后台 Subagent 发回 `<background-result>` 合成消息）。',
-        '**`control`（队头控制）**：允许消费队头的控制项（如 `/compact` 或会话迁移 `move`），同时保持普通排队 prompt 继续停泊等待。',
-        '**`input`（空闲取新活）**：只有会话完全空闲时才从队列拉取下一条用户新任务。',
-        '**跨表幂等对账（`reconcile`）**：`admit()` 同时查询未消费的 `SessionInboxTable` 和已经提升为历史消息的 `SessionMessageTable`——如果客户端网络超时重试同一 `id`，只要 `sessionID` 和 `type` 匹配就直接返回既有记录；若 `id` 撞到不同会话或不同类型（含 compaction），则抛出 `LifecycleConflict`。',
+        '**`steer`（中途插话 / 子代理汇报）**：模型还在连续调工具时，步骤间隙就能插进去看，及时纠偏。',
+        '**`control`（控制命令）**：比如手动触发压缩 `/compact`，可以在队头优先处理，不顺带放行后面排队的普通新提问。',
+        '**`input`（普通新任务）**：老老实实排队，等当前这一轮彻底干完闲下来再消费；而且网络超时重试同一条消息 ID 时，系统会跨待消费表和历史表自动去重，绝不重复执行。',
       ],
     },
     {
-      heading: '3. 事务性 `Bus` 与背压隔离的 `EventFeed`',
+      heading: '3. 事务总线 + 防拖垮的 SSE 推送 + 重启跨回合衔接',
       body: [
-        '在事件驱动架构中，“数据库写成功但事件没发出去”和“一个卡死的浏览器标签页把整个服务内存撑爆”是最常见的生产事故。OpenCode 用 `bus.ts` 和 `server/src/event-feed.ts` 精准切掉这两个隐患：',
+        '在事件同步和崩溃恢复这两个最容易掉链子的地方，OpenCode 的做法非常干净（2026.12 演进详情见底部日志）：',
       ],
       bullets: [
-        '**同事务 `commit(seq)` 投影**：`Bus.PublishOptions` 提供 `commit?: (seq) => Effect` 回调，在持久事件写入 `EventTable` 并递增 `EventSequenceTable`（`max(seq, new_seq)`）的同一 SQLite 事务内执行本地投影；任何失败都会回滚整个事务，做到“要么事件与状态一起落盘并广播，要么什么都不发生”。',
-        '**读时自动版本迁移**：`decodeStoredData()` 统一经 `SessionLegacy.event(type, data)` 升级历史事件载荷，避免老会话升级后反序列化炸库。',
-        '**有界队列 + 单次懒编码 + 扩展隔离**：`EventFeed` 给每个 SSE 订阅者分配 `SubscriberCapacity = 4_096` 的 `Queue.dropping`。推送事件时先过滤订阅 `types`，只对首个命中的订阅者执行一次 `JSON.stringify` 并复用给其余订阅者；若某个慢客户端队列满载，`offer()` 立即将其移出 `subscribers` 并以 `SubscriberOverflowError` 终止该连接；外部 `Extension` 各自运行在 `Scope.fork(scope)` 子作用域内，扩展报错或编码失败绝不拖垮主事件流。',
+        '**落库和发事件绑死**：写事件表和更新业务状态在同一个 SQLite 事务里完成，绝不出现“库写了但前端没收到”或“前端收到了但落库回滚”。',
+        '**单次序列化 + 踢掉慢连接**：多个网页标签同时看一个会话时，每条事件只做一次 `JSON.stringify` 大家共用；如果某个标签卡死导致它的 4,096 条队列满了，直接断开这个慢连接，不连累其他人。',
+        '**重启先续旧回合，再按门铃吃排队消息**：服务正常关机/重启时保留当前回合的运行占位，起来后先接续未完结的旧回合，绝不让排队的新消息抢跑；收尾瞬间才按门铃交接新输入，后台子任务则经事务 Outbox 原子回报，做到不丢、不重、无空回报。',
       ],
-    },
-    {
-      heading: '4. 2026.12 演进（T-06D-E1）：旧回合收尾、排队消息与后台子任务的跨恢复时间线',
-      body: [
-        '在进程重启或用户中断与新消息并发到达的边缘窗口，最容易出现三类故障：旧回合收尾期间崩溃后重复消费或丢失新输入、排队消息抢在未完结旧回合之前执行、以及后台子任务在父会话收尾瞬间产生空回报或漏回报。',
-        '2026-12 上游通过 `#67880`（新输入排队）、`#68385`（后台等待）与 `#68568`（`0d0dd19`，收尾期间恢复）在 `execution.ts`、`run-coordinator.ts` 与 `inbox.ts` 上收拢为一条清晰的跨恢复时间线（源码核验提交 `491b0b8`）：',
-      ],
-      bullets: [
-        '**阶段 1 · 崩溃/重启恢复旧回合：** 服务关闭（`outcome.reason === "shutdown"`）触发 `settled` 时，刻意调用 `subagentReport.clear(sessionID)` 并**保留**会话 claim 与运行中的 `Job` 记录，不误标取消；重启后以 `continued: true`（`{ _tag: "Continue", step: 1 }`）先接续未完结的旧回合，而不是直接切到新排队消息。',
-        '**阶段 2 · 门铃交接与消耗排队新消息：** `run-coordinator.ts::settle()` 在当前执行退出瞬间检查 `execution.pendingWake`——若旧回合运行或收尾清理期间有新输入入队，立刻 `start(key, false, execution.pendingWake)` 启动后继执行。用户中断带 `{ resume: true }` 时，通过 `SessionInbox.boundary(db, sessionID, "control")` 仅唤醒 `steer` / `control` 项，排队中的下一轮 `input` 保持停泊直到回合真正空闲，保证不丢不重。',
-        '**阶段 3 · 等待后台子任务与原子回报：** `execution.ts::settled` 对非 shutdown 终态先执行 `subagentReport.prepare(sessionID, outcome)`（声明 Job generation 并写 Outbox），再通过 `publishTerminal(bus, sessionID, outcome, settlement.commit)` 在单次事务内原子发布终态与落库，随后 best-effort 投递 `settlement.deliver`；若投递前崩溃，保留的 Outbox 标记在下一次重启时恢复重投，且因 `startedSeq` 与 `boundGeneration` 绑定了真实执行周期，避免产生无内容的空回报。',
-      ],
-      callout: {
-        type: 'practice',
-        title: '边界与核验范围',
-        content:
-          '上述时间线基于 `packages/core/src/session/execution.ts`、`run-coordinator.ts` 与 `inbox.ts` 源码静态核验：跨重启恢复依赖 SQLite 持久化的 claim、Job 与 Outbox 标记；若外部工具已产生不可逆副作用，重启接续不提供“外部副作用恰好执行一次”的分布式事务保证。',
-      },
     },
   ],
   invariants: [

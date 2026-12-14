@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: 'ec746e0366ab26dae37f3a24d46fc081238e4c05',
   analyzedDate: '2026.12',
   sortOrder: 20261199,
-  title: 'openai/codex 跨平台 OS 沙箱深拆：Seatbelt、Bubblewrap/Landlock 与 Windows 受限令牌',
-  subtitle: '直读 codex-rs/sandboxing 源码：看 Codex 如何把文件系统、网络代理与防 PATH 劫持落实到操作系统内核边界',
+  title: 'openai/codex 跨平台沙箱：怎么放心让 AI 敲命令，又不怕删库泄密？',
+  subtitle: '不靠脆弱的“正则黑名单”，直接把读写和联网权限锁死在 macOS / Linux / Windows 操作系统内核层',
   difficulty: '专家',
-  readMinutes: 10,
+  readMinutes: 9,
   oneLiner:
-    'Codex 不把安全底线寄托在正则黑名单上，而是通过 `codex-rs/sandboxing` 统一编排三平台内核隔离——macOS Seatbelt（`.sbpl`）、Linux Bubblewrap（主路径）+ Legacy Landlock + Seccomp、Windows Restricted Token，并与托管网络代理（`codex-network-proxy`）及执行边界路径校验深度联动。',
+    '很多 Agent 靠正则拦截 `rm -rf`，但模型换个写法就能绕过。Codex 的思路是**把安全底线直接压进操作系统内核**——macOS 用 Seatbelt、Linux 用 Bubblewrap、Windows 用受限令牌，再配合受控网络代理，哪怕模型中招被注入恶意指令，系统内核也会直接挡在门外。',
   keyFindings: [
-    '三平台原生内核后端统一收口：上层编排只传递平台无关的 `PathUri` 与 `PermissionProfile`，进入执行边界才由 `SandboxBackend::prepare` 转换为对应平台的 `SandboxExecRequest`（macOS `Seatbelt` / Linux `Bubblewrap`+`Seccomp` / Windows `RestrictedToken`）。',
-    'Linux 主路径从单纯 Landlock 演进为 **Bubblewrap 命名空间隔离优先**：`linux.rs` 明确规定只要启用托管网络（`enforce_managed_network`）就强制走 Bubblewrap 的隔离网络命名空间，同时传递 `--expected-cwd-identity` 防工作目录切换竞争（TOCTOU）并显式拦截不兼容的 WSL1 环境。',
-    '细节级安全加固：macOS 硬编码 `/usr/bin/sandbox-exec` 防 `PATH` 劫持，Unix Domain Socket 走独立白名单且拒绝未归一化路径；Windows 提权配置仅放行 `USERNAME / USERPROFILE / SYSTEMROOT` 三个环境变量；网络隔离与 `codex-network-proxy` 配合实现按域白名单与受控 MITM CA 只读挂载。',
+    '**真正起作用的是内核隔离，不是提示词劝说**：上层只传“允许改哪些目录、能不能联网”，真正跑命令前，按操作系统自动翻译成原生内核沙箱规则，越界读写直接被系统拒绝。',
+    '**防得住各种“钻空子”**：macOS 写死 `/usr/bin/sandbox-exec` 防止坏人在 `PATH` 里塞假命令；Linux 只要开了托管网络就强制用 Bubblewrap 隔离网络命名空间，并且检查目录身份防止“检查完瞬间偷梁换柱”（TOCTOU）；遇到不支持的 WSL1 直接报错，绝不偷偷裸跑。',
+    '**分清“代码报错”和“沙箱拦截”**：命令失败后，Codex 会专门识别是不是被沙箱拦住了——代码写错了让 AI 自己改，被沙箱拦了才弹出来问人类“要不要临时放权”。',
   ],
   sourceFiles: [
     {
@@ -110,28 +110,28 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 为什么执行边界才做路径转换？PathUri 与三平台后端抽象',
+      heading: '1. 为什么不能只靠黑名单拦截危险命令？',
       body: [
-        '在支持本地 CLI、WSL、远程 Exec Server 的架构下，如果上层编排过早把路径转成某个 OS 的字符串，跨主机或跨路径惯例（POSIX vs Windows）时就会出错。`manager.rs` 明确规定：编排与传输层全程保留平台无关的 `PathUri`，直到命令真正抵达执行边界构造 `SandboxExecRequest` 时，才由 `SandboxBackend::prepare` 校验并转为宿主机原生路径与内核沙箱启动参数。',
-        '同时，三类操作场景（普通命令 `Command`、继承终端 `InheritedTerminal`、文件系统助手 `FileSystemHelper`）分别映射到不同粒度的沙箱 Profile，避免为了兼容交互式终端而给后台文件工具多放开不必要的系统调用。',
+        '让 AI 在电脑上跑终端命令时，新手最容易想到写个黑名单禁掉 `rm -rf`、`curl`。但现实里黑名单几乎一捅就破——用 `python -c`、`base64` 编码或者软链接就能轻松绕过。',
+        'Codex 的做法是**把权限边界交给操作系统内核**。上层编排逻辑全程用平台无关的路径标识（`PathUri`）和权限描述，直到命令即将执行那一刻，才交给对应系统的内核沙箱去锁死“只能写项目目录、其他地方只读、外网默认不通”。而且普通终端命令、交互式 PTY、后台文件工具各自用不同粒度的规则，绝不“一刀切”给多余权限。',
       ],
     },
     {
-      heading: '2. macOS Seatbelt 与 Linux Bubblewrap 的实战攻防细节',
+      heading: '2. 三个平台的实战防线：都是踩过真坑才写的细节',
       body: [
-        '读 `seatbelt.rs` 与 `linux.rs` 的源码，能看到大量只有真实生产踩过坑才会写的防御代码：',
+        '把沙箱真正推到开发者本机，会遇到各种操作系统怪癖，Codex 在源码里补齐了三块典型短板：',
       ],
       bullets: [
-        '**防 `PATH` 劫持（macOS）：** `seatbelt.rs` 硬编码 `/usr/bin/sandbox-exec`，绝不通过 `PATH` 查找 `sandbox-exec`，防止攻击者在工作区或用户 `PATH` 中放同名伪造二进制绕过沙箱。',
-        '**按需最小化 mach-lookup 与 Unix Socket：** `com.apple.TrustEvaluationAgent` 仅在需要 HTTPS/TLS 的网络 Profile 中放行，纯离线 Profile 不给；`UnixDomainSocketPolicy` 严格区分 `AllowAll` 与 `Restricted` 白名单，任何无法规范化（`normalize_path_for_sandbox`）的 Socket 路径直接丢弃告警。',
-        '**Linux Bubblewrap 替代单纯 Landlock：** 当需要托管网络代理（`enforce_managed_network`）时，`linux.rs` 强制走 Bubblewrap 的独立网络命名空间（`--transparent-tcp`），禁用 `LegacyLandlock`；并通过 `--expected-cwd-identity` 校验工作目录 inode 身份，防止在准备策略与 `exec` 之间发生目录替换（TOCTOU）逃逸；在 WSL1 上因内核不支持 Bubblewrap 则直接报错拒绝降级裸跑。',
+        '**macOS（Seatbelt）防掉包与防泄漏**：绝不从 `PATH` 里找 `sandbox-exec`，直接写死绝对路径 `/usr/bin/sandbox-exec`，防止恶意仓库放一个同名假程序顶包；连 TLS 证书服务和本机 Unix Socket 也是按需最小白名单放行。',
+        '**Linux（Bubblewrap 优先）防绕过代理与防目录掉包**：老方案 Landlock 管不住所有网络出口，因此只要开启托管网络，Linux 强制改用 Bubblewrap 独立网络命名空间把流量全兜进代理；启动时校验工作目录的真实 inode 身份（`--expected-cwd-identity`），防止检查完到真正执行之间目录被软链接掉包；遇到内核不支持的 WSL1 直接拒绝运行，绝不静默降级成裸跑。',
+        '**Windows（受限令牌）防环境变量泄密**：使用受限令牌隔离进程，提权配置助手只透传 `USERNAME / USERPROFILE / SYSTEMROOT` 三个基础环境变量，防止把宿主机里的 API Key 等敏感变量带进沙箱。',
       ],
     },
     {
-      heading: '3. 与托管网络代理、审批提权及完整性校验联动',
+      heading: '3. 既要防泄密，又要能装依赖：受控代理 + 精准弹审批',
       body: [
-        '纯断网沙箱在研发场景下往往寸步难行（需要 `npm install`、`cargo fetch` 或拉 Git）。Codex 通过 `SandboxNetwork` 与 `codex-network-proxy` 配合：沙箱内禁止直接外连，所有流量经受控代理转发；当需要审计加密流量时，`with_managed_mitm_ca_readable_root` 仅把托管 CA 证书路径额外加入只读根列表，不放大写权限。',
-        '当命令在沙箱内被内核拦截时，`violation.rs` 与 `denial.rs` 负责从退出状态和错误特征识别“这是沙箱拦截而非代码自身报错”，从而把精准的提权原因反馈给上层或触发人工审批重试。',
+        '写代码不可能永远彻底断网（总得 `npm install` 或拉包）。Codex 在沙箱里禁止直接连外网，但允许流量走宿主机托管代理（`codex-network-proxy`），由代理按域名白名单审计放行。',
+        '一旦命令在沙箱里撞墙失败，专门的检测模块（`violation.rs`）会判断这到底是“代码语法写错了”还是“被沙箱权限拦住了”——前者让模型自己改代码，后者才弹窗请人类确认要不要临时提权重试。',
       ],
     },
   ],

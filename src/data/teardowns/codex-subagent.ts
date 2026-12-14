@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: 'ec746e0366ab26dae37f3a24d46fc081238e4c05',
   analyzedDate: '2026.12',
   sortOrder: 20261201,
-  title: 'openai/codex 多 Agent 与 Subagent 深拆：RAII 派生守卫、权限交集、可卸载信箱与共享预算',
-  subtitle: '直读 codex-rs/core/src/agent/control 源码：看生产级多代理控制面如何防幽灵子线程、防权限膨胀与防换出丢消息',
+  title: 'openai/codex 多 Agent 协作：派出去一堆子代理，怎么防失控、防越权、防爆内存？',
+  subtitle: '看 Codex 如何用“取消必回收 + 权限只减不增 + 休眠信箱 + 共享预算”管住大规模并发子任务',
   difficulty: '专家',
-  readMinutes: 10,
+  readMinutes: 9,
   oneLiner:
-    'Codex 的 Subagent 控制面（`LocalAgentControl`）远不止“把子循环封装成一个工具”：它用 `agent-graph-store` 持久化父子拓扑、用 RAII `PendingSpawn` 兜底取消清理、用 `intersect_effective_permission_profiles` 锁死子代理权限上限，并通过可卸载 `Mailboxes` 与全局 `rollout_budget` 支撑大规模异步协作。',
+    '派一个子 Agent 很容易，但同时派十几个时很快会踩满坑：用户按取消后子任务还在后台烧钱、子任务权限比父任务还大、内存撑爆、消息乱序。Codex 的控制面把这四个坑全用确定性机制封死了。',
   keyFindings: [
-    '防取消泄漏的 RAII 守卫（`PendingSpawn`）：子 Agent 派生中途若被中断，`Drop` 自动触发后台清理——先停止子线程、丢弃未提交存储，并严格等待挂起的 `Open` 边写完后再把图谱边标为 `Closed`，杜绝幽灵子代理。',
-    '元数据懒恢复与权限交集：重启时 `restore_v2_agent_metadata` 只从 `agent-graph-store` 按图谱顺序恢复活跃后代的元数据与昵称，不一次性拉起全部运行时；子代理权限通过 `intersect_effective_permission_profiles` 与父配置取交集，防止越权提权。',
-    '面向会话休眠/换出的异步信箱（`Mailboxes`）：当空闲子代理被换出释放内存时，发往它的跨代理消息暂存在 `Mailboxes`；若是换出时退回的旧邮件（`id == None`）会 `splice(..0)` 插回队头，保持因果顺序不乱。',
+    '**派到一半取消，绝不留“幽灵子任务”**：子代理完全就绪前由自动清理守卫（`PendingSpawn`）托管——中途出错或用户按 Ctrl+C，自动停掉子线程、清理半成品记录并关闭关系边，不让孤儿子任务在后台偷偷烧 Token。',
+    '**权限只能越派越小，绝不借壳提权**：子代理权限强制取「父权限 ∩ 角色权限」的交集；并且把**环境资源授权**和**并发名额上限**拆成两条独立红线，休眠冷恢复时也只认该子代理自己的原授权，不借用唤醒者的权限。',
+    '**空闲子代理可休眠省内存，消息进信箱不乱序**：同时跑很多子代理时，空闲的会被换出释放内存，发给它的消息先存进异步信箱（`Mailboxes`），退回的旧消息插回队头保证因果顺序不乱，父子共用同一本总预算账本。',
   ],
   sourceFiles: [
     {
@@ -106,48 +106,39 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. RAII 派生守卫（PendingSpawn）：把“派生中途取消”做成不可泄漏的状态机',
+      heading: '1. 刚派出一半被按了 Ctrl+C 怎么办？自动兜底不留“幽灵子任务”',
       body: [
-        '在异步多 Agent 运行时里，最难查的 Bug 之一就是“父任务刚派出一半被用户按 Ctrl+C 取消”，导致子线程还在后台空转烧 Token，或者持久化图谱里多出一条永远处于 `Open` 状态的幽灵边。',
-        '`spawn_guard.rs` 用 Rust 的 `Drop` trait 构造了 `PendingSpawn` 守卫：在子线程彻底就绪并调用 `.disarm()` 交接所有权之前，任何提前 `return Err` 或 Future 被 `cancel` 都会触发 `Drop`。守卫在后台任务里依次执行三步：① 从管理器移除并等待 `thread.shutdown_and_wait()`；② 丢弃未提交的持久化存储（`live_thread.discard()`）；③ **先 `await` 挂起的 `edge_write`（确保不会出现先写 Closed 后写 Open 的乱序竞争）**，再把 `agent-graph-store` 中的派生边更新为 `Closed`。',
+        '做多 Agent 最头疼的幽灵 Bug 就是：主 Agent 刚把子任务拉起来一半，用户取消了操作，结果子任务还在后台悄咪咪调大模型烧钱，或者数据库里永远多出一条“运行中”的死记录。',
+        'Codex 用 Rust 的自动析构守卫（`PendingSpawn`）兜住了整个启动期：只要子代理还没彻底交接成功，不管中途是报错还是被取消，守卫都会自动在后台收尾——停掉子线程、删掉未提交数据，并且**等“开始边”真正写完后再把它标成“已关闭”**，防止数据库里先写关闭、后写打开导致乱序。',
       ],
     },
     {
-      heading: '2. 权限收敛、上下文继承与图谱懒恢复',
+      heading: '2. 权限收口与懒恢复：重启不卡顿，派生不越权',
       body: [
-        '在 `spawn.rs` 中，子 Agent 的能力边界不是靠系统提示词口头约束，而是由代码层强约束：',
+        '为了不让子代理变成安全漏洞，也不让重启恢复时把几十个历史子代理一次性全加载卡死机器，Codex 立了三条规矩：',
       ],
       bullets: [
-        '**权限取交集（Intersection）：** 调用 `intersect_effective_permission_profiles`，子代理获得的最终权限永远是“父代理权限 ∩ 角色配置权限”，角色配置只能收紧权限，不能借派生实现越权。',
-        '**最小通信配对类型：** `SpawnInitialInput::InterAgentCommunication(comm, ctx)` 在类型系统层面把跨代理通信内容与通信上下文强绑定，避免日志或路由层收到缺少发送者上下文的“孤儿消息”。',
-        '**重启懒恢复：** 恢复持久会话时，`restore_v2_agent_metadata` 仅并发读取后代元数据并按图谱顺序保留路径和昵称（`include_history: false`），不立即加载历史或启动运行时，把冷启动开销压到最低。',
+        '**权限取交集**：子代理能干的事永远是“父代理允许的 ∩ 自己角色允许的”。父代理本来没联网权限，就算派了一个“研究员”角色，子代理也绝对连不上网。',
+        '**消息自带“谁发的”身份证**：跨代理发消息时，内容和发送者上下文在类型层面绑死，杜绝日志或路由层收到来路不明的孤儿消息。',
+        '**重启只先恢复花名册**：恢复持久会话时，只按图谱顺序把子代理的名字和路径占位读出来，不急着加载它们的完整对话历史，用到谁再唤醒谁。',
       ],
     },
     {
-      heading: '3. 可卸载异步信箱（Mailboxes）与全局共享预算',
+      heading: '3. 子代理太多撑爆内存？空闲就“休眠换出”，消息先放信箱',
       body: [
-        '当一个复杂任务陆续派生出十几个子 Agent 时，不可能把所有子会话一直常驻内存。Codex 引入会话换出机制，并配套了 `mailbox.rs` 暂存离线子代理的待读邮件：',
-        '代码中有两处非常老道的并发细节：一是当被换出的会话把未消费完的旧邮件退回信箱时（`id == None`），`enqueue` 用 `mailbox.pending.splice(..0, mail)` 插回队头，防止晚到的新消息插队打乱顺序；二是 `remove()` 与 `close()` 都严格遵循**“在锁内把数据 `take` 出来，释放互斥锁后再 `drop`”**，避免析构消息扩展对象时重入锁造成死锁。',
-        '成本防线方面，`budget.rs` 由 `LocalAgentControl` 统一维护跨父子共享的 `rollout_budget`；预算告警遵循两阶段确认——先取 `pending_budget_reminder`，只有当提醒消息真正写入对话历史后才调用 `mark_budget_reminder_delivered`，防止提醒丢失导致静默超支。',
+        '复杂任务一跑就是十几个子代理，全常驻内存谁都受不了。Codex 允许把空闲的子代理暂时换出内存，发给它的消息先放进异步信箱（`Mailboxes`）。',
+        '这里有两个非常老道的并发细节：如果一个子代理被换出时手里还有没看完的旧消息，退回信箱时会**插回队头**，不让新消息插队打乱顺序；删除或关闭信箱时，先把数据从锁里拿出来、释放锁再销毁，防止析构时重入锁死锁。同时，所有父子代理共用同一本全局预算账本（`rollout_budget`），避免子代理无限裂变把账单刷爆。',
       ],
     },
     {
-      heading: '4. 2026.12 演进（T-03-E1）：子 Agent 环境资源授权边界与临时并发下调 accounting',
+      heading: '4. 2026.12 新拆分的两条边界：环境授权 vs 并发名额',
       body: [
-        '此前版本中，子 Agent 的运行环境绑定与并发槽位主要依赖静态配置继承：派活方难以把子 Agent 收窄到单个特定环境或完全剥离环境权限，运行时动态调低并发上限时也容易忽略已在途预留但尚未完全加载的槽位。',
-        '在 2026-12 上游演进（`#66257` 环境授权、`#65897` 临时并发下调，源码核验提交 `9290ff0`）中，Codex 把「资源授权」与「并发额度」明确拆为两条正交边界：',
+        '在实际多任务场景里，“子代理能访问哪个运行环境”和“最多同时能开几个子代理”是两回事，Codex 在 2026 年 12 月把它们彻底解耦（详情见底部演进日志）：',
       ],
       bullets: [
-        '**三态环境授权模型（`spawn_environment_ids`）：** 对比 `None`（默认继承父/配置环境）、`Some([env_a])`（仅授单个指定环境）与 `Some([])`（显式空授权，剥离全部环境访问）。该策略受 Multi-Agent V2 配置门控约束，并在子 Agent 后续轮次、再派孙任务时持续传递，防止二次派生绕过环境收口。',
-        '**冷恢复不串授权（`spawn.rs::ensure_v2_agent_loaded`）：** 当被换出的子 Agent 由兄弟 Agent 唤醒（`parent.is_none()`）时，系统先清空调用方携带的 `config.spawn_environment_ids = None`，再从 `registry.evicted_environments(thread_id)` 恢复该 Worker 自己的 `spawn_environment_ids`、`permissions`、`approvals_reviewer` 与 `selections`（见 `residency.rs::EvictedEnvironments`），杜绝“用唤醒者的环境授权污染被唤醒 Worker”。',
-        '**临时并发下调同时计入已加载与已预留槽位（`residency.rs::V2ResidencyState`）：** `V2ResidencyState` 在同一把 `Mutex` 下维护 `residents: VecDeque<ThreadId>`（已加载驻留，含空闲 Worker）、`pending: Vec<ThreadId>`（并发加载/派生中的预留槽位）与 `limit_override: Option<usize>`。`occupied_slots()` 定义为 `residents.len() + pending.len()`；调用 `set_subagent_limit(limit)` / `check_limit(limit)` 时，若新上限小于 `occupied_slots()` 直接报错拒绝，确保不会把正在启动中的子任务挤爆配额。',
+        '**三态环境授权**：派子代理时可明确选三种授权——默认继承父环境、只给单个指定环境、或者**显式给空（彻底不给环境访问权）**，而且再往下派孙任务也会继续遵守。被休眠的子代理如果被兄弟代理唤醒，系统会先清空唤醒者带来的环境配置，只还原这个子代理自己休眠前保存的原授权，绝不串权。',
+        '**动态调低并发上限，必须把“正在启动中的名额”也算进去**：驻留管理器在同一把锁里同时记着“已加载的（含空闲）+ 正在启动预留中的”两类槽位。运行时想临时把并发上限调低，只要新上限小于这两者之和就会直接拒绝，避免把半路正在启动的子任务挤爆配额。',
       ],
-      callout: {
-        type: 'insight',
-        title: '边界与版本说明',
-        content:
-          '`LocalAgentRuntime::subagent_limit()` 仅对 `MultiAgentVersion::V2 | V3` 读取 `limit_override`，V1/Disabled 仍回退静态 `effective_agent_max_threads`；且 `supports_subagent_limit_update()` 仅在本地控制器初始化了 `agent_execution_limiter` 时开启。以上基于上游 `main` 源码核验，未假设对应版本已全量发布。',
-      },
     },
   ],
   invariants: [

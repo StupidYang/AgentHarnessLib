@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: 'd916b9a71b96bc1228586c0efe189ced59dc0bfe',
   analyzedDate: '2026.12',
   sortOrder: 20261204,
-  title: 'anomalyco/opencode 权限代数、Worktree 隔离与 Rust Process-Daemon 移交深拆',
-  subtitle: '直读 permission/policy.ts、managed-policy.ts 与 packages/process-daemon：看 OpenCode 如何用代数策略树防越权，并用独立 Rust 守护进程实现跨重启不杀 PTY',
+  title: 'anomalyco/opencode 权限与守护进程：怎么防“历史放行覆盖禁令”，还能升级重启不杀终端？',
+  subtitle: '看 OpenCode 如何把权限规则做成不可越界的组合树，并把终端进程托付给独立 Rust 守护进程',
   difficulty: '专家',
-  readMinutes: 11,
+  readMinutes: 9,
   oneLiner:
-    'OpenCode 将权限控制建模为可组合代数策略树（`rules | override | fallback`）叠加组织级 `ManagedPolicy` 与“拒绝通道隔离”，同时通过可插拔 Git `WorktreeStrategies` 隔离工作目录，并把持久 PTY/Pipe 进程托管给独立 Rust `process-daemon`（通过单调代际 + 128 位一次性 Handoff Ticket 实现服务热重启零断流）。',
+    '权限系统最怕两件事：一是以前点过的“总是允许”意外绕过了后加的禁令，二是用户点“拒绝”后 AI 以为只是普通报错又偷偷重试。OpenCode 用严格分层的权限组合规则堵死了这两处漏洞，还专门写了独立的 Rust 守护进程托管终端——主服务升级重启时，正在跑的编译和终端照常活着。',
   keyFindings: [
-    '**代数策略树分离 `override` 与 `fallback`**：`PermissionPolicy` 用 ADT 严格区分后胜覆盖层（`defaults → agent → session`）与仅消解 `ask` 的兜底层（如已保存的 `Allow always` 审批永远不能覆盖显式 `deny` 或 `allow`），并配备可靠的抽象求值 `reachableEffects()` / `isActionDenied()` 与跨操作系统路径大小写感知（`ignoresCase` 精准区分 macOS/Windows 本地、`wrk_...` POSIX 沙箱与配对远程主机）。',
-    '**刻意构造的 `DeclinedError` Defect 隧道**：`Permission.assert()` 在用户直接拒绝审批时将 `DeclinedError` 提升为 `Effect.die` 穿过叶子工具的通用 `mapError`，防止模型把“用户拒批”误当成普通工具报错继续重试；而用户**带反馈拒绝**（`CorrectedError`）则刻意保留在类型错误通道，让工具转成 `ToolFailure` 供模型修正后继续。',
-    '**独立 Rust `process-daemon` 的所有权移交状态机**：`packages/process-daemon/src/ownership.rs` 用四态状态机（`Starting(5s) → Owned(Option<Handoff>) → Waiting(120s) → Stopped`）+ 单调 `generation` + 不可续期的 128 位一次性 `ticket` 管住持久 PTY 与 Pipe，OpenCode 服务端升级重启时把所有活着的构建与终端无缝移交给新实例，同时立即屏蔽旧连接防脑裂。',
+    '**“总是允许”永远盖不过硬禁令**：把权限组合严格拆成「覆盖（`override`）」和「兜底（`fallback`）」两种——用户历史点过的“总是允许”只能帮 `ask`（询问）做决定，绝对推翻不了公司或会话设下的 `deny`（禁止）。',
+    '**点“拒绝”分两种：直接拒就立刻停，留了意见才让 AI 改**：用户什么都不说直接拒绝时，信号直接穿透工具层中断本轮，防止工具捕获后当普通报错喂回给模型；用户写了纠偏意见，才转成提示让 AI 换个方案继续。',
+    '**主服务热重启，不杀正在跑的终端**：所有交互式终端（PTY）和后台命令由独立 Rust `process-daemon` 托管；重启前签发一张 128 位一次性交接票据，新服务接手后旧连接立刻失效，防脑裂也不断流。',
   ],
   sourceFiles: [
     {
@@ -129,38 +129,32 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 权限代数 `PermissionPolicy` 与多主机大小写安全边界',
+      heading: '1. 权限规则为什么不能简单拼成一个数组？',
       body: [
-        '在传统权限系统里，把“默认规则、Agent 规则、Session 规则、用户点过的 Allow always”简单拼成一个扁平数组，很快就会出现“历史保存的 Allow 意外盖掉后来新增的 Deny”的安全漏洞。`packages/core/src/permission/policy.ts` 用 3 构造子的代数数据类型彻底消除了这类 bug：',
+        '很多工具把默认规则、Agent 规则、用户点过的“总是允许”全塞进一个列表按顺序匹配，结果经常出洋相：昨天随手点了个“总是允许”，今天公司新加了一条“禁止删库”，居然被昨天的放行记录绕过去了！',
+        'OpenCode 把组合方式严格分成两类：**`override`（覆盖）**用于“会话规则覆盖 Agent 规则”；**`fallback`（兜底）**只负责在结果是“询问（`ask`）”时补位，永远动不了已经判定的 `deny` 或 `allow`。此外还顺手堵住了两类常见绕过：',
       ],
       bullets: [
-        '**`override` vs `fallback` 双语义**：`override(base, next)` 实现后胜覆盖（如 `agent.permissions` 覆盖默认、`session.permissions` 覆盖 Agent）；`fallback(base, secondary)` **只消解 `ask`**，绝不覆盖 `base` 已经判定的 `deny` 或 `allow`。于是已保存审批（`savedPolicy`）通过 `fallback(base, saved)` 挂入，永远无法绕过硬拒绝。',
-        '**全动作静态判定（`reachableEffects`）**：用可靠过近似计算某动作对任意资源可能返回的效果集合。只有集合恰好为 `{"deny"}` 时 `isActionDenied` 才为真——这保证了“尾部一条窄 deny 既不会抵消全局 deny，也不会误杀原本可达的动作”。',
-        '**跨 OS 路径大小写陷阱防护**：`ignoresCase()` 针对 `external_directory` / `read` / `edit` 三类路径动作做精细判断：Windows 盘符/UNC（含 `local:C:/...`、`wrk_...:C:/...`）在任何宿主机都强制忽略大小写；POSIX 沙箱工作区（`wrk_...:/...`）在任何宿主机都强制区分大小写；配对远程机器则读取对方 worker 握手回报的 `machineCaseInsensitive`。',
-        '**URL 站点级 `Allow always` 防欺骗**：`Permission.site(url)` 解析站点时在 `/`、`\\`、`?`、`#` 截断，并显式拒绝含 `@`（如 `https://opencode.ai@evil.com` 实际指向 `evil.com`）、空白或通配符 `*`/`?` 的 URL 生成通配规则，避免一次误点放行全网。',
+        '**跨系统大小写防绕过**：在 Windows/macOS 本地路径上忽略大小写（防止用 `.OPENCODE` 绕过 `.opencode` 禁令），在 Linux/POSIX 容器工作区则严格区分大小写。',
+        '**URL 站点放行防钓鱼**：拒绝给带 `@`（如 `https://trusted.com@evil.com`）或通配符的网址生成“整站永久放行”规则。',
       ],
     },
     {
-      heading: '2. 组织级 `ManagedPolicy`、无人值守模式与双拒绝通道',
+      heading: '2. 公司硬策略、无人值守与“拒批不重试”',
       body: [
-        '在 `packages/core/src/permission.ts` 的 `evaluateInput()` 中，单次工具权限求值严格按优先级串联五道防线：',
+        '在真正执行工具前，系统还会经过几道非常贴合真实办公场景的关卡：',
       ],
       bullets: [
-        '**组织策略最早加载胜出**：`ManagedPolicy.statements()` 将配置文档列表 `toReversed()` 后再用 `findLast` 匹配，保证最先加载的组织托管策略拥有最高权威；`tool.use` 的 `deny` 优先于 `experimental.tool.auto` 的 `deny`（后者强制 `ask` 并打上 `required: true`）；若配置了 `experimental.permission.save` 拒绝，则直接屏蔽 `savedPolicy` 的保存与重放。',
-        '**不可解析 Shell 兜底**：如果 Shell 命令扫描器无法静态解析命令结构（`metadata.reason` 存在），只要存在生效中的 `shell:*` 或 `*` 拒绝策略，`opaqueShellDenied()` 就会强制降级为人工 `ask`，堵住通过复杂引号/拼接绕过命令白名单的漏洞。',
-        '**`Unattended` 无人值守防降级绕过**：定时任务等无人场景通过 `Context.Reference` 注入 `Unattended` 规则集。注释特别点出一个微妙边界：如果 `permission.evaluate` 钩子把原本的 `allow` 降级成了 `ask`，无人值守模式**只按 `fromRules(unattended)` 独立判定**，绝不允许重新继承钩子之前被否决的 `allow`。',
-        '**`DeclinedError` 穿透 vs `CorrectedError` 回传**：用户无反馈点拒绝时，`Permission.assert()` 刻意 `Effect.catchTag("Permission.DeclinedError", Effect.die)` 让其沿 defect 通道穿透叶子工具的 `mapError` 直达 `SessionModelRequest.executeTool` 中断回合；而用户填写了纠偏意见时抛出 `CorrectedError` 留在 typed error 通道，让模型读到反馈后改道重做。',
+        '**公司策略优先级最高**：组织托管策略（`ManagedPolicy`）最先加载、权威最高；遇到复杂引号/拼接导致解析器看不懂的 Shell 命令，只要有禁用规则在，一律强制弹窗人工确认。',
+        '**无人值守不借权**：定时任务等无人场景如果被钩子把 `allow` 降成了 `ask`，不会偷偷回头借用原来的 `allow`，只按无人规则独立裁决。',
+        '**直接拒绝 vs 带意见拒绝**：用户直接点拒绝时，异常会直接穿透工具层立刻停掉当前回合（不让模型把拒批当成普通报错继续换姿势试探）；只有用户写了“别改这个文件，去改那个”时，才把意见喂回给模型纠偏。',
       ],
     },
     {
-      heading: '3. Worktree 隔离与独立 Rust `process-daemon` 热移交',
+      heading: '3. Git Worktree 目录隔离 + Rust 守护进程“热重启不杀终端”',
       body: [
-        '与 Codex 把 OS 级 Seatbelt/Bubblewrap 直接编进主二进制不同，OpenCode 把**代码隔离**与**进程生命周期**解耦成了两层：',
-      ],
-      bullets: [
-        '**可插拔 `WorktreeStrategies`**：`packages/core/src/worktree/strategies.ts` 默认内置 Git worktree 策略，在 `<global.data>/worktree/<projectID[0..6]>` 下隔离并发任务目录，并允许插件注册自定义工作树策略。',
-        '**独立 Rust `process-daemon`（Protocol v9）**：长时运行的交互式 PTY（`CreatePty`）和后台命令管道（`CreatePipe`，直接落盘 `output_path` 并在 `Exited` 回报 `output_lines` 与 `output_error`）由独立 Rust 守护进程托管，支持 `Controller` / `Observer` 多端挂载与按字节偏移 `Replay`。',
-        '**防脑裂的热重启交接**：`ownership.rs` 维护 `Starting(5s) → Owned(Option<Handoff>) → Waiting(120s) → Stopped`。旧服务重启前发 `PrepareHandoff` 换取不可续期的 128 位随机 `ticket`；新服务持票 `Own` 立即将 `generation` 加一并接管，哪怕旧连接稍后才触发 `disconnect(old_gen)` 也会因 `is_owner(old_gen) === false` 被安全忽略，不会误杀新服务或取消新服务签发的下一次交接。',
+        '并发改代码时，OpenCode 默认用 Git worktree 给每个任务开独立工作目录，互不踩踏。更绝的是它把交互式终端和长耗时后台命令从主服务里剥出来，交给独立的 Rust 守护进程（`process-daemon`）看管：',
+        '当 OpenCode 升级或重启时，旧服务先向守护进程领一张 128 位一次性交接票据，断开后守护进程会保活所有子进程最多 120 秒；新服务拿着票据一接手，版本号（`generation`）立刻加一，旧连接彻底失效——你正在跑的编译和测试纹丝不动，无缝续接。',
       ],
     },
   ],

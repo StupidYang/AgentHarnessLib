@@ -140,60 +140,22 @@ export const TeardownsPage: React.FC<Props> = ({
           {/* Key Findings */}
           <div className="callout callout-insight" style={{ marginTop: 18 }}>
             <div className="callout-title" style={{ color: 'var(--accent)' }}>
-              <Sparkles size={15} /> 核心源码发现
+              <Sparkles size={15} /> 30 秒抓核心（先说人话）
             </div>
             <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
               {selected.keyFindings.map((item, idx) => (
-                <li key={idx} style={{ color: 'var(--text)', fontSize: 14, marginBottom: 6 }}>
+                <li key={idx} style={{ color: 'var(--text)', fontSize: 14, marginBottom: 8, lineHeight: 1.7 }}>
                   <InlineText text={item} />
                 </li>
               ))}
             </ul>
           </div>
 
-          {/* Source File Map */}
-          <section style={{ marginTop: 22 }}>
-            <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <FileCode2 size={17} color="var(--accent)" /> 核心源码地图（点击直达 Commit `{shortSha}` 对应文件）
-            </h3>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th style={{ width: '40%' }}>源码路径</th>
-                    <th style={{ width: '24%' }}>关键符号 / 模块</th>
-                    <th style={{ width: '36%' }}>职责说明</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {selected.sourceFiles.map((f) => {
-                    const fileUrl = `${selected.repoUrl.replace(/\/$/, '')}/blob/${selected.commitSha}/${f.path.replace(/^\/+/, '')}`;
-                    return (
-                      <tr key={`${f.path}:${f.symbol ?? ''}`}>
-                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5 }}>
-                          <a href={fileUrl} target="_blank" rel="noopener noreferrer">
-                            {f.path} <ExternalLink size={11} style={{ verticalAlign: 'middle' }} />
-                          </a>
-                        </td>
-                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5, color: 'var(--text)' }}>
-                          {f.symbol || '—'}
-                        </td>
-                        <td>
-                          <InlineText text={f.role} />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          {/* Optional Self-Contained Theme-Aware SVG Diagram */}
+          {/* Optional Self-Contained Theme-Aware SVG Diagram (Mental Model First) */}
           {selected.diagramSvg && (
-            <figure className="diagram-frame">
+            <figure className="diagram-frame" style={{ marginTop: 22 }}>
               <div className="diagram-header">
-                <span>{selected.diagramTitle || `${selected.repo} · 源码状态机与数据流`}</span>
+                <span>{selected.diagramTitle || `${selected.repo} · 架构与流程拆解图`}</span>
                 <span style={{ fontSize: 11, opacity: 0.8 }}>SVG 原创拆解图</span>
               </div>
               <div
@@ -218,7 +180,7 @@ export const TeardownsPage: React.FC<Props> = ({
               {sec.bullets && (
                 <ul>
                   {sec.bullets.map((b, idx) => (
-                    <li key={idx}>
+                    <li key={idx} style={{ marginBottom: 8, lineHeight: 1.75 }}>
                       <InlineText text={b} />
                     </li>
                   ))}
@@ -236,7 +198,7 @@ export const TeardownsPage: React.FC<Props> = ({
                     )}
                     {sec.callout.title}
                   </div>
-                  <div style={{ fontSize: 13.8, color: 'var(--text)' }}>
+                  <div style={{ fontSize: 13.8, color: 'var(--text)', lineHeight: 1.7 }}>
                     <InlineText text={sec.callout.content} />
                   </div>
                 </div>
@@ -244,43 +206,33 @@ export const TeardownsPage: React.FC<Props> = ({
             </section>
           ))}
 
-          {/* Engineering Invariants */}
-          <div className="callout callout-warning" style={{ marginTop: 22 }}>
-            <div className="callout-title" style={{ color: 'var(--warn-text)' }}>
-              <ShieldCheck size={15} /> 源码验证的工程不变量与边界防线
+          {/* Engineering Checklist (Takeaways right after main narrative) */}
+          <div className="callout callout-practice" style={{ marginTop: 24 }}>
+            <div className="callout-title" style={{ color: 'var(--ok-text)' }}>
+              <CheckCircle2 size={15} /> 自己做 Agent 时怎么抄作业？
             </div>
             <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>
-              {selected.invariants.map((inv, idx) => (
-                <li key={idx} style={{ color: 'var(--text)', fontSize: 14, marginBottom: 6 }}>
-                  <InlineText text={inv} />
+              {selected.engineeringChecklist.map((item, idx) => (
+                <li key={idx} style={{ color: 'var(--text)', fontSize: 14, marginBottom: 6, lineHeight: 1.7 }}>
+                  <InlineText text={item} />
                 </li>
               ))}
             </ul>
           </div>
 
-          {/* Optional Code Excerpts */}
-          {selected.codeExcerpts && selected.codeExcerpts.length > 0 && (
-            <section style={{ marginTop: 22 }}>
-              <h3>关键逻辑摘录 / 最小机制还原</h3>
-              {selected.codeExcerpts.map((block, idx) => (
-                <CodeBlock key={idx} block={block} />
-              ))}
-            </section>
-          )}
-
           {/* Cross-Repo Comparison */}
           {selected.crossRepoCompare && selected.crossRepoCompare.length > 0 && (
             <section style={{ marginTop: 24 }}>
               <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <GitCompare size={17} color="var(--accent)" /> 同子系统跨仓库横向对比
+                <GitCompare size={17} color="var(--accent)" /> 跟其他方案比，各有什么取舍？
               </h3>
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
                       <th style={{ width: '22%' }}>项目仓库</th>
-                      <th style={{ width: '40%' }}>源码实现路径</th>
-                      <th style={{ width: '38%' }}>核心取舍与适用边界</th>
+                      <th style={{ width: '40%' }}>核心做法</th>
+                      <th style={{ width: '38%' }}>优缺点与适用场景</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -297,43 +249,191 @@ export const TeardownsPage: React.FC<Props> = ({
             </section>
           )}
 
-          {/* Evolution Log */}
-          {selected.evolutionLog && selected.evolutionLog.length > 0 && (
-            <section style={{ marginTop: 24 }}>
-              <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <History size={17} color="var(--accent)" /> 架构演进记录（Evolution Log）
-              </h3>
-              <ul>
-                {selected.evolutionLog.map((ev, idx) => (
-                  <li key={idx}>
-                    <strong>{ev.date}</strong> ·{' '}
-                    {ev.url ? (
-                      <a href={ev.url} target="_blank" rel="noopener noreferrer" style={{ fontFamily: 'var(--font-mono)' }}>
-                        {ev.ref}
-                      </a>
-                    ) : (
-                      <code>{ev.ref}</code>
-                    )}
-                    ：<InlineText text={ev.change} />
+          {/* Collapsible Source Evidence & Technical Appendix */}
+          <section
+            style={{
+              marginTop: 28,
+              paddingTop: 18,
+              borderTop: '1px dashed var(--border-strong)',
+            }}
+          >
+            <div
+              style={{
+                fontSize: 13,
+                fontWeight: 700,
+                color: 'var(--text-muted)',
+                marginBottom: 12,
+                letterSpacing: '0.02em',
+              }}
+            >
+              源码考据与演进附录（默认折叠，想抠代码细节随时展开）
+            </div>
+
+            {/* Source File Map Drawer */}
+            <details
+              style={{
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border)',
+                borderRadius: 10,
+                padding: '10px 14px',
+                marginBottom: 10,
+              }}
+            >
+              <summary
+                style={{
+                  cursor: 'pointer',
+                  fontWeight: 700,
+                  fontSize: 14,
+                  color: 'var(--text)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
+                <FileCode2 size={16} color="var(--accent)" />
+                核心源码地图（{selected.sourceFiles.length} 个文件 · 固定 Commit {shortSha}）
+              </summary>
+              <div className="table-wrap" style={{ marginTop: 12 }}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th style={{ width: '40%' }}>源码路径</th>
+                      <th style={{ width: '24%' }}>关键符号 / 模块</th>
+                      <th style={{ width: '36%' }}>职责说明</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {selected.sourceFiles.map((f) => {
+                      const fileUrl = `${selected.repoUrl.replace(/\/$/, '')}/blob/${selected.commitSha}/${f.path.replace(/^\/+/, '')}`;
+                      return (
+                        <tr key={`${f.path}:${f.symbol ?? ''}`}>
+                          <td style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5 }}>
+                            <a href={fileUrl} target="_blank" rel="noopener noreferrer">
+                              {f.path} <ExternalLink size={11} style={{ verticalAlign: 'middle' }} />
+                            </a>
+                          </td>
+                          <td style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5, color: 'var(--text)' }}>
+                            {f.symbol || '—'}
+                          </td>
+                          <td>
+                            <InlineText text={f.role} />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+
+            {/* Engineering Invariants Drawer */}
+            <details
+              style={{
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border)',
+                borderRadius: 10,
+                padding: '10px 14px',
+                marginBottom: 10,
+              }}
+            >
+              <summary
+                style={{
+                  cursor: 'pointer',
+                  fontWeight: 700,
+                  fontSize: 14,
+                  color: 'var(--text)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
+                <ShieldCheck size={16} color="var(--warn-text)" />
+                硬性边界与不变量清单（{selected.invariants.length} 条）
+              </summary>
+              <ul style={{ margin: '10px 0 4px', paddingLeft: 20 }}>
+                {selected.invariants.map((inv, idx) => (
+                  <li key={idx} style={{ color: 'var(--text)', fontSize: 13.8, marginBottom: 6, lineHeight: 1.7 }}>
+                    <InlineText text={inv} />
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
+            </details>
 
-          {/* Engineering Checklist */}
-          <div className="callout callout-practice" style={{ marginTop: 24 }}>
-            <div className="callout-title" style={{ color: 'var(--ok-text)' }}>
-              <CheckCircle2 size={15} /> 可迁移到自研 Harness 的工程自查
-            </div>
-            <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>
-              {selected.engineeringChecklist.map((item, idx) => (
-                <li key={idx} style={{ color: 'var(--text)', fontSize: 14, marginBottom: 5 }}>
-                  <InlineText text={item} />
-                </li>
-              ))}
-            </ul>
-          </div>
+            {/* Optional Code Excerpts Drawer */}
+            {selected.codeExcerpts && selected.codeExcerpts.length > 0 && (
+              <details
+                style={{
+                  background: 'var(--bg-subtle)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 10,
+                  padding: '10px 14px',
+                  marginBottom: 10,
+                }}
+              >
+                <summary
+                  style={{
+                    cursor: 'pointer',
+                    fontWeight: 700,
+                    fontSize: 14,
+                    color: 'var(--text)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <FileCode2 size={16} color="var(--accent)" />
+                  关键源码摘录（{selected.codeExcerpts.length} 段）
+                </summary>
+                <div style={{ marginTop: 12 }}>
+                  {selected.codeExcerpts.map((block, idx) => (
+                    <CodeBlock key={idx} block={block} />
+                  ))}
+                </div>
+              </details>
+            )}
+
+            {/* Evolution Log Drawer */}
+            {selected.evolutionLog && selected.evolutionLog.length > 0 && (
+              <details
+                style={{
+                  background: 'var(--bg-subtle)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 10,
+                  padding: '10px 14px',
+                }}
+              >
+                <summary
+                  style={{
+                    cursor: 'pointer',
+                    fontWeight: 700,
+                    fontSize: 14,
+                    color: 'var(--text)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <History size={16} color="var(--accent)" />
+                  上游演进记录（Evolution Log · {selected.evolutionLog.length} 条）
+                </summary>
+                <ul style={{ margin: '10px 0 4px', paddingLeft: 20 }}>
+                  {selected.evolutionLog.map((ev, idx) => (
+                    <li key={idx} style={{ fontSize: 13.8, marginBottom: 8, lineHeight: 1.7 }}>
+                      <strong>{ev.date}</strong> ·{' '}
+                      {ev.url ? (
+                        <a href={ev.url} target="_blank" rel="noopener noreferrer" style={{ fontFamily: 'var(--font-mono)' }}>
+                          {ev.ref}
+                        </a>
+                      ) : (
+                        <code>{ev.ref}</code>
+                      )}
+                      ：<InlineText text={ev.change} />
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </section>
 
           {/* Related Lessons & Articles */}
           {((selected.relatedLessonIds && selected.relatedLessonIds.length > 0) ||
