@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: 'cae3d8cda89437863e047a311688d7f44cceef60',
   analyzedDate: '2026.12',
   sortOrder: 20261204,
-  title: 'mem0ai/mem0 V3 分阶段批处理记忆管线深拆：单次 LLM 增量抽取、UUID 防幻觉与作用域隔离',
-  subtitle: '直读 mem0/memory/main.py：看 Mem0 如何从老版双次 LLM 增删改演化为 V3 单次增量抽取 + 批量嵌入 + 哈希去重 + 严格多租户作用域防越权',
+  title: 'mem0ai/mem0 V3 记忆管线：怎么把“抽事实 + 查重更新”压成一次模型调用，还防多租户串数据？',
+  subtitle: '看 Mem0 V3 如何砍掉一半模型调用、用“短数字编号”防 UUID 幻觉，并堵死元数据越权漏洞',
   difficulty: '进阶',
-  readMinutes: 10,
+  readMinutes: 8,
   oneLiner:
-    'Mem0 最新版（V3 Phased Batch Pipeline）将过去的“事实抽取 + 二次冲突决策”双调用合并为单次 `ADDITIVE_EXTRACTION_PROMPT` 增量抽取，前置检索 `top_k=10` 已有记忆并用整型序号映射真实 UUID 防止模型幻觉，后置通过批量嵌入、MD5 批内外双重去重、BM25 词形还原与严格 `_strip_identity_keys` 作用域隔离完成高吞吐写入。',
+    'Mem0 早期每次存记忆要串行调两次大模型（先抽事实，再比对旧记忆决定增删改），又慢又贵。V3 直接把两步合成**一次增量抽取**：提前查出最近对话和最相关的 10 条旧记忆，把长 UUID 换成 `"0".."9"` 防模型瞎编，一次抽完再批量算向量、MD5 去重落库。',
   keyFindings: [
-    '**V3 五阶段单调用批处理管线（`_add_to_vector_store`）**：Phase 0 从本地 DB 取当前 `session_scope` 最近 10 条消息上下文 → Phase 1 向量检索 `top_k=10` 既有记忆并把 UUID 映射成连续整数 `0..9` 防幻觉 → Phase 2 单次 `ADDITIVE_EXTRACTION_PROMPT` 抽取新事实（失败显式抛 `LLMError` 而非静默返回 `[]`）→ Phase 3 批量嵌入（失败自动降级逐条嵌入）→ Phase 4/5 做批内外 MD5 哈希去重与 `lemmatize_for_bm25` 预处理。',
-    '**作用域防注入安全加固（`_build_filters_and_metadata`）**：针对历史越权问题（`#6655`），强制对调用方传入的 `input_metadata` 执行 `_strip_identity_keys()` 剥离 `user_id` / `agent_id` / `run_id`，身份作用域只允许来自显式参数且三者至少填其一；`_build_session_scope()` 还会对 `%` / `&` / `=` 做 URL 级转义，防止构造畸形 ID 撞穿其他会话的上下文缓存。',
-    '**遥测脱敏与非破坏性配置深拷贝（`_safe_deepcopy_config`）**：按“运行时白名单 → 精确敏感词黑名单 → 后缀黑名单（`*_password` / `*_secret`）”三层策略自动擦除配置中的凭证，当配置含不可深拷贝的客户端对象时优雅降级为字典重建克隆。',
+    '**两次调用合成一次，顺手防 UUID 幻觉**：先把最近 10 条对话和向量搜出来的 10 条旧记忆一起喂给模型，并把复杂的 UUID 映射成短整数 `"0".."9"`，让模型一次只抽新增事实，既省一半延迟又防拼错 ID。',
+    '**批量算向量 + 双重 MD5 查重 + 报错不装死**：新抽出的事实优先打包一次批量嵌入（失败自动退回逐条）；写入前同时跟库里已有记忆和本批刚抽出的记忆比对 MD5 去重；模型报错直接抛 `LLMError`，不再静默返回空列表让调用方分不清是“没新事实”还是“接口挂了”。',
+    '**严防多用户串数据**：强制剥离自由 `metadata` 里夹带的 `user_id`/`agent_id`/`run_id`，身份只能由显式参数传入；拼接会话作用域键时对特殊分隔符做转义，防止畸形 ID 撞穿别的会话。',
   ],
   sourceFiles: [
     {
@@ -89,26 +89,20 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 从双次 LLM 决策到 V3 单次增量抽取的演进',
+      heading: '1. 为什么 Mem0 V3 要砍掉“二次冲突决策”，改成单次增量抽取？',
       body: [
-        'Mem0 早期最著名的模式是“第一次调 LLM 抽事实列表，第二次调 LLM 逐条对比旧记忆输出 `ADD / UPDATE / DELETE / NOOP`”。但在真实生产中，两次串行 LLM 调用带来双倍延迟和大量重复 Token。',
-        '在最新源码 `mem0/memory/main.py` 的 `_add_to_vector_store()` 中，Mem0 已经演进为 **V3 Phased Batch Pipeline**：',
-      ],
-      bullets: [
-        '**把上下文与旧记忆一次喂齐**：Phase 0 先从 SQLite 取当前 `session_scope` 的最近 10 条消息（`last_messages`），Phase 1 用整段新消息向量检索 `top_k=10` 已有记忆，然后把真实 UUID 映射为连续整型字符串 `"0".."9"`（防止 LLM 输出编造或拼错的长 UUID）。',
-        '**单次 `ADDITIVE_EXTRACTION_PROMPT` 增量抽取**：Phase 2 一次生成新事实集合；如果仅传了 `agent_id` 而无 `user_id`，自动拼接 `AGENT_CONTEXT_SUFFIX` 切换为 Agent 自身视角。',
-        '**批嵌入 + 双重 MD5 去重 + BM25 词形化**：Phase 3 优先走 `embed_batch()` 一次打包所有新事实（报错则优雅回退逐条嵌入），Phase 4–5 同时比对既有检索结果的 `existing_hashes` 和当前批次内 `seen_hashes` 跳过重复文本，并用 `lemmatize_for_bm25()` 预计算词形以支撑后续混合检索。',
+        '以前 Mem0 最出名的流程是“第一次调 LLM 抽新事实，第二次再调 LLM 对照旧记忆输出 ADD/UPDATE/DELETE”。真放到线上跑，每次对话后要串行等两次大模型，延迟翻倍、Token 也浪费不少。',
+        'V3 把流水线重新拉直：先从本地 SQLite 拿最近 10 条对话、从向量库搜出最相关的 10 条旧记忆，把旧记忆的 UUID 全换成 `"0".."9"` 塞进同一次提示词里，让模型一步直接吐出真正的新增事实；接着一次批量算完向量（失败再降级逐条算）、用 MD5 把库里已有的和本批重复的事实全滤掉，顺手做好 BM25 词形预处理，又快又省钱。',
       ],
     },
     {
-      heading: '2. 多租户作用域安全边界与故障可区分性',
+      heading: '2. 接入多用户生产环境，它重点补了哪两个安全与排障坑？',
       body: [
-        '在把记忆 SDK 接入多用户生产服务时，最容易出现“元数据注入越权”和“静默吞错丢记忆”两类隐蔽故障。Mem0 在 `main.py` 中做了两项非常务实的加固：',
+        '记忆 SDK 上线后最隐蔽的两类事故，一是串租户，二是吞报错。Mem0 V3 给出了很务实的示范：',
       ],
       bullets: [
-        '**剥离自由元数据里的身份键**：`_build_filters_and_metadata()` 在拷贝 `input_metadata` 时立刻调用 `_strip_identity_keys()` 清除其中可能夹带的 `user_id`、`agent_id`、`run_id`，防止调用方通过自由字段把记忆塞进未授权作用域（issue `#6655`）；同时校验三者至少提供一个，否则抛 `VALIDATION_001`。',
-        '**结构化转义 `session_scope`**：`_build_session_scope()` 按键名排序拼接 `user_id=...&agent_id=...&run_id=...`，并先对 `%`、`&`、`=` 做百分号转义，防止类似 `user_id="a&agent_id=b"` 的分隔符碰撞攻击。',
-        '**区分“无事实”与“模型挂了”**：Phase 2 捕获 LLM 异常后不再静默 `return []`，而是显式 `raise LLMError` 交由上游做重试或切换备用模型；而当模型正常返回空列表时，仍坚持调用 `self.db.save_messages(messages, session_scope)` 保持对话流水完整。',
+        '**不信自由字段里的身份 ID**：写入前直接把调用方自由 `metadata` 里夹带的 `user_id`/`agent_id`/`run_id` 全删掉，只认函数显式参数；拼接会话键时把 `%`/`&`/`=` 转义，防止类似 `user_id="a&agent_id=b"` 拼出越界键。',
+        '**报错和“无新事实”严格分开**：以前模型超时或 429 报错时直接 `return []`，上游还以为“这段对话没啥可记的”，结果静默丢了记忆。V3 改成直接抛 `LLMError` 让上层重试；只有模型正常返回空数组时，才照常把原对话存进本地库保持连续性。',
       ],
     },
   ],

@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: '736cc2a1bf96a375242c94d2642b5ecb1b1fe1e2',
   analyzedDate: '2026.12',
   sortOrder: 20261204,
-  title: 'getzep/graphiti 双时间轴知识图谱深拆：乱序写入失效推理、将来时归一化与四作用域混合检索',
-  subtitle: '直读 graphiti_core/edges.py、edge_operations.py、temporal_edge_utils.py 与 search.py：看 Zep 如何用双时间轴解决 Agent 记忆“事实过期与冲突”难题',
+  title: 'getzep/graphiti 双时间轴知识图谱：用户昨天说在上海、今天说搬深圳了，记忆怎么不打架？',
+  subtitle: '看 Graphiti 如何用“现实时间 + 认知时间”双时间轴处理事实过期、历史乱序补录与 1.0 RC 组隔离',
   difficulty: '专家',
-  readMinutes: 11,
+  readMinutes: 9,
   oneLiner:
-    'Graphiti 为每条知识图谱事实边（`EntityEdge`）同时维护“事件真实有效期（`valid_at` / `invalid_at`）”与“系统入库生命周期（`created_at` / `expired_at`）”两条时间轴：不仅能在新事实到来时精准截断旧矛盾边，还能在**历史事件乱序补录**时自动让老事实被既有新事实反过来失效，同时用正则守卫阻止将来时计划和软截止日期污染时间边界。',
+    '普通向量库记忆一遇到事实变化就犯糊涂：把“以前在上海”和“现在在深圳”一起搜出来，要么干脆把旧记录物理删掉没法回溯。Graphiti 给图谱里的每条事实都贴上**两条时间轴**——现实里何时成立/失效、系统何时学到/推翻——新旧事实不打架、历史可回溯，连事后补录旧邮件也不会把现在的真相覆盖掉。',
   keyFindings: [
-    '**双时间轴模型 + 乱序补录双向失效（`_apply_temporal_invalidation`）**：每条 `EntityEdge` 区分事件时间（`valid_at` / `invalid_at`）与事务时间（`created_at` / `expired_at`）。当一条新抽出的边与已有候选边矛盾时：若已有边更晚生效（`candidate.valid_at > resolved_edge.valid_at`，说明正在乱序补录旧日志），系统会把**新入库的旧边**立即标记为 `invalid_at = candidate.valid_at` 与 `expired_at = now`；反之则由 `resolve_edge_contradictions()` 截断既有旧边，且自动跳过时间区间本就不重叠的边。',
-    '**将来时与软截止日期归一化（`normalize_future_temporal_bounds`）**：LLM 经常把“计划周五前完成”错误抽成 `valid_at = 周五` 或 `invalid_at = 周五`。`temporal_edge_utils.py` 用三组正则（`_FUTURE_ASSERTION_RE` / `_DEADLINE_RE` / `_ONGOING_STATE_END_RE`）强制把将来时承诺的 `valid_at` 钳制到发言时刻 `reference_time`，并清除不伴随持续态结束词（如 `until`/`expires`）的软截止日期 `invalid_at`。',
-    '**四作用域并发混合检索 + 多后端抽象（`search.py`）**：单次 `search()` 按需只算一次 `query_vector`（若全走全文/BFS 则直接跳过嵌入调用），经 `semaphore_gather` 并发检索 `edges`、`nodes`、`episodes`、`communities` 四个作用域，组合全文 BM25 + 余弦向量 + BFS 图遍历，并支持 RRF、MMR、节点距离与 Cross-Encoder 重排，底层透明适配 Neo4j / FalkorDB / Amazon Neptune。',
+    '**不删旧事实，而是给它标上“何时失效”**：每条关系边记着四个时间戳（`valid_at`/`invalid_at` 现实有效期 + `created_at`/`expired_at` 系统认知期）。搬家后旧边不会被删，只是打上失效时间退居历史。',
+    '**历史日志乱序补录，也不会倒过来覆盖现在**：如果今天突然导入一封去年的旧邮件说“我在上海”，系统发现图里已有更晚的“搬到深圳”，会自动把这条刚导入的旧事实截断为历史态，绝不覆盖当前真相；还用正则守卫修正大模型把“计划周五做完”误标成过期时间的毛病。',
+    '**1.0 RC 彻底收紧多租户组隔离**：取消了容易串数据的默认空组，所有写入和按 UUID 读写必须显式传合法 `group_id`，搜索必须传非空 `group_ids`，数据库 CRUD 也从模型类统一迁到了 `graphiti.nodes.*` / `graphiti.edges.*`。',
   ],
   sourceFiles: [
     {
@@ -97,55 +97,28 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 双时间轴模型与乱序补录的双向失效算法',
+      heading: '1. 为什么一定要用“双时间轴”？看两个真实场景就懂了',
       body: [
-        '向量库记忆最大的硬伤是“新旧事实并存”：用户上个月说“我在上海工作”，今天说“我搬到深圳了”，单纯相似度检索会把两条事实一起召回。Graphiti 在 `graphiti_core/edges.py` 与 `edge_operations.py` 中用**非破坏性双时间轴边失效**解决这一难题：',
-      ],
-      bullets: [
-        '**四时间戳保留字段**：`ENTITY_EDGE_RESERVED_KEYS` 显式保护 `created_at`、`expired_at`、`valid_at`、`invalid_at` 与 `reference_time` 不被用户自定义属性覆盖。旧事实永不物理删除，而是通过打上 `invalid_at` 与 `expired_at` 从“当前有效态”退入“历史可回溯态”。',
-        '**处理历史乱序补录（`_apply_temporal_invalidation`）**：很多真实系统会事后批量导入历史邮件或旧日志。函数先按 `valid_at` 升序排列所有矛盾候选边，如果发现已有候选边的 `candidate.valid_at > resolved_edge.valid_at`，说明新入库的是更早的历史事实——系统直接把新边自身截断为 `invalid_at = candidate.valid_at` 并设 `expired_at = now`，绝不倒过来把更新的现实覆盖掉。',
-        '**不重叠区间豁免（`resolve_edge_contradictions`）**：在真正截断旧边前，先判断两段区间是否天然不重叠（`edge.invalid_at <= resolved.valid_at` 或 `resolved.invalid_at <= edge.valid_at`），不重叠的历史段直接 `continue` 跳过；仅对 `edge.valid_at < resolved.valid_at` 的重叠旧边写入 `edge.invalid_at = resolved.valid_at`。',
+        '场景一（正常更新）：上个月用户说“我在上海工作”，今天说“我搬到深圳了”。Graphiti 不会物理删掉“在上海”，而是给它打上 `invalid_at = 今天` 和 `expired_at = 现在`——这样问“现在在哪”只答深圳，问“上个月在哪”还能准确答上海。',
+        '场景二（乱序补录旧资料）：今天批量导入了去年的旧邮件写着“我在上海”，系统一比对发现库里已有更晚生效的“在深圳”，会反过来把这条**刚导入的旧边**截断到搬家那天，绝不让旧邮件把现在的事实覆盖掉。原本时间区间不重叠的多段历史（比如 A 公司 → B 公司 → 回到 A 公司）也会完整保留。',
       ],
     },
     {
-      heading: '2. 为什么需要 `normalize_future_temporal_bounds` 正则守卫？',
+      heading: '2. 为什么不能全信大模型抽的时间？正则守卫 + 按需混合检索',
       body: [
-        '纯靠 LLM 抽取时间戳有一个高频翻车点：面对“Alice plans to finish the migration by Friday”这类将来时句子，模型常常把 `valid_at` 标成周五（导致今天查不到这条计划），或者把 `invalid_at` 标成周五（导致过了周五计划自动从记忆消失）。',
-        '`graphiti_core/utils/maintenance/temporal_edge_utils.py` 用确定性规则兜底修复了这个问题：',
-      ],
-      bullets: [
-        '**将来时钳制 `valid_at`**：命中 `_FUTURE_ASSERTION_RE`（`will` / `plans to` / `scheduled to` / `committed to` 等）且 `valid_at` 为空或晚于 `reference_time` 时，一律将 `valid_at` 钳制回发言时刻 `reference_time`，因为“她做出这项计划”这个事实在发言当下就已经成立。',
-        '**区分软截止日期与状态终止**：若语句命中 `_DEADLINE_RE`（`by` / `before` / `deadline` / `due on`）但未命中 `_ONGOING_STATE_END_RE`（`until` / `expires` / `stops` / `no longer`），直接把模型误填的未来 `invalid_at` 清空为 `None`。',
+        '让大模型从自然语言里抽时间戳特别容易翻车：比如“Alice 计划周五前做完迁移”，模型常把生效时间标成周五（导致今天查不到），或者把失效时间标成周五（过了周五计划凭空消失）。',
+        'Graphiti 用了很实用的确定性正则守卫：只要命中“计划/将要/承诺”这类将来时句式，生效时间强制拉回发言当下；只是说“周五前截止”而非“周五终止状态”的软期限，直接清空误填的失效时间。检索时则用信号量控制边、点、片段、社区四路并发，纯全文/图遍历查询甚至直接跳过算向量，省去多余 RTT。',
       ],
     },
     {
-      heading: '3. 四作用域并发混合检索与多图数据库抽象',
+      heading: '3. 2026.12 演进（Graphiti 1.0 RC）：从“默认空组”到“强制显式组隔离”',
       body: [
-        '`graphiti_core/search/search.py` 展示了生产级图谱记忆检索的性能优化细节：',
+        '老版本（0.32.x）允许不传 `group_id`（默认落进空字符串组），多租户共享一个图数据库时一不小心就会串数据。合入 `main` 的 **1.0.0rc1**（注意：这是合入主干的 RC，尚未等同 1.0 GA 正式版；详细迁移细节见底部演进日志）彻底收紧了边界：',
       ],
       bullets: [
-        '**按需延迟嵌入**：只有当配置中任一作用域启用了 `cosine_similarity` 或 `mmr` 重排时才调用 `embedder.create()` 生成 `search_vector`；纯全文/BFS 查询完全省去 Embedding 网络往返。',
-        '**四作用域受控并发**：使用 `semaphore_gather` 并发执行 `edge_search`、`node_search`、`episode_search`、`community_search`，外层包裹 `_trace_phase` OpenTelemetry span，支持用 `bfs_origin_node_uuids` 与 `center_node_uuid` 做局部子图邻域扩展和图距离重排。',
-        '**多图后端操作抽象**：`Edge` 与检索层优先委托给 `driver.graph_operations_interface`，透明适配 Neo4j、FalkorDB 与 Amazon Neptune，并保留标准 Cypher 回退路径。',
+        '**必须显式传组，空组直接报错**：所有写入和按 UUID 读/删必须传合法 `group_id`（且读写前核对原记录归属，跨组直接报 `GroupIdValidationError`）；列表与搜索必须传非空 `group_ids`，过滤条件直接下推到图查询（FalkorDB 多组会按图并发查完再合并）。',
+        '**数据库读写搬家**：`Node` / `Edge` 模型退回纯数据结构，持久化读写统一改走 `graphiti.nodes.*` 与 `graphiti.edges.*`；Neo4j / Neptune 从 0.x 升级前需先把历史空组记录迁移到显式组 ID。',
       ],
-    },
-    {
-      heading: '4. 2026.12 演进（T-12-E1）：Graphiti 1.0 RC 强制组作用域与 Namespace 接口迁移',
-      body: [
-        '在 0.32.x 及之前版本中，Graphiti 允许不传 `group_id`（自动回退到空字符串 `""` 或 FalkorDB 的 `"_"` 默认图），并且按 UUID 读/删节点与边时直接挂载在 `EntityNode.get_by_uuid()` / `EntityEdge.delete()` 等模型类静态方法上，容易在多租户/多 Agent 共享图库时意外跨组越权读取或污染默认组。',
-        '2026-12 合入 `main` 的 **Graphiti 1.0.0rc1**（PR `#2305`，提交 `73499b8`，详见上游 `MIGRATION.md`）彻底收紧了组作用域契约（原双时间轴语义保持不变）：',
-      ],
-      bullets: [
-        '**强制显式 `group_id` 与非空 `group_ids`：** 移除 `get_default_group_id()` 及默认组回退。所有写入与按 UUID 读/删操作必须传入非空 `group_id: str`（仅允许 ASCII 字母、数字、`-`、`_`，否则抛 `GroupIdValidationError`）；所有列表与检索接口（`search`、`search_`、`retrieve_episodes` 等）必须传入非空 `group_ids: list[str]`（空列表或含非法字符直接拒绝）。按 UUID 写/读前还会经 `driver.graph_ops.get_group_ids_by_uuid()` 核对存储记录的组归属，跨组访问直接抛 `GroupIdValidationError`。',
-        '**数据库操作迁出模型类至 Namespace：** `Node` / `Edge` 模型退回纯数据结构，持久化 CRUD 统一迁移到 `graphiti.nodes.*`（`NodeNamespace`）和 `graphiti.edges.*`（`EdgeNamespace`），由实例统一持有 `driver` 与 `embedder`。',
-        '**查询过滤下推与多图库差异：** 单组/多组过滤条件直接下推到图查询；在多图隔离架构的 FalkorDB 上，`@handle_multiple_group_ids` 装饰器对多组查询按 `group_id` 拆分成单图并发执行再合并结果，且历史 `"_"` 记录路由至 `default_db`。Neo4j / Neptune 升级前必须先将 0.x 遗留的 `group_id = ""` 数据迁移至显式组 ID。',
-      ],
-      callout: {
-        type: 'warning',
-        title: 'RC 合入 ≠ 1.0 GA 正式发布',
-        content:
-          '本次核验基于合入 `main` 的 `1.0.0rc1`（`73499b8`）源码与 `MIGRATION.md`，尚未等同于 1.0.0 GA 正式版；上游明确 `0.32.x` 分支仅维护安全 CVE 补丁。若线上使用双组数据（如 `tenant_a` / `tenant_b`）迁移验证，需分别覆盖单组精确命中、多组合并检索与空 `group_ids=[]` 拒绝三条路径。',
-      },
     },
   ],
   invariants: [

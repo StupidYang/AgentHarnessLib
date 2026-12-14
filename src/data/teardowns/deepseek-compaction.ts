@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: '841f76d3c51966375ebed9b25512ebce4ac02079',
   analyzedDate: '2026.12',
   sortOrder: 20261204,
-  title: 'deepseek-ai/deepseek-harness 不可变日志与 Surface 替换压缩深拆',
-  subtitle: '直读 dsh-session/surface.ts 与 packages/compaction/*：看 DeepSeek 如何用追加日志 + Surface 遮蔽、括号事务锁与 Unicode 码点剪枝实现可审计压缩',
+  title: 'deepseek-ai/deepseek-harness 压缩与续跑：怎么压缩对话不删原记录，换小模型也不炸？',
+  subtitle: '看 DeepSeek 如何用“人看完整日志、模型看折叠视图”把审计、压缩、切模型和崩溃续跑统一起来',
   difficulty: '专家',
-  readMinutes: 11,
+  readMinutes: 9,
   oneLiner:
-    'DeepSeek Harness 将原始追加事件日志（Append-Only Log）与模型可见表层视图（Surface）严格解耦：压缩绝不物理删除历史，而是通过 `compaction/start → replace(startSeq..endSeq) → compaction/end` 持久括号事务遮蔽旧区间，并配合 `toolPairingBalancedBefore` 增量缓存、零模型 `ToolResultPruner` 与 `image/offload` 投影协同控压。',
+    '普通 Agent 一压缩就把老消息从数组里删掉了，用户翻不到聊天记录，崩溃了也说不清压缩有没有写完。DeepSeek Harness 的思路像数据库账本：**原始聊天日志永远只追加不删除**，压缩只是往日志里追加一条“把第 X 到 Y 条折叠成摘要”的遮蔽事件——人类界面照样看全文，模型只看折叠后的精简视图。',
   keyFindings: [
-    '**Log 与 Surface 彻底分离（人看追加日志，模型看替换表层）**：`surface.ts` 区分 `isAppendSurfaceEvent`（人类可读的完整原始记录）与 `isReplacementSurfaceEvent`（`surfaceOp: { op: "replace", startSeq, endSeq }` 仅遮蔽模型可见区间），既保住审计与重放，又避免压缩抹掉用户已看到的对话历史。',
-    '**持久括号锁 + 提交前稳定性重验**：`compactSurfaceRegion()` 在调用摘要模型前先同步写入 `compaction/start` 作为持久化并发锁；异步摘要回来后执行 `assertWholeSurfaceUnchanged` 或 `assertSelectedSpanStable` 复核边界，若期间表层变动则抛出 `SurfaceChangedError` 放弃覆盖，并保证在 `catch` 中写入带 `errorChain` 的 `compaction/end`。',
-    '**模型切换预压缩 + 零模型三件套协同**：`BasicCompactionEngine` 在 `agent/pre-step` 拦截模型切换并先用**上一个已成功应答的路由（`answeredRoute`）**把历史压进新模型窗口；配套的 `ToolResultPruner` 用 Unicode 码点（`Array.from` 防拆代理对）对超大工具输出做首尾保留剪枝并前置写入 `compaction/prune` 影子计价事件；`offloadOldestImages` 则按请求顺序永久卸载最旧内联图片。',
+    '**人看原账本，模型看折叠视图（Log 与 Surface 分离）**：压缩和剪枝从不物理删除旧消息，只追加一条替换遮蔽记录；这样无论压缩多少次，用户的聊天界面永远完整，事后审计和重放也一丝不差。',
+    '**压缩自带“括号锁”防写花，切小模型前先用旧模型瘦身**：写摘要前先落一条 `compaction/start` 占锁，摘要回来前再复核历史有没有被改过，不管成败都闭合 `compaction/end`；从大窗模型切到小窗模型前，先用**刚接住过历史的旧模型**把上下文压小再切。',
+    '**零模型省钱两件套 + 重启防崩溃循环续跑**：不调大模型也能按 Unicode 码点安全剪枝大工具输出、卸载最旧图片；实验性重启续跑会判断上次服务是不是“刚启动就崩了”——正常停服自动续跑，崩溃循环则先弹卡片问用户要不要续。',
   ],
   sourceFiles: [
     {
@@ -112,56 +112,32 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. Append-Only Log + Surface 遮蔽：审计、重放与模型视图三赢',
+      heading: '1. 为什么“压缩不删原消息”反而更简单、更安全？',
       body: [
-        '在 `packages/core/session/src/surface.ts` 中，DeepSeek Harness 将会话历史分成两层：**底层是只追加的不可变事件日志（Append-Only Log）**，**表层是经 `foldSurface` 折叠出来的模型可见视图（Surface）**。',
-        '每条消息类事件（`system/message`、`developer/message`、`user/message`、`assistant/message`、`tool/result`）都携带 `surfaceOp`：普通对话是 `"append"`，而压缩或剪枝生成的新节点是 `{ op: "replace", startSeq, endSeq }`，负责在模型视图中遮蔽（shadow）旧区间。',
-      ],
-      bullets: [
-        '**人类视角与模型视角解耦**：`isAppendSurfaceEvent()` 明确指出人类 UI 转录应只读 append 源事件，而 `replace` 节点仅供模型消费——这样即使发生多次压缩，用户在界面上看到的完整对话记录也不会被“抹平”。',
-        '**动态工具变更保留在 Developer 消息**：`validateSessionEventData()` 强制规定 `tool-addition` / `tool-removal` 只能出现在 `developer/message` 中，且必须引用 `headerSeq` 而非内联重复工具定义，保持日志紧凑且可重放。',
-        '**增量 `toolPairingBalanced` 缓存**：`packages/compaction/compaction/src/tool-pairing.ts` 用 `WeakMap<Session, BalanceCache>` 追踪每个 `surface.replaceGeneration` 上 `N + 1` 个切点的工具配对平衡状态（`assistant/message` 中的每个 `tool-call` 计数 +1，`tool/result` 计数 -1，小于 0 直接判表层损坏抛错）。选择压缩区间时，`selectCompactableRange()` 倒序累加 `retainTokens` 后不断向前回退，直到 `toolPairingBalancedBefore()` 为真。',
+        '做聊天应用时经常左右为难：压缩后把旧消息删了，用户往上翻记录一片空白；不删吧，模型又吃不下。DeepSeek Harness 直接把一份历史分成两层：**底层是只追加、永不删改的事件日志（Log）**，**表层是给模型看的折叠视图（Surface）**。',
+        '压缩时只是往日志末尾追加一条“用这条摘要盖住第 10 到 50 条”的替换事件。人类界面只读原始记录，永远看得全；模型读折叠后的表层视图，清爽不爆窗。而且找切点时自带增量工具配对缓存（`toolPairingBalanced`），绝不会一刀切在“工具调用”和“工具结果”中间。',
       ],
     },
     {
-      heading: '2. 括号事务锁、`answeredRoute` 与模型切换预压缩',
+      heading: '2. 异步压缩防撞车 + 从大窗模型切到小窗模型怎么办？',
       body: [
-        '`packages/compaction/compaction-basic/src/region.ts` 与 `index.ts` 把“异步压缩防并发冲突”和“跨模型切窗”做成了一套严密的状态机：',
+        '在真实使用里，异步写摘要和中途换模型最容易出乱子，DeepSeek 用了三招稳住局面：',
       ],
       bullets: [
-        '**持久化的 `compaction/start` 括号锁**：在真正 `await summarizeCompaction()` 之前，先同步检查是否存在未闭合的 `compaction/start` 与当前 `openTurn` 状态（手动压缩要求空闲，自动压缩要求必须在活跃 Turn 内），紧接着同步追加 `compaction/start` 占锁。只要开锁成功，无论后续摘要失败、取消还是表层变动，都保证尝试追加一条带 `errorChain` 的 `compaction/end` 闭合括号。',
-        '**提交前稳定性校验（`assertStable`）**：支持 `whole-surface` 与 `selected-span` 两种稳定性策略；若异步摘要期间有人改写了选中区间，抛出 `SurfaceChangedError` 放弃提交，避免把过期摘要盖到新对话上。',
-        '**`agent/pre-step` 模型切换预压缩**：当用户从一个大窗模型切到一个小窗模型时，`BasicCompactionEngine` 在 `step/start` 之前拦截 `modelSelection`，用**上一个已成功应答该历史的路由 `answeredRoute`**（而不是还没接住历史的新路由）来做摘要压进目标窗口；若失败则抛出 `MODEL_SWITCH_COMPACTION_FAILED` 并保留原模型和未消费的输入队列。',
+        '**持久化“括号锁”**：开始压缩前先往日志写一条 `compaction/start`，摘要回来后先检查“我选的那段历史在等待期间有没有被动过”，没动过才落盘，不管成功失败都补写一条 `compaction/end` 闭合括号。',
+        '**先拿旧模型压小，再切新模型**：假设你在 200k 窗口的模型上聊到 150k，突然切去一个 64k 的模型——新模型根本接不住原历史！DeepSeek 会拦截这次切换，先用**上一个成功应答过的旧模型（`answeredRoute`）**把历史压缩进 64k，成功了才切换；压缩失败就回滚，保住原模型和用户输入。',
+        '**不花模型钱的轻量减压**：超大工具输出先由 `ToolResultPruner` 按 Unicode 码点保留头尾（防拆乱 Emoji/代理对）并记一笔影子 Token 差价；图片超限时由 `ImageOffload` 按顺序卸载最旧的用户/工具图片。',
       ],
     },
     {
-      heading: '3. 零模型协同：`ToolResultPruner` 影子计价与 `ImageOffload`',
+      heading: '3. 2026.12 新能力（v0.2.3-alpha.4）：进程重启后，哪些该自动续跑、哪些该先问人？',
       body: [
-        '在调用昂贵的 LLM 摘要之前，DeepSeek Harness 还准备了两个纯确定性、零模型调用的减压插件：',
+        '服务重启或崩溃后，如果盲目把所有中断会话一股脑自动续跑，万一某个任务正是导致崩溃的元凶，整个服务就会陷入无限重启死循环。实验插件 `session-auto-resume` 给出了很清醒的分流（详情见底部演进日志）：',
       ],
       bullets: [
-        '**Unicode 码点首尾剪枝（`ToolResultPruner`）**：对超过 `thresholdChars` 的 `tool/result` 文本块，用 `Array.from(block.text)` 按 Unicode 码点（不拆 UTF-16 代理对）保留 `headChars` 与 `tailChars` 并在中段插入 `PRUNE_MARKER`，非文本富媒体块原序保留。',
-        '**影子计价协议（Shadow-Price Protocol）**：`pruneSession()` 在写入替换版 `tool/result` 的紧前一行，同步追加一条 `compaction/prune` 事件，记录被遮蔽节点的 `shadowedTokenCount`。这样下游纯函数式 Token 统计消费者只需减去该影子价，无需自己维护每个历史节点的估算缓存。',
-        '**`image/offload` 投影卸载**：`packages/compaction/compaction-image-offload/src/image-offload.ts` 只针对 `user/message` 和 `tool/result`（排除助手生成的图片），按失败请求的消息顺序选出最旧的若干未卸载图片索引，追加 `image/offload` 事件通过 `SessionMessageProjection` 无损替换掉图片载荷。',
+        '**看上次服务“活得够不够久”**：系统记录上次进程有没有撑过稳定期（默认 60 秒）。如果是正常稳定运行后停机，重启后按策略自动限量续跑（默认并发 2）；如果上次刚启动没多久就崩了，则自动切为“询问模式”，在前端弹恢复卡片让用户勾要续跑哪几个。',
+        '**只恢复已落盘的日志，不瞎吹外部副作用“恰好一次”**：重启时重放不可变日志（含历史压缩替换节点），重新投影确认最后一个回合真的没跑完才发续跑消息，内存里的临时偏移量会重建；同时明确说明，崩溃前已经发出去的外部 API/工具副作用不受日志回滚保护，绝不宣称外部副作用恰好执行一次。',
       ],
-    },
-    {
-      heading: '4. 2026.12 演进（T-07-E1）：`v0.2.3-alpha.4` 实验性重启续跑与压缩检查点衔接',
-      body: [
-        '在旧版中，DeepSeek Harness 虽然通过不可变事件日志和 `compaction/start`–`compaction/end` 检查点保证了单进程内的压缩一致性，但宿主进程重启或崩溃后仍缺乏统一的“受中断会话自动发现与续跑”编排层。',
-        '在 `dsh-v0.2.3-alpha.4`（源码核验提交 `da0d984` / `086c2aa`）中，仓库通过实验插件 `packages/experimental/session-auto-resume`（`@deepseek-ai/dsh-session-auto-resume`）将持久化会话日志、压缩检查点与重启续跑衔接起来：',
-      ],
-      bullets: [
-        '**自动续跑 vs 确认后续跑：** `SessionAutoResume` 在宿主级 `storageDomain`（`autoResumeDomain`）中为每个打开最新 Turn 的普通会话写入运行标记（含可选 `title`，不扫描全量日志），同时记录上一次宿主进程是否达到 `settleMs`（默认 `60_000 ms`）稳定期。若上次宿主已稳定（`settled`），启动时按 `policy`（默认 `"resume"` 自动续跑，受 `concurrency` 默认 `2` 限流）恢复；若上次宿主在稳定前即退出（`unsettled`，如崩溃循环），则切换至 `unsettledPolicy`（默认 `"ask"`），通过 `sessionAutoResume` 远程命名空间向浏览器 `RecoveryCard` 列出候选会话（超出 `selectionLimit` 则整批确认）等待用户决策后再续跑，或设为 `"off"` 直接遗忘。',
-        '**保存了什么 vs 恢复后重建什么：** 持久化事件日志保存完整不可变事件流（包括历史压缩产生的 `replace` 节点与 `compaction/start` / `compaction/end` 括号）；恢复加载时，`Session` 的完整存储日志作为恢复 seed 载入（保留持久 fork 边界 `inheritedEventCount`），而**进程内捕获偏移量（in-process capture offset）不持久化**，同时宿主机专用的 `turnProjection` 在恢复期重新投影以确认最新 Turn 确实处于中断态，仅在 `wasInterrupted` 成立时才发送 `source: "session-auto-resume"` 的续跑消息（若续跑消息未被持久化确认则标记 `SESSION_AUTO_RESUME_UNFLUSHED`）。',
-        '**旧接口弃用边界：** `packages/core/session/src/session.ts` 已对同步历史读取接口标记 `@deprecated`（禁止新代码调用，既有压缩/剪枝插件暂带 `typescript/no-deprecated` 注释延迟迁移），引导新逻辑统一走投影（`sessionProjections`）与异步持久化边界。',
-      ],
-      callout: {
-        type: 'warning',
-        title: '边界与副作用声明',
-        content:
-          '上述结论基于 `da0d984`（`v0.2.3-alpha.4`）源码静态核验。崩溃前已执行的外部工具/网络副作用不受会话日志事务回滚保护，因此重启续跑**不宣称外部副作用恰好执行一次（exactly-once）**；且 `session-auto-resume` 仍位于 `packages/experimental/` 实验命名空间下。',
-      },
     },
   ],
   invariants: [

@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: '17641b3082a01a55ce03cc9b3096b8aa70a0928a',
   analyzedDate: '2026.12',
   sortOrder: 20261204,
-  title: 'badlogic/pi-mono 极简 Agent 内核深拆：双层主循环、动态工具声明与全生命周期扩展钩子',
-  subtitle: '直读 packages/agent/src/agent-loop.ts 与 coding-agent/extensions/*：看 Pi 如何用极少抽象做到可热改工具、可插话纠偏且高度可 Hack',
+  title: 'badlogic/pi-mono 极简内核：不到两层 while 循环，怎么做到比大框架还好改、还好扩展？',
+  subtitle: '看 Pi 如何用“极简双层循环 + 按需展开工具 + 全生命周期插件钩子”把复杂性全部留给外围扩展',
   difficulty: '进阶',
-  readMinutes: 10,
+  readMinutes: 8,
   oneLiner:
-    'Pi（`pi-mono`）反其道而行之，不堆砌重型编排抽象，而是用“双层 `while` 极简循环（内层处理工具与 `steering` 插话、外层处理 `followUp` 追问）+ 仅在 LLM 边界转换的 `AgentMessage` 抽象 + 历史内增量 `declareToolChanges` + 全生命周期 TypeScript 扩展 Runner”撑起一整套高度可定制的编码 Agent 运行时。',
+    '很多 Agent 框架光看目录就让人头大，Pi 却反其道而行之：内核就是一个**一眼能看穿的双层 `while` 循环**（内层跑工具和中途插话，外层跑排队追问），没有任何重型数据库绑定；真正花哨的命令、弹窗、工具热加载和压缩策略，全部做成可热插拔的 TypeScript 扩展。',
   keyFindings: [
-    '**双层循环 + 双队列（`steering` vs `followUp`）**：`agent-loop.ts` 的 `runLoop()` 用内层循环处理连续工具调用与中途插话（`steeringQueue`），外层循环仅在代理准备停下时排空排队追问（`followUpQueue`）；每个队列都支持 `"one-at-a-time"` 与 `"all"` 两种消费模式，并在耗时的 `prepareNextTurn`（如压缩）后做防重复二次轮询。',
-    '**`AgentMessage` 与 Provider `Message` 边界解耦 + 动态工具变更声明**：整个循环和扩展生态操作可扩展的 `AgentMessage[]`，直到发给模型前的最后一步才依次经过 `transformContext` → `convertToLlm` 过滤转换；同时 `declareToolChanges()` 把运行期动态增删工具作为增量声明写进消息流，不改写开头系统消息从而保住 Prompt Cache。',
-    '**一等公民 Extension Runner**：`packages/coding-agent/src/core/extensions/runner.ts` 把工具注册、斜杠命令、快捷键（内置 17 个保留键防冲突）、UI 对话框（跨交互 TUI / RPC / print 三模式抽象）和 20+ 强类型生命周期钩子（含 `before_agent_start`、`context`、`before_provider_request`、`cache_warming_decision`、`session_before_compact`、`session_before_tree`）统一交给可热加载的 TS 扩展模块。',
+    '**两层循环搞定全部交互节奏**：内层循环负责连续调工具并随时听用户中途插话纠偏（`steering`）；等内层干完准备停下时，外层循环再看一眼有没有排队的追问（`followUp`）。',
+    '**边跑边加工具也不打碎缓存，工具太多还能按需展开**：运行期动态增删工具时不回改开头系统提示，而是追加增量声明；2026.12 进一步升级 Code Mode——默认不把海量 MCP 工具文档全塞进提示词，只给一张命名空间目录，脚本要用到谁再调用 `api()` 按需查文档。',
+    '**小内核配强扩展面，连插件自己花的 Token 也能记账**：20+ 生命周期钩子让扩展可以自由改写请求、接管命令或自定义界面，同时锁死 17 个核心快捷键防止插件把用户锁死在终端里；扩展后台调模型花的 Token 也能通过 `pi.appendUsage()` 记进会话总账。',
   ],
   sourceFiles: [
     {
@@ -112,55 +112,28 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 极简双层 `runLoop`：为什么能做到既简单又扛住真实交互？',
+      heading: '1. 为什么两层 `while` 循环就够扛住真实编程交互？',
       body: [
-        '相比动辄数十个服务层的重型框架，`packages/agent/src/agent-loop.ts` 的 `runLoop()` 用一个极其直观的双层 `while` 结构就把生产编码代理最核心的交互模型全覆盖了：',
-      ],
-      bullets: [
-        '**内层循环（`hasMoreToolCalls || pendingMessages.length > 0`）**：负责连续多步工具执行与 `steering` 中途插话。每轮开始前调用 `prepareNextTurn(lastCompletedTurn)`——由于压缩或外部准备可能耗时数秒，源码特意注释：只有此前没拿到 steering 消息时才在 `prepareNextTurn` 之后再 poll 一次，防止 `one-at-a-time` 模式下意外在单轮里塞入两条消息。',
-        '**外层循环（`followUpQueue`）**：只有当内层循环自然结束（没有更多工具调用也没有 steering）时，才检查 `followUp` 队列；若有排队追问则继续下一大轮，否则发出 `agent_end` 退出。',
-        '**不可变 `AgentContext` + 延迟 `convertToLlm`**：循环内部全程流转可扩展的 `AgentMessage`（可包含自定义 UI 卡片、分支摘要、扩展事件等），只在真正调用 `streamAssistantResponse` 前经 `transformContext` → `convertToLlm` 投影为标准 `system / user / assistant / toolResult` 消息数组。',
+        '写一个能用的编码 Agent，其实核心就两件事：**干活中途允许用户插嘴纠偏**，以及**干完这一轮再接着处理排队的下一句**。Pi 的 `runLoop()` 直接用两层 `while` 表达这两件事：内层循环连续调工具 + 消费 `steering` 插话，外层循环等内层停了再去拿 `followUp` 追问。',
+        '循环内部流转的是可扩展的 `AgentMessage`（随便塞 UI 卡片、分支摘要或自定义事件），只在真正发给大模型前的最后一刻才经 `convertToLlm` 翻译成标准消息格式，既干净又不束缚扩展生态。',
       ],
     },
     {
-      heading: '2. 运行期动态工具变更（`declareToolChanges`）与自扩展底座',
+      heading: '2. 怎么做到“边跑边改工具”还不把上下文撑爆？',
       body: [
-        'Pi 广受开发者欢迎的一个核心能力是“Agent 可以边运行边加载/修改自己的工具与扩展”，而又不破坏底层模型的 Prompt Cache：',
+        'Pi 最受开发者喜欢的特点就是可玩性极高——Agent 自己就能在运行期热加载新工具。为了让这个能力在生产环境不爆账单，它做了两代优化（2026.12 演进见底部日志）：',
       ],
       bullets: [
-        '**增量声明不改开头系统消息**：`createMutableAgentState()` 在初始化时把 `systemPrompt` 和初始工具声明打包进第 0 条 `system` 消息；当运行期扩展增删工具导致 `agent.tools` 变化时，`declareToolChanges()` 通过 `getToolStateChanges()` 计算差异并以增量消息声明变更，而不是回改第 0 条系统消息导致整段前缀缓存失效。',
-        '**`prepareRequest` 实时换模与调思考深度**：在每步发出 LLM 请求前，`prepareRequest` 钩子允许外层根据当前上下文动态覆盖 `model` 和 `thinkingLevel`（`"off"` 映射为 `undefined`），实现按任务复杂度自动路由模型。',
-        '**极薄的 `wrapRegisteredTool`**：`packages/coding-agent/src/core/extensions/wrapper.ts` 只有 29 行，纯粹把扩展声明的 `RegisteredTool` 适配成 `AgentTool` 并绑定 `runner.createToolContext(toolCallId, signal)`；工具调用前后的权限拦截与结果改写全部统一收敛到 `agent-core` 的 `beforeToolCall` / `afterToolCall` 钩子，避免重复造轮子。',
+        '**不改第 0 条系统提示**：运行期增删工具时，用 `declareToolChanges` 在消息流里追加增量变更，避免回改开头系统消息把整段 Prompt Cache 打碎。',
+        '**Code Mode 按需查工具文档**：接了几十个 MCP 工具后，全塞进工具列表太占地方。现在 `codemode` 描述保持固定精简，默认只列一行一个命名空间摘要，脚本真要调用某个工具时再用 `api()` 按需查询参数定义（注意：保持本地提示前缀不变只是缓存命中的必要条件，不保证服务端一定命中缓存）。',
       ],
     },
     {
-      heading: '3. `ExtensionRunner`：把整个 Coding Agent 变成可插拔操作系统',
+      heading: '3. 把整个 Coding Agent 变成可插拔“操作系统”',
       body: [
-        '`packages/coding-agent/src/core/extensions/runner.ts` 与 `types.ts` 展示了“小内核 + 强扩展面”的终极形态：',
+        'Pi 的 `ExtensionRunner` 把几乎所有关键节点都开放给了 TypeScript 插件：改写请求头、拦截工具调用、接管终端命令、甚至自定义界面弹窗（同一套 UI 接口自动适配终端 TUI、远程 RPC 和无头打印模式）。',
+        '同时它也很克制地守住了两条安全与记账红线：一是锁定了中断、退出、提交等 **17 个核心快捷键**，防止插件冲突把用户关在终端里出不来；二是提供了 `pi.appendUsage()`，让插件后台调小模型或跑子任务花的 Token 也能记进会话账本和按模型统计（且不污染聊天历史；注意本地账本估算不等同于服务商最终账单）。',
       ],
-      bullets: [
-        '**专用强类型 `emitXxx()` 通道**：`RunnerEmitEvent` 显式把 15 类高语义事件（`ToolCallEvent`、`ToolResultEvent`、`ContextEvent`、`BeforeProviderRequestEvent`、`CacheWarmingDecisionEvent`、`UserBashEvent`、`TurnEndEvent`、`AgentBeforeSettleEvent` 等）从泛型 `emit()` 剔除，强制走独立强类型分发方法，让扩展可以安全地短路拦截、改写请求头、接管 Bash 执行或自定义缓存预热。',
-        '**17 个核心快捷键红线**：`RESERVED_KEYBINDINGS_FOR_EXTENSION_CONFLICTS` 锁定 `app.interrupt`、`app.exit`、`tui.input.submit` 等全局关键快捷键，且在 `buildBuiltinKeybindings()` 中保证保留动作不受遍历顺序影响，防止第三方扩展把用户锁死在终端里。',
-        '**跨运行模式 `ExtensionUIContext`**：所有扩展调用的 `select` / `confirm` / `input` / `setWidget` / `setWorkingIndicator` 都面向统一接口编程，在交互 TUI、RPC 远程模式和无头 print 模式下自动切换实现，连阻塞状态都通过 `OSC 7501` 终端协议上报。',
-      ],
-    },
-    {
-      heading: '4. 2026.12 演进（T-09-E1）：Code Mode 按需工具发现与扩展用量入账 `pi.appendUsage()`',
-      body: [
-        '在旧版实现中，运行期工具变更虽然已经通过 `declareToolChanges` 避免回改第 0 条系统消息，但面对大量 MCP Server 或扩展工具时，把全部工具 Schema 直接铺进工具声明或 `mcp_servers` 列表仍然极易撑爆上下文；同时，扩展自己在后台调用子模型或子代理产生的 Token 消耗，缺乏统一入口计入会话统计。',
-        '2026-12 上游通过 `4d1a0f0`（Code Mode 发现机制）与 `49e0b00`（`pi.appendUsage()` 扩展用量入账）补齐了这两块拼图（源码核验提交 `10724db`）：',
-      ],
-      bullets: [
-        '**Code Mode 固定工具描述 + 命名空间索引 + `api()` 按需展开（`4d1a0f0`）：** `codemode` 工具自身描述收窄为固定精简文本，`codemode.inlineBudget` 默认为 `0`，MCP Server 默认暴露级别为 `exposure: "codemode"`（共 `codemode` / `deferred` / `direct` / `hidden` 四档）。可被脚本调用的工具（含延迟工具与已连 MCP Server 摘要）不再全量内联 Schema，而是以「工具名 + 每命名空间一行」汇总到 `codemode` 段落；脚本运行期通过 `api()` / `describeNamespace()` 按需查询细节（`pi.getAllTools()` 补充上报 `outputSchema` 支撑声明渲染）。',
-        '**提示前缀保持 ≠ 实际缓存命中：** 对照两轮相同工具集与第三轮新增工具的行为：前两轮因 `codemode` 描述固定、命名空间集合稳定，提示前缀得以保持不变；第三轮新增工具时，前缀或增量声明才会发生变动。需要明确区分**本地前缀字节稳定**与**服务端实际 KV-Cache 命中**——前者是后者的必要条件，实际命中仍受服务端 TTL、路由与计费策略约束。',
-        '**扩展显式用量入账 `pi.appendUsage()`（`49e0b00`）：** 扩展通过 `pi.appendUsage({ kind, provider, model, usage, note })` 经 `SessionManager.appendUsage()` 追加一条 `UsageEntry`（`type: "usage"`）。该条目挂载在会话树中并按 `(provider, model)` 归属计入会话总计与按模型统计，但明确**不参与 LLM 上下文构建**，既能准确统计子任务/缓存预热开销，又不污染对话历史。',
-      ],
-      callout: {
-        type: 'warning',
-        title: '账本边界',
-        content:
-          '`SessionManager.appendUsage()` 维护的是本地会话账本统计，依赖扩展上报的 `Usage` 字段，不等同于模型服务商最终结算账单；以上结论基于上游 `4d1a0f0`、`49e0b00` 与 `agent-session.ts` / `session-manager.ts` 源码核验。',
-      },
     },
   ],
   invariants: [

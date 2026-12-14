@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: 'd2d10b90a3213704c77c31b58cbb5669cfdadecd',
   analyzedDate: '2026.12',
   sortOrder: 20261204,
-  title: 'google-gemini/gemini-cli 上下文治理与检查点深拆：检索豁免折叠、文件级四态路由与 Git 快照回滚',
-  subtitle: '直读 packages/core/src/context/* 与 checkpointUtils.ts：看 Google 如何针对超大窗口演进出“三层上下文减压 + 文件内容哈希缓存 + 工具前 Git 检查点”',
+  title: 'google-gemini/gemini-cli 上下文管理：超大窗口怎么不卡、读过的文件怎么不反复占坑？',
+  subtitle: '看 Google 如何给旧工具输出分级瘦身、按文件做“全量/片段/摘要/移出”四态路由，还带代码+对话双回滚',
   difficulty: '进阶',
-  readMinutes: 10,
+  readMinutes: 9,
   oneLiner:
-    'Gemini CLI 的上下文治理不再只靠 50% 阈值整段摘要，而是叠加了三层工程机制：优先保护检索类工具（`64 KB` 豁免额度）的旧工具响应折叠、基于单次批量路由 LLM 调用的文件四态压缩（`FULL / PARTIAL / SUMMARY / EXCLUDED` + SHA-256 缓存），以及写工具执行前的 Git 快照 + 对话历史双锚点 Checkpointing。',
+    '就算模型有百万级窗口，塞满构建日志和几十个旧文件照样又慢又容易走神。Gemini CLI 做了三层渐进瘦身：**先保住最近读过的代码、折叠掉老旧构建日志**；再按**文件粒度**一次性决定留全文、留片段还是留摘要；改代码前顺手拍下 Git 快照 + 对话历史，改坏了一键双回滚。',
   keyFindings: [
-    '**检索豁免的旧工具折叠（`collapseOlderFunctionResponses`）**：即使总 Token 尚未触及 50% 压缩线，历史字节数超过 `256 KB` 即触发折叠；默认完整保留最近 `3` 轮工具返回，并额外给 `read_file` / `grep` / `glob` / `read_mcp_resource` 等检索工具留出 `64 KB` 倒序豁免额度，其余更旧的工具输出用 `Intl.Segmenter` 按字素簇裁成 `2 KB` 预览并剥离二进制内联数据。',
-    '**文件级四态批量路由（`ContextCompressionService`）**：对最近 2 轮保护窗口之外的历史 `read_file` / `read_many_files` 输出，提取前 30 行预览与总行数，用**单次批量路由调用（`batchQueryModel`）**决定每个文件处于 `FULL` / `PARTIAL(startLine..endLine)` / `SUMMARY` / `EXCLUDED` 哪一态，并按内容 SHA-256（12 位切片）持久化缓存到 `compression_state.json`，文件未变直接命中摘要缓存。',
-    '**保 JSON 键结构的中英文加权截断 + Git 双锚点检查点**：`truncation.ts` 抽样前 1,000 字符计算 ASCII / 非 ASCII 占比折算字符预算，按 `20% 头 + 80% 尾` 截断 `functionResponse.response` 内部字符串字段同时保住 `stdout`/`stderr` 等 JSON 键并附落盘路径；`checkpointUtils.ts` 在修改类工具执行前同时拍下 Git 文件快照 `commitHash` 与 `clientHistory`，支持一键代码+对话双回滚。',
+    '**先折叠老日志，但给“读代码”开 64 KB 白名单**：历史超过 256 KB 时不用等整段写摘要，先保住最近 3 轮，并额外给 `read_file` / `grep` / `glob` 这类查代码工具留出 64 KB 完整额度，其他陈年大日志按字素安全裁成 2 KB 预览。',
+    '**按文件决定留多少，不搞“一刀切”**：对更早读过的文件，只拿前 30 行预览调一次批量路由，一次性把每个文件分成 `全量 / 片段 / 摘要 / 移出` 四档，还按内容哈希缓存摘要，文件没改就零成本复用。',
+    '**日志截断“留尾不留头” + 改代码前双锚点备份**：因为报错栈几乎都在日志末尾，单条输出按 **20% 头 + 80% 尾** 截断且保住 JSON 字段结构；改文件前同时记下 Git 快照和当前对话历史，后悔了可以代码和对话一起退回。',
   ],
   sourceFiles: [
     {
@@ -94,35 +94,30 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 为什么超大上下文窗口依然需要“检索豁免的旧响应折叠”？',
+      heading: '1. 大窗口为什么还要先折叠旧日志？而且偏偏优待“读代码”',
       body: [
-        '即便 Gemini 拥有百万级上下文窗口，长会话里堆积的巨型构建日志和重复文件读取依然会拉高首字延迟（TTFT）并稀释注意力。`packages/core/src/context/chatCompressionService.ts` 在 50% Token 阈值（`DEFAULT_COMPRESSION_TOKEN_THRESHOLD = 0.5`）的整段摘要之前，设计了一道基于字节体积（`COLLAPSE_HISTORY_BYTE_THRESHOLD = 256 KB`）的快速折叠层：',
-      ],
-      bullets: [
-        '**最近 3 轮无条件保护**：`collapseOlderFunctionResponses()` 先定位所有含 `functionResponse` 的 `user` 轮次，把最近 `RECENT_TURNS_PROTECTED = 3` 轮设为硬保护区，绝不截断正在推理的实时工具输出。',
-        '**检索工具 64 KB 倒序豁免**：写代码时频繁需要跨轮次对照源码，因此 `isExemptRetrievalTool()` 对 `read_file`、`read_many_files`、`grep`、`rip_grep`、`glob`、`read_mcp_resource`、`get_internal_docs` 及 `*read_file`/`*read_resource` 后缀工具开了白名单，从新到旧累计保留最多 `MAX_EXEMPT_RETRIEVAL_HISTORY_BYTES = 64 KB` 完整内容。',
-        '**字素安全折叠 + 二进制剥离**：超出保护与豁免区的旧工具返回，使用 `Intl.Segmenter(undefined, { granularity: "grapheme" })` 按 UTF-8 字节上限裁至 `2 KB`（`COLLAPSED_FUNCTION_RESPONSE_MAX_BYTES = 2048`），旧轮次中的二进制 `inlineData` 则替换为 `[Binary content omitted from previous turn to conserve memory]`。',
+        '写代码时最常见的情况是：你刚跑完一轮测试吐了 100 KB 噪音日志，几轮前读过的核心源码却还等着参考。如果一视同仁把旧消息全折叠，AI 马上就忘了刚才看过的文件，又得重新读一遍。',
+        'Gemini CLI 在触发 50% 整段摘要之前，先加了一层轻量折叠（历史超过 256 KB 就生效）：**最近 3 轮全部原样保住**；更早的历史里，给 `read_file`、`grep`、`glob` 等查代码工具单独开 64 KB 白名单额度；剩下那些陈年构建日志才裁成 2 KB 预览，旧轮次里的二进制图片也顺手剥掉。',
       ],
     },
     {
-      heading: '2. 2026 新机制：`ContextCompressionService` 文件级四态批量路由',
+      heading: '2. 按文件粒度分四档，不用每次把整段历史重总结',
       body: [
-        '`packages/core/src/context/contextCompressionService.ts` 展示了一种比“一刀切整段摘要”更精细的上下文编译思路——**把历史中读过的每个文件当成独立的可分级资产来动态路由**：',
+        '长会话里读过十几份文件，有些此刻还在改、有些只需要看 20 行、有些早就无关了。Gemini CLI 新增的文件级路由（`ContextCompressionService`）把历史里读过的文件当成独立资产来管：',
       ],
       bullets: [
-        '**Pass 1 保护近期文件**：扫描最近 2 轮（`RECENT_TURNS_PROTECTED = 2`）内被 `read_file` / `read_many_files` 读取过的路径加入 `protectedFiles`，确保当前正在改的文件永远保持 `FULL`。',
-        '**Pass 2 去重与 SHA-256 缓存命中**：遍历更早历史中的文件读取结果，计算内容 12 位 SHA-256 切片 `contentHash`。若持久化在 `compression_state.json` 里的记录已是 `SUMMARY` 且哈希未变，直接复用 `cachedSummary` 跳过 LLM 路由；否则只截取前 30 行 `preview` 与 `lineCount` 放入待路由队列。',
-        '**Pass 3 单次批量路由**：用**一次 `batchQueryModel()` 调用**结合当前 `userPrompt` 一次性为所有待定文件决策四态：`FULL`（全量保留）、`PARTIAL`（仅保留 `startLine..endLine` 相关片段）、`SUMMARY`（使用或生成摘要）或 `EXCLUDED`（与当前任务无关，移出上下文）。若文件内容哈希变化，自动清空旧 `cachedSummary` 防脏读。',
+        '**最近 2 轮读过的文件永远保留全文**，不打扰当前手头的修改。',
+        '**更早的文件先查 SHA-256 摘要缓存**：文件内容没变过、以前又总结过，直接拿缓存，零调用；没缓存的只抽前 30 行预览，**用一次批量请求**决定每个文件该留 `FULL`（全文）、`PARTIAL`（只要相关行号区间）、`SUMMARY`（摘要）还是 `EXCLUDED`（移出上下文）。文件一旦被改过，旧摘要立刻作废防脏读。',
       ],
     },
     {
-      heading: '3. 保结构截断（`truncation.ts`）与 Git 双锚点 Checkpointing',
+      heading: '3. 两个极接地气的工程细节：20/80 留尾截断 & 改前双备份',
       body: [
-        '在单条工具返回与状态安全恢复上，Gemini CLI 有两个非常实用的工程细节：',
+        '在单条输出和防改坏代码上，Gemini CLI 的细节非常懂开发者：',
       ],
       bullets: [
-        '**中英文加权 Token-字符换算 + 20/80 头尾比例**：`estimateCharsFromTokens()` 抽样文本前 1,000 个字符统计 ASCII 比例，按 `ASCII_TOKENS_PER_CHAR` 与 `NON_ASCII_TOKENS_PER_CHAR` 加权反推目标字符数；`normalizeFunctionResponse()` 不把整个 JSON 序列化后再粗暴截断，而是逐个字段对超长字符串值做 `headRatio = 0.2`（20% 头 + 80% 尾，因为错误栈通常在日志末尾！）截断，保住 `stdout` / `stderr` 等字段键完整，并在尾部追加 `Full output saved to: <savedPath>`。',
-        '**代码 + 对话双锚点 Checkpointing**：`packages/core/src/utils/checkpointUtils.ts` 的 `processRestorableToolCalls()` 在修改文件的工具执行前，先调用 `gitService.createFileSnapshot()` 获取快照 `commitHash`（若失败则优雅降级取 `getCurrentCommitHash()`），再连同 `geminiClient.getHistory()`、`toolCall` 参数与 `messageId` 序列化为 `<timestamp>-<fileName>-<toolName>.json`，让用户在 Agent 改坏代码时可以把文件系统和对话历史同步回退到同一个时间点。',
+        '**中英文加权估算 + 留 80% 尾部**：截断单条输出时先抽样算中英文比例换算字数，并且**只留 20% 开头、留足 80% 结尾**（因为报错堆栈和退出码几乎都在日志最后），同时只截断 JSON 字段里的长字符串，不破坏 `stdout`/`stderr` 的结构。',
+        '**代码和对话一起回滚**：每次执行改文件工具前，先拍一张 Git 快照（`commitHash`），再连同当前对话历史一起存成检查点 JSON。万一 AI 改崩了，不用一边 `git checkout` 一边手动删聊天记录，一键就能回到改之前的同一时刻。',
       ],
     },
   ],

@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: 'fb93eb8d966f0b4119698b37ea524ff9144c4caf',
   analyzedDate: '2026.12',
   sortOrder: 20261204,
-  title: 'ultracontext/ultracontext 上下文版本控制深拆：写时复制链表、任意点 Fork 与血缘回溯',
-  subtitle: '直读 packages/core/src/context-chain.ts 与 ops/*：看 UltraContext 如何用极简关系表实现 Git 级别的上下文 fork / update / revert 版本化',
+  title: 'ultracontext/ultracontext：像 Git 一样给 AI 对话做版本控制、随时分叉和一键后悔',
+  subtitle: '看 UltraContext 如何只用一张极简链表，实现任意历史节点 Fork、无损改写消息与失败补偿回滚',
   difficulty: '进阶',
-  readMinutes: 9,
+  readMinutes: 8,
   oneLiner:
-    'UltraContext 把 Agent 上下文抽象成一张“双层单向链表（外层为版本 HEAD 链、内层为消息 `prev_id` 链）”：任何修改或删除都采用写时复制（Copy-on-Write）创建新版本 HEAD 并保留 `parent_id` 血缘指针，支持按版本号 `version`、消息下标 `at` 或时间戳 `before` 随时 Fork 与时间旅行回滚，失败时自动执行孤儿 HEAD 补偿回滚。',
+    '如果只用一个普通数组存 AI 聊天记录，一旦想删掉走偏的 3 轮对话、修改中间某条报错，或者从第 10 轮分叉出两个平行方案做对比，马上就把历史改乱。UltraContext 把上下文做成**像 Git 一样的写时复制版本链**：每次修改都生出新版本 HEAD，旧版本原封不动，随时可以按版本号、时间点或消息位置一键分叉或回滚。',
   keyFindings: [
-    '**双层 `prev_id` 链表数据模型（`context-chain.ts`）**：所有上下文和消息共用同一张节点表——根上下文（`type: "context", context_id: null`）下挂载一条由 `prev_id` 串联的版本 HEAD 链（`metadata.operation: "create" | "update" | "delete"`），每个 HEAD 下再挂一条由 `prev_id` 串联的消息链；`findHead()` 与 `findTail()` 通过“找未被任何 `prev_id` 指向的叶节点”实现无额外指针表的头尾定位。',
-    '**写时复制（Copy-on-Write）编辑与负下标定位（`update-messages.ts`）**：`updateMessages()` 支持按 `id` 或正/负整数 `index`（如 `-1` 改最后一条，且强制 `id` 与 `index` 互斥）打补丁，先插入新版本 HEAD 节点，再将全部消息复制挂到新 HEAD 下并记录每条消息的 `parent_id = oldNode.public_id`；若写消息失败则立即 `rollbackHead()` 清理孤儿 HEAD。',
-    '**三维度时间旅行 Fork（`create-context.ts`）**：`createContext({ from, version, at, before })` 支持从源上下文的任意历史版本 `version`、截止时间 `before`（先选不晚于该时间的版本 HEAD，再过滤不晚于该时间的节点）以及消息切片下标 `at` 派生出全新独立上下文，并通过根与消息两级 `parent_id` 完整保留跨分支血缘。',
+    '**一张表搞定“版本链 + 消息链”**：外层链表串起每次 `create / update / delete` 产生的新版本 HEAD，内层链表串起这个版本里的所有消息；不额外维护容易写漂的头尾指针，靠找叶节点定位最新 HEAD，万一断链还能自动降级按时间排序保底可读。',
+    '**改消息绝不原地覆盖（写时复制）**：支持按 ID 或负下标（比如 `-1` 改最后一条）打补丁，每次改动都挂一个新版本 HEAD 并记录每条消息的 `parent_id` 来源血缘；如果写到一半出错，自动把孤儿 HEAD 清理干净。',
+    '**三种姿势随时“时间旅行 Fork”**：支持按版本号（`version`）、截止时间（`before`）或消息位置（`at`）把任意历史截面复制成一条全新分支，天然适合多路试错和 A/B 对比。',
   ],
   sourceFiles: [
     {
@@ -97,26 +97,21 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 为什么用“双层单向链表”而不是普通数组序号存上下文？',
+      heading: '1. 为什么不用普通数组存聊天记录，而要用“双层链表”？',
       body: [
-        '如果只用递增 `seq` 或 JSON 数组存 Agent 对话，一旦需要中途改写某条工具返回、删掉一段走偏的探索、或者从第 12 条消息分叉出两个并行实验，原地修改很快就会把历史版本搅成一团。',
-        'UltraContext 在 `packages/core/src/context-chain.ts` 中只用一张通用节点表就实现了完整的版本控制：',
-      ],
-      bullets: [
-        '**外层 HEAD 链（版本轴）**：每条上下文有一个 `context_id: null` 的 Root 节点，每次 `create` / `update` / `delete` 都在 Root 下追加一个新的版本 HEAD 节点，用 `prev_id` 指向上一个 HEAD，并在 `metadata` 记录 `operation` 与 `affected` 变更清单。',
-        '**内层消息链（顺序轴）**：同一 HEAD 下的所有消息节点通过 `prev_id` 首尾相连；`orderNodes()` 用 `Map<prev_id, node>` 在 $O(N)$ 时间内线性还原顺序，若检测到意外断链（还原数不等于总数），打错误日志并优雅降级按 `created_at` 排序。',
-        '**无状态定位 HEAD / TAIL**：`findHead()` 与 `findTail()` 不维护易漂移的外部指针，而是直接筛选“不在 `pointedTo`（所有 `prev_id` 集合）中的节点”，多头并发时按 `created_at` 降序取最新。',
+        '做 AI 调试或长程任务时，经常遇到“第 8 轮工具报错把后面全带偏了，我想回到第 7 轮换个思路重跑，但又想留着刚才那条分支做对比”。如果只是把消息塞在一个数组里原地改，旧历史瞬间就没了。',
+        'UltraContext 只用一张通用节点表就解决了：**外层是版本链**，每次创建、修改或删除都追加一个新 HEAD 节点指向上一版；**内层是消息链**，每个 HEAD 下用 `prev_id` 串起完整消息序列。读取时按链表还原顺序，就算极端情况下出现断链，也会记告警并降级按创建时间排序，绝不让用户看到白屏。',
       ],
     },
     {
-      heading: '2. 写时复制（CoW）编辑、三维度 Fork 与补偿回滚',
+      heading: '2. 写时复制、三维度分叉，以及没有数据库强事务怎么防脏数据？',
       body: [
-        '在 `packages/core/src/ops/update-messages.ts` 与 `create-context.ts` 中，所有写操作都刻意避免跨存储引擎强事务依赖，转而采用**写时复制 + 显式补偿回滚**：',
+        '为了能同时跑在 Cloudflare D1、Postgres 等各种轻量后端上，UltraContext 不依赖复杂的跨表大事务，而是用三招保住一致性：',
       ],
       bullets: [
-        '**CoW 零破坏更新**：`updateMessages()` 先严格校验每个补丁要么传 `id`、要么传整数 `index`（支持 `-1` 等负索引并做越界检查），然后插入新 HEAD、为所有消息生成新 `public_id`（`parent_id` 指向旧消息 ID）并合并补丁字段，最后串联 `prev_id` 批量落库。旧版本 HEAD 及其消息纹丝不动。',
-        '**三维度时间旅行 Fork**：`createContext({ from, version, at, before })` 允许把任意历史版本 `version`、任意时间截面 `before` 或任意前缀消息下标 `at` 拷贝成独立新上下文，用于 Agent 多路探索（Branching）或回滚重跑（Revert）。',
-        '**多级补偿回滚**：由于 `StorageAdapter` 需要同时兼容 Cloudflare Workers/D1、Postgres 等不同后端，创建/更新失败时由 `rollbackHead()` / `rollbackRootContext()` 显式按“先删子消息 → 再删 HEAD → 最后删 Root”清理孤儿，并吞掉回滚二次异常确保向调用方返回原始错误。',
+        '**改消息只追加新版本**：允许用消息 ID 或负下标（如 `-1` 改最后一条，两者不可混传）打补丁，生成新 HEAD 并把消息复制过去、留下 `parent_id` 血缘，老版本纹丝不动。',
+        '**按版本 / 时间 / 位置随时 Fork**：`createContext` 支持从已有会话的任意 `version`、`before` 时间点或 `at` 位置切出一条独立分支，用来做多路并行探索或一键回滚。',
+        '**失败按反序清理孤儿**：写新版本子节点万一中途报错，补偿函数会严格按「先删子节点 → 再删 HEAD → 最后删 Root」清理干净，并把原始错误抛给调用方，防止留下空 HEAD。',
       ],
     },
   ],

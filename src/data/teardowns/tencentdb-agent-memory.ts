@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: 'b388ad7da4080b0edf1ea26276b0b3727b0ead49',
   analyzedDate: '2026.12',
   sortOrder: 20261204,
-  title: 'TencentCloud/TencentDB-Agent-Memory 深拆：宿主机无关 TdaiCore、9 锚点代理注入与双轴存储解析',
-  subtitle: '直读 MemoryCore/src/core、MemoryProxy/src/injection 与 MemoryKnowledge：看腾讯云如何打通单机 Local-First 与云端企业级四资产记忆底座',
+  title: 'TencentDB-Agent-Memory：一套记忆底座，怎么同时做到“本机零配置”和“云端企业级”？',
+  subtitle: '看腾讯云如何用“宿主机无关内核 + 9 锚点代理注入 + 缺云配置直接报错不偷降级”打通单机与企业场景',
   difficulty: '进阶',
-  readMinutes: 11,
+  readMinutes: 9,
   oneLiner:
-    '腾讯云 TencentDB-Agent-Memory 采用 `MemoryCore` + `MemoryProxy` + `MemoryKnowledge` 三层解耦架构：内核 `TdaiCore` 面向抽象 `HostAdapter` 做到一套代码同时嵌入 OpenClaw / Hermes / Pi / 独立网关，`LocalBackendResolver` 用“数据库 + 文件存储”双轴模型在单机 SQLite 与云端 TCVDB/COS 间显式切换（绝不静默降级），`MemoryProxy` 则通过 9 个精确注入锚点与三态 Hook 缓存实现零侵入记忆增强。',
+    '很多记忆方案要么只能单机玩、上云就得重写，要么绑死在某一个 Agent 框架里。腾讯云 TencentDB-Agent-Memory 把内核、代理和知识资产拆成三层：个人本机默认 `SQLite + 本地目录` 开箱即用，企业服务模式切到 `向量库 + 对象存储`（缺配置直接报错绝不偷偷落本地盘），前面再配一个 9 锚点透明代理无侵入接入各种编程 Agent。',
   keyFindings: [
-    '**宿主机无关门面 `TdaiCore` + Promise Gate 防并发踩踏**：`MemoryCore/src/core/tdai-core.ts` 屏蔽 OpenClaw 进程内插件与 HTTP Gateway 差异，统一编排 L1/L2/L3 记忆管线与 Skill 版本化生命周期钩子（`onSkillCreated` 首创前置 await 失败即回滚，`onSkillAccessed`/`onSkillArchived` 异步不阻塞），并用 `schedulerStartPromise` 单个在途 Promise 门控彻底消除冷启动并发 `handleTurnCommitted` 踩踏恢复态的竞态。',
-    '**双轴存储解析 + Fail-Fast 纪律（`LocalBackendResolver`）**：将存储拆成 `db`（`sqlite` / `tcvdb` / `mongodb`）与 `fs`（`local` / `cos` / 复合 `rowfs`）两轴；`standalone` 默认 `sqlite+local`，`service` 默认 `tcvdb+cos`，一旦云端凭证缺失直接抛出 `BackendResolutionError` 拒绝静默回退到 SQLite。',
-    '**9 锚点无侵入 `InjectionPipeline` + 三态 `HookCacheRepo`**：`MemoryProxy/src/injection/pipeline.ts` 按固定 9 锚点顺序（`system.prefix` → `system.before_tools` → `system.after_tools` → `system.suffix` → `tools.prepend/append` → `user.first_turn/before/after`）执行注入，支持按 URL 路径前缀零开销匹配 `AgentProfile`（覆盖 Claude Code / CodeBuddy / Codex / WorkBuddy），并通过 `none / session_init / hybrid` 三种缓存策略与 `(spaceId, userId, agentSource, sessionId)` 四元组隔离键保缓存降延迟。',
+    '**一套内核通吃插件直嵌与独立网关**：核心 `TdaiCore` 只认抽象的宿主与存储接口，OpenClaw、Hermes、Pi 或独立 HTTP 网关都能直接挂；冷启动改用单个在途 Promise 门控，防止并发请求把刚恢复的 Checkpoint 状态写花。',
+    '**单机/云端双轴切换，线上缺配置绝不偷偷降级**：把“数据库”和“文件存储”拆成两根轴——本地默认 `sqlite + local`，云端服务默认 `tcvdb + cos`；线上模式一旦漏配云端凭证直接 Fail-Fast 报错，避免容器重启把生产记忆全丢在临时盘里。',
+    '**9 个精准注入锚点 + 预热缓存**：代理层不粗暴乱改 System Prompt，而是按 9 个有序位置（系统前缀/工具前后/首轮用户消息前后等）精准注入记忆和技能，支持纯预热和混合去重缓存，并按 `(空间, 用户, 来源, 会话)` 四元组隔离防串号。',
   ],
   sourceFiles: [
     {
@@ -94,34 +94,23 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. `TdaiCore`：一套内核通吃插件直嵌与独立网关的抽象设计',
+      heading: '1. 一套内核怎么同时塞进不同 Agent，还能扛住冷启动并发？',
       body: [
-        '开源记忆项目常犯的架构错是把业务逻辑写死在某一个框架（如只给 LangChain 或只给 Claude Code 写插件）里。`MemoryCore/src/core/tdai-core.ts` 用极克制的接口隔离把 OpenClaw、Hermes、Pi 插件和独立 HTTP Gateway 统一到同一套内核：',
-      ],
-      bullets: [
-        '**面向 `HostAdapter` 与 `LLMRunnerFactory` 编程**：`TdaiCore` 内部只依赖抽象宿主适配器与存储适配器（`StorageAdapter`），统一提供 `handleBeforeRecall`、`handleTurnCommitted`、`executeMemorySearch`、`executeConversationSearch` 以及 L1/L2/L3 分层记忆管线。',
-        '**用 `schedulerStartPromise` 堵死冷启动竞态**：源码注释专门记录了一个高并发踩坑——早期用布尔标记判断调度器是否已启动，导致多个并发 `handleTurnCommitted` 在首个请求还在异步读 Checkpoint 文件时就提前改写了内存状态，随后 `scheduler.start(restoredStates)` 又把新状态覆盖掉。改成保存单个在途 `Promise` 作为门控后，所有并发请求共同 `await` 同一次启动序列，启动完成后变成近零成本的已决 Promise。',
-        '**Skill 资产联动分级契约（`SkillAssetHooks`）**：把 Skill 创建、访问、归档事件桥接到上层 `meta_assets` 注册表：`onSkillCreated` 在 v1 首创时前置 `await`（抛错则整笔创建失败，防孤儿资产）；`onSkillAccessed` 与 `onSkillArchived` 则是 fire-and-forget 内部吞错，确保不拖慢正常调用。',
+        '把记忆写死在某一个框架里，换工具就得推倒重来。腾讯云的 `TdaiCore` 只面向抽象的宿主和存储接口编程，不管你是把插件直接嵌进 OpenClaw/Hermes/Pi，还是架一个独立代理服务，底下跑的都是同一套 L1/L2/L3 记忆和 Skill 版本化内核。',
+        '里面有个特别真实的并发踩坑修复：早期用布尔值判断调度器启动没有，结果冷启动时几个请求同时进来，抢在 Checkpoint 读完前就把内存改了，随后启动完成又把新状态盖掉；改成保存**单个在途 Promise（`schedulerStartPromise`）**后，所有并发请求一起等它完成，彻底消灭踩踏。Skill 创建失败会前置回滚防孤儿，而访问/归档通知走异步不拖慢主对话。',
       ],
     },
     {
-      heading: '2. `LocalBackendResolver`：单机与云端的双轴存储解析',
+      heading: '2. 本机开箱即用 vs 线上绝不静默降级：双轴存储设计',
       body: [
-        '为了同时满足开发者本地“零依赖即开即用”和企业级“高可用云端托管”，`MemoryCore/src/core/backend-selection/local-resolver.ts` 把存储模型正交拆成两根轴：',
-      ],
-      bullets: [
-        '**DB 轴 × FS 轴**：`db` 支持 `sqlite` / `tcvdb`（腾讯云向量数据库）/ `mongodb`；`fs` 支持单后端 `local` / `cos` 以及复合形态 `rowfs`（profile 存数据库行 + 其余文件存 `local`/`mongofs`/`cos`）。',
-        '**默认矩阵与 Fail-Fast 铁律**：`standalone` 模式默认 `sqlite + local`，`service` 模式默认 `tcvdb + cos`。一旦 `service` 模式下配置源返回空 COS/VDB 凭证，直接抛出 `BackendResolutionError` 快速失败，**绝不静默降级到 SQLite**——避免线上服务在无感知下把生产记忆写进容器临时盘。',
+        '开发者自己玩希望零依赖，企业上线要高可用和团队共享。`LocalBackendResolver` 把存储拆成“数据库（SQLite / TCVDB / MongoDB）”和“文件系统（本地 / COS / 复合 rowfs）”两根轴：单机模式默认 `sqlite + local` 零配置跑起来；云端服务模式默认 `tcvdb + cos`，而且**一旦漏配云端凭证直接报错拒启**，绝不偷偷降级写进容器本地盘导致数据悄无声息丢失。',
       ],
     },
     {
-      heading: '3. `MemoryProxy` 9 锚点无侵入注入与三态预热缓存',
+      heading: '3. 9 锚点透明代理注入：怎么精准塞进不同客户端还不拖慢首字？',
       body: [
-        '`MemoryProxy/src/injection/pipeline.ts` 把不同协议（Anthropic、OpenAI Chat、Codex、WorkBuddy）的请求体统一解析为 `AgentContext`，再按精细锚点完成记忆、技能与知识注入：',
-      ],
-      bullets: [
-        '**9 个有序注入锚点**：严格按 `system.prefix → system.before_tools → system.after_tools → system.suffix → tools.prepend → tools.append → user.first_turn → user.before → user.after` 执行，并优先用 URL 路径前缀（`agentSource`）零成本查表命中 `AgentProfile` 实现精准锚点落位，仅在无前缀遗留路径才退回扫描 System Prompt 文本。',
-        '**三态 Hook 缓存（`none / session_init / hybrid`）**：`session_init` 直接读取预热在 `HookCacheRepo` 的静态记忆块跳过实时检索，`hybrid` 将预热块与实时检索结果按 `metadata.cacheKey ?? content` 去重合并；缓存键强绑定 `(spaceId, userId || "anonymous", agentSource, sessionId)`，防止未鉴权请求撞穿已鉴权用户的预热缓存。',
+        'Claude Code、Codex、WorkBuddy 各家请求格式和提示词位置都不一样。`MemoryProxy` 先按 URL 前缀零开销认出客户端身份，再严格按 9 个有序位置（系统开头、工具定义前后、系统末尾、首轮用户消息前后等）把记忆、Skill 和知识库注入进去。',
+        '为了不每次都等实时检索，它还配了三档缓存策略：不缓存（`none`）、只用会话初始化预热块（`session_init`）和预热 + 实时去重合并（`hybrid`），并把未登录流量明确放进 `"anonymous"` 分区，防止撞穿已登录用户的预热缓存。',
       ],
     },
   ],
