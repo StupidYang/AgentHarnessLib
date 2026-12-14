@@ -73,7 +73,7 @@ export const TeardownsPage: React.FC<Props> = ({
     const commitUrl = `${selected.repoUrl.replace(/\/$/, '')}/tree/${selected.commitSha}`;
 
     return (
-      <div>
+      <div className="teardown-shell">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, flexWrap: 'wrap', gap: 10 }}>
           <button
             className="btn-secondary"
@@ -97,63 +97,142 @@ export const TeardownsPage: React.FC<Props> = ({
           </button>
         </div>
 
-        <article className="card prose" style={{ padding: '30px 34px' }}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-            <span className={`badge ${SUBSYSTEM_BADGE_CLASS[selected.subsystem]}`}>
-              {SUBSYSTEM_LABELS[selected.subsystem]}
-            </span>
-            <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)' }}>
-              {selected.repo}
-            </span>
-            <span className="badge badge-neutral">{selected.language}</span>
-            <span className="badge badge-neutral">{selected.difficulty} · 约 {selected.readMinutes} 分钟</span>
-            <span className="badge badge-neutral">核对：{selected.analyzedDate}</span>
-          </div>
-
-          <h1 style={{ margin: '0 0 8px', fontSize: 28, lineHeight: 1.25 }}>{selected.title}</h1>
-          <p style={{ margin: '0 0 14px', fontSize: 15, color: 'var(--text-secondary)' }}>{selected.subtitle}</p>
-
-          <div className="article-links" style={{ marginBottom: 18 }}>
-            <a
-              className="btn-secondary article-link"
-              href={selected.repoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Code2 size={14} /> GitHub 仓库 <ExternalLink size={13} />
-            </a>
-            <a
-              className="btn-secondary article-link"
-              href={commitUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ fontFamily: 'var(--font-mono)' }}
-            >
-              <GitCommitHorizontal size={14} /> 钉死 Commit: {shortSha} <ExternalLink size={13} />
-            </a>
-          </div>
-
-          <p style={{ fontSize: 15.5, color: 'var(--text)', lineHeight: 1.8 }}>
-            <InlineText text={selected.oneLiner} />
-          </p>
-
-          {/* Key Findings */}
-          <div className="callout callout-insight" style={{ marginTop: 18 }}>
-            <div className="callout-title" style={{ color: 'var(--accent)' }}>
-              <Sparkles size={15} /> 30 秒抓核心（先说人话）
+        <article className="card prose teardown-article">
+          <header className="teardown-header">
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
+              <span className={`badge ${SUBSYSTEM_BADGE_CLASS[selected.subsystem]}`}>
+                {SUBSYSTEM_LABELS[selected.subsystem]}
+              </span>
+              <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)' }}>
+                {selected.repo}
+              </span>
+              <span className="badge badge-neutral">{selected.language}</span>
+              <span className="badge badge-neutral">{selected.difficulty} · 约 {selected.readMinutes} 分钟</span>
+              <span className="badge badge-neutral">核对：{selected.analyzedDate}</span>
             </div>
-            <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
-              {selected.keyFindings.map((item, idx) => (
-                <li key={idx} style={{ color: 'var(--text)', fontSize: 14, marginBottom: 8, lineHeight: 1.7 }}>
-                  <InlineText text={item} />
-                </li>
-              ))}
-            </ul>
-          </div>
+
+            <h1 className="teardown-title">{selected.title}</h1>
+            <p className="teardown-subtitle">{selected.subtitle}</p>
+
+            <div className="article-links" style={{ marginTop: 0 }}>
+              <a
+                className="btn-secondary article-link"
+                href={selected.repoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Code2 size={14} /> GitHub 仓库 <ExternalLink size={13} />
+              </a>
+              <a
+                className="btn-secondary article-link"
+                href={commitUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ fontFamily: 'var(--font-mono)' }}
+              >
+                <GitCommitHorizontal size={14} /> 钉死 Commit: {shortSha} <ExternalLink size={13} />
+              </a>
+            </div>
+          </header>
+
+          <blockquote className="teardown-lead">
+            <InlineText text={selected.oneLiner} />
+          </blockquote>
+
+          {/* 5-Step Story Guide: Scenario -> Problem -> Options -> Why This -> Solution */}
+          {selected.storyGuide ? (
+            <div className="story-flow">
+              <div className="story-pair">
+                <div className="story-card story-card-scenario">
+                  <div className="story-step-tag">
+                    <span className="story-step-num">01</span> 场景 · 先建立概念
+                  </div>
+                  <p>
+                    <InlineText text={selected.storyGuide.scenario} />
+                  </p>
+                </div>
+
+                <div className="story-card story-card-problem">
+                  <div className="story-step-tag">
+                    <span className="story-step-num">02</span> 问题 · 不处理会怎样
+                  </div>
+                  <p>
+                    <InlineText text={selected.storyGuide.problem} />
+                  </p>
+                </div>
+              </div>
+
+              <div className="story-card">
+                <div className="story-step-tag">
+                  <span className="story-step-num">03</span> 有哪几种方案 · 常见路线对比
+                </div>
+                <div className="option-grid">
+                  {selected.storyGuide.options.map((opt) => (
+                    <div key={opt.name} className={`option-card${opt.chosen ? ' is-chosen' : ''}`}>
+                      <div className="option-card-head">
+                        <span className="option-name">{opt.name}</span>
+                        {opt.chosen && <span className="option-chosen-pill">✓ 本项目采用</span>}
+                      </div>
+                      <div className="option-row">
+                        <strong>做法：</strong>
+                        <InlineText text={opt.how} />
+                      </div>
+                      <div className="option-row">
+                        <strong>优点：</strong>
+                        <InlineText text={opt.pros} />
+                      </div>
+                      <div className="option-row">
+                        <strong>短板：</strong>
+                        <InlineText text={opt.cons} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="story-card story-card-why">
+                <div className="story-step-tag">
+                  <span className="story-step-num">04</span> 为什么选这个方案 · 核心取舍
+                </div>
+                <p>
+                  <InlineText text={selected.storyGuide.whyThis} />
+                </p>
+              </div>
+
+              <div className="story-card">
+                <div className="story-step-tag">
+                  <span className="story-step-num">05</span> 具体怎么解决 · 落地步骤
+                </div>
+                <ol className="solution-timeline">
+                  {selected.storyGuide.solutionSteps.map((step, idx) => (
+                    <li key={idx} className="solution-step">
+                      <span className="solution-step-index">{idx + 1}</span>
+                      <span>
+                        <InlineText text={step} />
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+          ) : (
+            <div className="callout callout-insight" style={{ marginTop: 18 }}>
+              <div className="callout-title" style={{ color: 'var(--accent)' }}>
+                <Sparkles size={15} /> 30 秒抓核心（先说人话）
+              </div>
+              <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
+                {selected.keyFindings.map((item, idx) => (
+                  <li key={idx} style={{ color: 'var(--text)', fontSize: 14, marginBottom: 8, lineHeight: 1.7 }}>
+                    <InlineText text={item} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* Optional Self-Contained Theme-Aware SVG Diagram (Mental Model First) */}
           {selected.diagramSvg && (
-            <figure className="diagram-frame" style={{ marginTop: 22 }}>
+            <figure className="diagram-frame" style={{ marginTop: 26 }}>
               <div className="diagram-header">
                 <span>{selected.diagramTitle || `${selected.repo} · 架构与流程拆解图`}</span>
                 <span style={{ fontSize: 11, opacity: 0.8 }}>SVG 原创拆解图</span>
@@ -170,7 +249,7 @@ export const TeardownsPage: React.FC<Props> = ({
 
           {/* Deep-Dive Sections */}
           {selected.sections.map((sec) => (
-            <section key={sec.heading}>
+            <section key={sec.heading} className="teardown-section">
               <h3>{sec.heading}</h3>
               {sec.body.map((p, idx) => (
                 <p key={idx}>
@@ -180,7 +259,7 @@ export const TeardownsPage: React.FC<Props> = ({
               {sec.bullets && (
                 <ul>
                   {sec.bullets.map((b, idx) => (
-                    <li key={idx} style={{ marginBottom: 8, lineHeight: 1.75 }}>
+                    <li key={idx}>
                       <InlineText text={b} />
                     </li>
                   ))}
@@ -198,7 +277,7 @@ export const TeardownsPage: React.FC<Props> = ({
                     )}
                     {sec.callout.title}
                   </div>
-                  <div style={{ fontSize: 13.8, color: 'var(--text)', lineHeight: 1.7 }}>
+                  <div style={{ fontSize: 14, color: 'var(--text)', lineHeight: 1.75 }}>
                     <InlineText text={sec.callout.content} />
                   </div>
                 </div>

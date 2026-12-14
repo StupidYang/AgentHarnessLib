@@ -20,6 +20,41 @@ const teardown: SourceTeardown = {
     '**切换容器前必须拿到“停机证明”，杜绝新旧双活把工作区写烂**：在共享磁盘上重启或升级 Worker 时，强制删除 Pod 并不代表旧进程真的退出了。AgentTeams 先给旧 Pod 挂上 `confirm-runtime-stop` 终结器，盯到所有容器都上报确切退出时间才放行新实例；Docker 后端也坚持非强制删除防容器复活。',
     '**2026.12 补齐四条一线协作防线**：托管 Docker Worker 换容器可经命名卷留住装好的 CLI；工作区 `AGENTS.md` 成为用户指令唯一权威并用 ETag 乐观锁防并发写丢；同名 Worker 换了 Matrix 账号后旧派单直接拦截标失败（对新号投递 0 次）；交活时默认只交报告，必须显式点名已验收文件 ID 才会发附件。',
   ],
+  storyGuide: {
+    scenario:
+      '**AgentTeams** 是阿里通义开源的“企业级多 Agent 协作 OS”。在真实大团队里，你不会只绑死一家 Agent——可能让 Codex 写 Rust、Claude Code 做评审、Hermes 跑巡检，还得让它们在集群里共享工作区、长期协同干活。',
+    problem:
+      '把多种不同的开源 Agent 塞进同一个集群长期跑，立刻撞上四个运维噩梦：每个 Agent 配置和密钥管法不一样（把明文密钥放进配置极不安全）；换容器升级时旧进程没死透就起新容器，双写直接把工作区写烂；多人同时改提示词互相覆盖；交活时顺手把一堆草稿文件全发给了用户。',
+    options: [
+      {
+        name: '方案 A：单机脚本 + Docker Compose 手工拼装',
+        how: '写几个脚本把不同 Agent 塞进容器，通过环境变量传明文 API Key，升级直接 `docker rm -f`。',
+        pros: '前期搭起来快。',
+        cons: '明文密钥满天飞，强制删容器无法证明旧进程已停极易双写脑裂，没法多租户治理。',
+      },
+      {
+        name: '方案 B：全公司强制统一只用一种 Agent',
+        how: '禁用其他开源 Agent，只维护一套自研运行时。',
+        pros: '控制面简单。',
+        cons: '吃不到各家前沿编码/推理 Agent 的生态红利，团队迁移成本极高。',
+      },
+      {
+        name: '方案 C：K8s 控制器统一编排 10 种运行时 + 停机证明 + 零密钥换票',
+        how: '用 K8s CRD 统一调度 10 种异构 Agent；配置只存引用运行期换短期令牌；换容器前靠 Finalizer 确认旧进程死透再移交。',
+        pros: '异构混编、零明文密钥、换容器零脑裂，配合 ETag 锁和显式点名交附件稳如云原生微服务。',
+        cons: '需要 Kubernetes / OpenKruise 集群与控制器运维底座。',
+        chosen: true,
+      },
+    ],
+    whyThis:
+      '多 Agent 团队从玩具走向企业生产，本质上就是**云原生工作负载治理问题**。借用 K8s 控制器、Finalizer 停机观测和短期令牌换票，能一次性把安全和稳定性拉满。',
+    solutionSteps: [
+      '**一套 CRD 混编 10 种运行时 + 读时合并**：团队默认配置绝不覆写成员个性化 Spec，etcd 里只存非密钥引用与工具白名单，运行期换 10–60 分钟短期令牌。',
+      '**Finalizer 拿“停机证明”防脑裂**：切容器前挂 `confirm-runtime-stop` 终结器，盯到所有容器都上报确切退出时间才放行新实例；Docker 后端坚持非强制删除。',
+      '**`AGENTS.md` 权威指令 + ETag 乐观锁**：用户提示词统一收口，常规调谐绝不覆盖，并发编辑冲突直接返 HTTP 412。',
+      '**防串投 + 显式点名交附件**：同名 Worker 换 Matrix 账号后旧派单直接作废（对新号投递 0 次）；交活默认只发报告，附件必须显式传入精确已验收 `artifactId`。',
+    ],
+  },
   sourceFiles: [
     {
       path: 'agentteams-controller/api/v1beta1/types.go',

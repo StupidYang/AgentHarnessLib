@@ -20,6 +20,41 @@ const teardown: SourceTeardown = {
     '**密钥保险库分“仅宿主可用”和“可导进 VM”，缺密钥就挂起弹窗等人类审批**：`SecretVault` 把 `TGCLOUD_TOKEN` 等核心凭据锁死在 `macOnly` 里绝不导出；如果 Agent 需要一个还没配好的密钥，线程会挂起（`NSCondition`）弹窗等用户在 macOS 界面录入或拒绝，录入后立刻刷新日志脱敏规则。',
     '**原生桌面工具走宿主白名单中介，后台记忆调用按每小时 240 次硬限流**：VM 不能直接操作 macOS 日历、Gmail 或本地 App，必须经宿主 `ToolRouter` 受控转发；同时宿主会自动识别无工具的后台记忆请求，加上每小时 240 次的滑动窗口限流，防止后台循环把额度刷穿。',
   ],
+  storyGuide: {
+    scenario:
+      '**Telegram Dictator** 是 Telegram 开源的 macOS 桌面 AI 助手，底层直接复用了 Python 写的 Hermes Agent，同时希望 AI 既能敲 Shell 干活，又能帮你操作 macOS 日历、邮件和本地应用。',
+    problem:
+      '如果直接在你的 Mac 上裸跑一个有 Shell 权限的 Agent，一旦中了提示词注入，一条命令就能偷走 `~/.ssh`、浏览器 Cookie 和上游模型 API Key；后台自进化死循环还可能一夜之间把模型额度刷穿。',
+    options: [
+      {
+        name: '方案 A：在 macOS 宿主机直接裸跑 Agent',
+        how: '把 API Key 放进环境变量，直接本机跑 Hermes 并开放日历/邮件脚本。',
+        pros: '部署最简单，调用本机能力零障碍。',
+        cons: '完全没有硬件级隔离，提示词注入即可偷走全部密钥和本机隐私文件。',
+      },
+      {
+        name: '方案 B：纯关进虚拟机断网，不给任何桌面能力',
+        how: '把 Agent 锁死在无权限 Linux VM 里，彻底断开 macOS 生态。',
+        pros: '安全性拉满。',
+        cons: '没法帮你查日历、发邮件、操作本机 App，失去桌面助手的核心价值。',
+      },
+      {
+        name: '方案 C：Linux VM 跑执行 + macOS 宿主 Swift 代理留密钥、做中介、加限流',
+        how: 'Hermes 关在无密钥 Linux VM 里；所有模型鉴权、核心 `macOnly` 密钥和受控桌面工具全部收敛在宿主机 `ProxyServer`。',
+        pros: '上游密钥永不进执行域、桌面能力按白名单受控开放、日志全脱敏、后台记忆硬限流。',
+        cons: '需要维护一套宿主机 Swift 代理与 Linux VM 内存/磁盘管理。',
+        chosen: true,
+      },
+    ],
+    whyThis:
+      '对桌面级自主 Agent 而言，最稳妥的安全边界就是**把“执行域”和“凭据/权限域”用虚拟机物理劈开**，只留一条可审计、可限流、可脱敏的宿主代理窄门。',
+    solutionSteps: [
+      '**上游模型密钥留在宿主机**：VM 里不放 ChatGPT OAuth 或 `llmKey`，所有请求发给宿主 `ProxyServer` 代为鉴权转发。',
+      '**`SecretVault` 分级锁死 + 弹窗审批**：`TGCLOUD_TOKEN` 等 `macOnly` 密钥绝不进 VM；缺密钥时挂起线程弹窗等人类录入，录入即刻刷新日志脱敏表。',
+      '**桌面工具全走宿主 `ToolRouter` 白名单**：日历、Gmail、本地 App、AppleScript 均由宿主代执行，VM 摸不到真机文件系统。',
+      '**后台记忆调用硬限流 240 次/小时**：识别快速通道无工具记忆请求并套滑动窗口限流，防止后台失控烧钱。',
+    ],
+  },
   sourceFiles: [
     {
       path: 'Sources/HarnessCore/ProxyServer.swift',

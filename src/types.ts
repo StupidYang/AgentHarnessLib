@@ -201,6 +201,25 @@ export interface SourceTeardown {
   readMinutes: number;
   oneLiner: string;
   keyFindings: string[];
+  /** 五段式故事导读：场景 → 问题 → 有几个方案 → 为什么选这个方案 → 怎么解决 */
+  storyGuide?: {
+    /** 01 场景：先介绍项目是干嘛的，以及你在什么真实场景里会碰到这件事 */
+    scenario: string;
+    /** 02 问题：在这个场景里，如果不专门设计，具体会翻什么车 */
+    problem: string;
+    /** 03 有哪几种方案：业内常见路线对比 */
+    options: {
+      name: string;
+      how: string;
+      pros: string;
+      cons: string;
+      chosen?: boolean;
+    }[];
+    /** 04 为什么选这个方案：核心取舍（用什么代价换来了什么收益） */
+    whyThis: string;
+    /** 05 具体怎么解决：落地步骤（3–4 步） */
+    solutionSteps: string[];
+  };
   sourceFiles: {
     path: string;
     symbol?: string;
