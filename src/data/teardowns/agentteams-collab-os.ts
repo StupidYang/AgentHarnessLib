@@ -132,6 +132,23 @@ const teardown: SourceTeardown = {
           '`#1800` 仅覆盖受支持的托管 Docker Worker（挂载 `/opt/agent-data`）；`#1797` 的 `workspace-v1` 协议需配套对应版本的 Harness 适配器与对象存储直写限制策略，未升级或未验证部署不应盲目切换。以上结论均基于 `2a09f86` 与 `391650c` 源码与设计文档核验。',
       },
     },
+    {
+      heading: '5. 2026.12 演进（T-19-E2 / T-19-E3 / T-19-E4）：Skill 热更新能力判定、Matrix 身份漂移拦截与显式产物交付分页',
+      body: [
+        '2026-12-09 至 12-13 上游接连合入了三组控制面与任务协议演进，分别补齐了“已部署 Worker 的 Skill 热更新能力判定”、“同名 Worker 重建 Matrix 账号后的路由防串投”以及“显式产物交付、分页索引与强制完结边界”：',
+      ],
+      bullets: [
+        '**T-19-E2 · 判断已部署 Worker 是否支持 Skill 热更新（`#1829`，固定提交 `95be2218`）：** 链路贯通就绪上报（`lifecycle_handler.go::workerRuntimeReport.SkillHotReload *bool`）、控制器状态（`Worker.Status.SkillHotReloadSpecHash` + `SkillHotReloadBaseHash`）与查询 API/CLI。`worker_controller.go` 仅对 `RuntimeHermes` / `RuntimeOpenHuman` 计算剥离 `Skills` 后的 `skillBaseHash`；当**当前 Worker 声明 `skillHotReload: true`** 时，写入 `SkillHotReloadSpecHash = worker.Status.SpecHash`；同一 Worker 后续发出**部分上报**（`SkillHotReload == nil`）时保留既有能力哈希不误清；一旦进入非 `Running`（如 `Sleep`）、`Restart`（显式写入 `SkillHotReload: false`）或**替换的新 Worker 未声明/声明 `false`**，则清空 `SkillHotReloadSpecHash`；调谐期仅当 `workerCanApplySkillUpdate()` 确认 `SkillHotReloadSpecHash == SpecHash` 且基础非 Skill 字段哈希未变（`SkillHotReloadBaseHash == skillBaseHash`）时跳过重建，否则自动回退到标准容器重启。注意：**能查询到热更新能力声明，不等于已端到端实测热更新生效**。',
+        '**T-19-E3 · 同名 Worker 更换 Matrix 账号后的身份漂移拦截（`#1818`，固定提交 `e5b4cc00`）：** `coordination_transport.go` 新增 `coordinationRecipientIdentity()` 与 `recipientIdentityDrifted()`。对于一条尚未被原生运行时接收的旧派单，即使目标注册名不变（如域名迁移或 Worker CR 重建，从 `@worker-a:old-server` 变为 `@worker-a:new-server`），只要当前 `Worker.Status.MatrixUserID != queued.Recipient`，`advance()` 立即将其标为 `failed`（旧派单对新账号的投递次数为 `0`）并将失败投影进房间，由 Team Leader 经修订流程显式改派——只有新派单才发往新账号；对照已被接收、身份未变与查找暂时失败（`h.worker` 报错返回 `drifted = false` 不误判漂移）均各走原路径。需明确：**此处核验的是控制面路由契约，而非 Matrix 在线送达回执**。',
+        '**T-19-E4 · 显式产物交付、6 节点分页核对与强制完结边界（`#1859` `ef1cd385` + `#1866` `02743790`）：** 旧版 `task complete` 省略 `artifacts` 清单时会默认发回全部已验收文件；`#1859` 改为**省略或传空数组 `[]` 均只回报告**，仅当显式传入已验收的精确 `artifactId` 时才随报告入队附件（同名其他版本不入选、未验收 ID 报 404 拒绝、未选文件仍留在任务存储；相同请求重试幂等，用省略替换空数组则因请求摘要不同触发冲突）。注意区分**入队附件清单**与 **Matrix 实际收件**（无投递证据不宣称收件成功）。`#1866` 进一步在 `task_context.py::model_get()` 引入 `NODE_PAGE_SIZE = 6` 的模型侧分页视图：当唯一必交文件位于第 7 个子任务时，Leader 必须沿 `nextOffset` 逐页 `get` 主任务并用真实 `taskId` 核对 `submissionId`、`artifactId` 与 `version`；若翻页期间节点变更但 `nodeCount` 不变，绝不能凭总数宣称已全覆盖，版本变化须重新核对；分页只缩小模型可见输出，底层 `GetTaskResource` 仍校验完整快照，页外证据不可核仍会阻断普通读取（503）；Leader 触发 `force_finish`（携带 `forceFinishReason`）可保留最终报告并仅放行显式选中的已验完成子任务文件，**绝不把不可核证据算作已验收或将该文件发出**。',
+      ],
+      callout: {
+        type: 'warning',
+        title: '核验范围说明',
+        content:
+          '上述 E2/E3/E4 演进均基于固定提交 `95be2218`、`e5b4cc00`、`ef1cd385`、`02743790` 的源码与单测静态核验，上游合入不等同于已随正式版本发布。',
+      },
+    },
   ],
   invariants: [
     'Kubernetes 运行时移交在确认旧 Pod 所有容器均由 kubelet 上报确定终止态前，绝不摘除 `agentteams.io/confirm-runtime-stop` Finalizer，且绝不使用强制删除绕过停机观测。',
@@ -164,6 +181,27 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/agentscope-ai/AgentTeams/pull/1800',
       change:
         '【T-19-E1 演进】受支持托管 Docker Worker 替换容器时通过命名卷 `<container>-volume` 挂载 `/opt/agent-data` 留存 CLI/缓存（建卷失败发 `WorkerVolumeCreateFailed` Warning 但不阻断启动，不放宽权限，不泛化至 K8s）；工作区 `AGENTS.md` 成为用户指令权威源，角色契约独立下发，并发编辑经 `ETag` 乐观锁返回 `412` 防覆盖。',
+    },
+    {
+      date: '2026.12.14',
+      ref: '95be2218 (#1829)',
+      url: 'https://github.com/agentscope-ai/AgentTeams/commit/95be2218f6190791e609bb2956ac30c48274bec4',
+      change:
+        '【T-19-E2 演进】贯通就绪上报（`skillHotReload`）、控制器状态（`SkillHotReloadSpecHash` / `SkillHotReloadBaseHash`）与 API；同 Worker 部分上报保留旧能力，休眠/重启/未声明替换 Worker 清空能力并回退标准重启（能查询能力不等于已实测热更新）。',
+    },
+    {
+      date: '2026.12.14',
+      ref: 'e5b4cc00 (#1818)',
+      url: 'https://github.com/agentscope-ai/AgentTeams/commit/e5b4cc00128bc20c2787b5e68e6f7c9b1f44b14a',
+      change:
+        '【T-19-E3 演进】`coordination_transport.go` 经 `recipientIdentityDrifted()` 拦截同名 Worker 更换 Matrix 账号后的未接收旧派单（标为 `failed`、对新账号投递 `0` 次），需由 Leader 显式改派后由新派单投递新账号；对照已接收、身份不变与查找暂败（核验的是路由，非在线送达）。',
+    },
+    {
+      date: '2026.12.14',
+      ref: 'ef1cd385 / 02743790 (#1859/#1866)',
+      url: 'https://github.com/agentscope-ai/AgentTeams/commit/02743790e2d4c45ccd36f9b7c62cd58452b883d1',
+      change:
+        '【T-19-E4 演进】`task complete` 省略或传空 `artifacts` 均只回报告，仅显式传入已验收 `artifactId` 才随报告入队（未选仍留存储，区分入队清单与 Matrix 实际收件）；模型侧主任务视图按 `NODE_PAGE_SIZE = 6` 分页，须沿 `nextOffset` 用真实 `taskId` 核对版本，页外不可核证据仍阻断普通读取，`force_finish` 保留报告但不把不可核证据算作已验收或发出。',
     },
   ],
   engineeringChecklist: [

@@ -114,7 +114,7 @@
 | --- | --- | --- | --- | --- |
 | **T-10-E2** | ✅ 已上线 | `openviking-context-db.ts` | **检索去重到底按什么计数？** 从请求入口追到会话账本与冷却判断；模拟一次返回同一 URI，接下来 N 次跳过，第 N+1 次重新有资格进入结果。至少测 N=1、N=5 和已有账本继续计数。加一条空召回对照：已有账本的计数前进，但没返回的候选不进冷却；重新具备资格不等于必定召回。 | [OpenViking #8925 固定提交](https://github.com/volcengine/OpenViking/commit/840e997d97dd238f436be9a471ebd894bba47232) |
 | **T-18-E2** | ✅ 已上线 | `deerflow-superagent.ts` | **自动摘要失败后，模型请求怎样从超窗中恢复？** 区分历史持久化和请求临时裁剪，查系统提示与输出预留。用假模型验收：首发超限、识别后裁剪只重试一次、再次失败退出；普通 400 不触发此分支，重试前后持久历史一致。 **12 月 14 日补验收**：检查最终序列化的 Responses 请求，不能只验中间层数组。未裁剪的对照组允许沿用 `previous_response_id`；预算主动裁剪和超窗重试都应省略该字段，实际 `input` 含保留历史与当前问题、不含已裁内容，原检查点和响应 ID 保留。用假 Key 在本地生成请求，不打线上 API。 | [DeerFlow #9102 固定提交](https://github.com/bytedance/deer-flow/commit/d127ddb79a9634db753f888dcd767a10e53376a2) · [DeerFlow #9236 固定提交](https://github.com/bytedance/deer-flow/commit/2d7d8f24eb5eda7bfeee1163aa1c2dc66e4dcdcf) |
-| **T-19-E2** | 🟡 待认领 | `agentteams-collab-os.ts` | **怎么判断已部署 Worker 支持 Skill 热更新？** 追就绪上报、控制器状态和 API 三处。对照当前 Worker 声明支持、同 Worker 的部分上报、替换 Worker 未声明；核对何时保留、何时清除旧能力及如何回退到重启。能查询能力不等于已实测热更新。 | [AgentTeams #1829 固定提交](https://github.com/agentscope-ai/AgentTeams/commit/95be2218f6190791e609bb2956ac30c48274bec4) |
+| **T-19-E2** | ✅ 已上线 | `agentteams-collab-os.ts` | **怎么判断已部署 Worker 支持 Skill 热更新？** 追就绪上报、控制器状态和 API 三处。对照当前 Worker 声明支持、同 Worker 的部分上报、替换 Worker 未声明；核对何时保留、何时清除旧能力及如何回退到重启。能查询能力不等于已实测热更新。 | [AgentTeams #1829 固定提交](https://github.com/agentscope-ai/AgentTeams/commit/95be2218f6190791e609bb2956ac30c48274bec4) |
 
 ### 新项目：先验收再立项
 
@@ -130,7 +130,7 @@
 
 | 任务 ID | 状态 | 目标文件（位于 `src/data/teardowns/`） | 核心拆解问题与验收 | 上游证据 |
 | --- | --- | --- | --- | --- |
-| **T-19-E3** | 🟡 待认领 | `agentteams-collab-os.ts` | **同名 Worker 换了 Matrix 账号，旧派单还能转过去吗？** 固定一条尚未被原生运行时接收的旧派单：确认身份漂移后应报失败，旧单对新账号投递次数为零；随后显式改派，新派单只走新账号。另用已被接收、身份不变和查找暂时失败做对照。核验的是路由，不是在线送达；与 E2 的热更新判定分开。 | [AgentTeams #1818 固定提交](https://github.com/agentscope-ai/AgentTeams/commit/e5b4cc00128bc20c2787b5e68e6f7c9b1f44b14a) |
+| **T-19-E3** | ✅ 已上线 | `agentteams-collab-os.ts` | **同名 Worker 换了 Matrix 账号，旧派单还能转过去吗？** 固定一条尚未被原生运行时接收的旧派单：确认身份漂移后应报失败，旧单对新账号投递次数为零；随后显式改派，新派单只走新账号。另用已被接收、身份不变和查找暂时失败做对照。核验的是路由，不是在线送达；与 E2 的热更新判定分开。 | [AgentTeams #1818 固定提交](https://github.com/agentscope-ai/AgentTeams/commit/e5b4cc00128bc20c2787b5e68e6f7c9b1f44b14a) |
 | **T-10-E3** | ✅ 已上线 | `openviking-context-db.ts` | **撤掉进程内投递保护后，串行责任转移到了哪？** 从 ExternalTask 追到 QueueFS，对比同一账号同一目标的带键 Compile、不同目标的带键任务和升级前残留的无键消息；核对旧消息为什么要先排空。区分投递串行、Task/Work 状态恢复与外部动作恰好一次，不能混写。 | [OpenViking #9275 固定提交](https://github.com/volcengine/OpenViking/commit/f94b4d56a11a29d6df4124f0256882a6b3a5d545) |
 | **T-18-E3** | ✅ 已上线 | `deerflow-superagent.ts` | **断点恢复后，子 Agent 凭什么复用父 Agent 的 Skill 视图？** 对照正常开跑和从待执行工具节点恢复，核对检查点存下的名称与版本，以及复用前如何验证并保留该版本。验收同名同版本可复用；同名但版本变更、缺失或验证失败则隔离运行。不把已上线的批处理版本固定（E1）当成同一路径。 | [DeerFlow #9020 固定提交](https://github.com/bytedance/deer-flow/commit/0e4afd8b1cf6cd07b75e33035ad7b9544abc4ab6) |
 
@@ -148,7 +148,7 @@
 
 | 任务 ID | 状态 | 目标文件（位于 `src/data/teardowns/`） | 核心拆解问题与验收 | 上游证据 |
 | --- | --- | --- | --- | --- |
-| **T-19-E4** | 🟡 待认领 · E2/E3 后接续 | `agentteams-collab-os.ts` | **文件验收了，最终会不会发回请求会话？** 对照旧版省略清单会选入全部已验收文件，新版省略或传空数组只回报告。指定一个已验收的产物版本 ID，核对同名其他版本未入选、未验收 ID 被拒、未选文件仍在任务存储。用相同请求重试，再用省略替换空数组验证冲突。区分入队附件清单与 Matrix 实际收件；没有投递证据不宣称收件成功。 **12 月 14 日补验收**：把唯一必交文件放在第七个子任务，沿 `nextOffset` 用真实 `taskId` 核对提交、产物 ID 和版本；两页间节点变化但总数不变时，不得只凭总数宣称覆盖，返回版本改变则重新核对。分页只缩小模型可见输出，页外证据不可核仍可能阻断普通读取；强制结束可保留报告，但不能把不可核证据算作已验收或将该文件发出。 | [AgentTeams #1859 固定提交](https://github.com/agentscope-ai/AgentTeams/commit/ef1cd385c99469c4592c235222681a640cd6322a) · [AgentTeams #1866 固定提交](https://github.com/agentscope-ai/AgentTeams/commit/02743790e2d4c45ccd36f9b7c62cd58452b883d1) |
+| **T-19-E4** | ✅ 已上线 | `agentteams-collab-os.ts` | **文件验收了，最终会不会发回请求会话？** 对照旧版省略清单会选入全部已验收文件，新版省略或传空数组只回报告。指定一个已验收的产物版本 ID，核对同名其他版本未入选、未验收 ID 被拒、未选文件仍在任务存储。用相同请求重试，再用省略替换空数组验证冲突。区分入队附件清单与 Matrix 实际收件；没有投递证据不宣称收件成功。 **12 月 14 日补验收**：把唯一必交文件放在第七个子任务，沿 `nextOffset` 用真实 `taskId` 核对提交、产物 ID 和版本；两页间节点变化但总数不变时，不得只凭总数宣称覆盖，返回版本改变则重新核对。分页只缩小模型可见输出，页外证据不可核仍可能阻断普通读取；强制结束可保留报告，但不能把不可核证据算作已验收或将该文件发出。 | [AgentTeams #1859 固定提交](https://github.com/agentscope-ai/AgentTeams/commit/ef1cd385c99469c4592c235222681a640cd6322a) · [AgentTeams #1866 固定提交](https://github.com/agentscope-ai/AgentTeams/commit/02743790e2d4c45ccd36f9b7c62cd58452b883d1) |
 | **T-06-E2** | ✅ 已上线 | `opencode-subagent.ts` | **子 Agent 还能再派一层吗？** 固定对照 v2.5.1 默认一层与新提交默认两层。用 root → general → grandchild 验证第二层能创建、第三层不创建；另对照 explore 仍不能委派，以及配置深度 1 时子会话不展示委派工具或嵌套 `agent()` 指引，仍保留 `llm()` 指引。分别记录工具展示与实际建会话；不把子会话深度当成并行数、用量或外部 CLI 调度。 | [v2.5.1 稳定版源码](https://github.com/anomalyco/opencode/blob/v2.5.1/packages/core/src/session/subagent-depth.ts) · [OpenCode #70264 固定提交](https://github.com/anomalyco/opencode/commit/a1fe8545aa49ba558a20d8201f21e9b6140c1389) |
 | **T-20-E1** | ✅ 已上线 | `serena-lsp-mcp.ts` | **实现查询返回空，何时才查类型层级？** 对照按名称查类或接口时普通实现结果非空则原样返回、为空才降级查子类型；方法查空和直接按位置查实现不走同一降级。区分服务器不支持、结果被项目范围过滤，以及返回间接子类。用两个合成候选演示：命中类型不等于当前工作流使用它，需另核注册或调用点。 | [Serena #2023 固定提交](https://github.com/oraios/serena/commit/4484201fa8b91416aacd88f49e7b713367fa4635) |
 
