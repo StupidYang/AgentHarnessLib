@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: '9a2a5804d6f39a389fe42498000cf7a55581baa7',
   analyzedDate: '2026.12',
   sortOrder: 20261209,
-  title: 'TelegramMessenger/Dictator 宿主-VM 代理边界深拆：密钥留宿、代理代鉴与 macOS 工具中介',
-  subtitle: '直读 Sources/HarnessCore/{ProxyServer,SecretVault}.swift：看 Telegram 如何在复用 Hermes 运行时的同时，用 macOS 宿主代理 + Linux VM 画出清晰的权限与凭据隔离边界',
+  title: 'Telegram Dictator 怎么把 Agent 关进 Linux 虚拟机，把密钥和桌面权限牢牢留在 macOS 宿主？',
+  subtitle: '拆解 TelegramMessenger/Dictator：上游密钥绝不进 VM、宿主代理代鉴权与限流，以及弹窗等人类审批的密钥保险库',
   difficulty: '专家',
-  readMinutes: 10,
+  readMinutes: 9,
   oneLiner:
-    'Telegram Dictator 不把上游模型密钥或无限制 macOS 权限放进 Agent 容器，而是把 Hermes 运行时关在隔离 Linux VM 里，所有模型请求与原生 macOS 能力都经宿主机 Swift `ProxyServer` 中转：上游 OAuth/API 凭据留在宿主、`SecretVault` 强制标注 `macOnly` 密钥并做日志脱敏，宿主还对后台记忆调用限流（240 次/小时）并中介日历/邮件/App 等受控工具。',
+    '直接在本机 macOS 上裸跑一个能执行 Shell 的 Agent，万一被提示词注入，一条命令就能偷走你的 `~/.ssh` 和 API Key。Telegram Dictator 的思路非常干脆：把 Hermes 运行时关进隔离的 Linux 虚拟机里，**所有上游模型密钥和 macOS 原生能力（日历、邮件、App）全留在宿主机 Swift 代理里**，VM 只能找宿主代理借路，既摸不到真密钥，也不能乱碰桌面文件。',
   keyFindings: [
-    '**上游凭据永不进 VM（`ProxyServer.swift`）**：Linux VM 内的 Hermes 运行时不直接持有上游 ChatGPT OAuth Token 或 `llmKey`，而是把推理请求发往 macOS 宿主 `ProxyServer`；宿主在 `ProxyServer` 内调用 `chatGPT.accessToken()` 附带鉴权头、维护 `ChatGPTSockets` 长连接预热与 `x-codex-turn-state`（900 秒 TTL、最多保留 200 条会话），并对所有代理日志执行 `secrets.redact()` 脱敏。',
-    '**宿主 `SecretVault` 分级管控与阻塞式人工审批（`SecretVault.swift`）**：定义 `macOnly: Set<String> = ["TGCLOUD_TOKEN"]` 硬隔离仅宿主机可用的核心密钥；VM 内所需凭据以环境变量文件导出到 `/home/hermes/.harness/secrets.env`；缺失密钥时 `SecretVault.request()` 用 `NSCondition` 挂起等待用户在 macOS 界面录入或拒绝，录入即刻 `broadcast()` 唤醒并刷新 5 秒内存缓存与脱敏模式表（`SecretRedactionPatterns`）。',
-    '**受控 macOS 工具中介与后台记忆限流**：VM 无法直接操作宿主机文件系统或 macOS 应用，必须经 `ProxyServer` 挂载的 `ToolRouter` 调用 `MacMCPServers`、`MacAppTools`、`MacCalendarTools`、`GmailConnector`、`MacScriptBroker` 与 `ServerlessDeployProxy`；同时宿主通过 `isBackgroundMemoryCall()` 识别快速通道无工具记忆请求，施加 `memoryCallsPerHour = 240` 滑动窗口限流防止后台失控刷额度。',
+    '**上游模型密钥永不进 VM，全部由宿主机代理代为鉴权**：VM 里的 Hermes 压根没有 ChatGPT OAuth Token 或 `llmKey`，所有推理请求都发给 macOS 宿主上的 `ProxyServer`，由宿主补上鉴权头、维护长连接预热，并在所有日志落盘前强制脱敏。',
+    '**密钥保险库分“仅宿主可用”和“可导进 VM”，缺密钥就挂起弹窗等人类审批**：`SecretVault` 把 `TGCLOUD_TOKEN` 等核心凭据锁死在 `macOnly` 里绝不导出；如果 Agent 需要一个还没配好的密钥，线程会挂起（`NSCondition`）弹窗等用户在 macOS 界面录入或拒绝，录入后立刻刷新日志脱敏规则。',
+    '**原生桌面工具走宿主白名单中介，后台记忆调用按每小时 240 次硬限流**：VM 不能直接操作 macOS 日历、Gmail 或本地 App，必须经宿主 `ToolRouter` 受控转发；同时宿主会自动识别无工具的后台记忆请求，加上每小时 240 次的滑动窗口限流，防止后台循环把额度刷穿。',
   ],
   sourceFiles: [
     {
@@ -94,31 +94,32 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 复用 Hermes 运行时时，为什么还要套一层 macOS 宿主 + Linux VM？',
+      heading: '1. 已经用了 Hermes，为什么还要外包一层 macOS 宿主 + Linux VM？',
       body: [
-        '如果直接在用户的 macOS 上裸跑一个拥有 shell 权限的 Agent（如 Hermes），哪怕做了应用层 Prompt 约束，一条恶意脚本依然能直接读走 `~/.ssh`、浏览器 Cookie 或上游 API Key。Telegram Dictator 的原创工程价值在于用 `Sources/HarnessCore/` 把“Agent 思考与执行（VM 内 Hermes）”与“身份凭据与桌面能力（macOS 宿主）”劈成两半：',
+        '如果在你的 Mac 上直接裸跑一个能敲终端命令的 Agent，哪怕提示词里写了一百遍“别碰我的隐私”，只要遇到一次提示词注入，一条命令就能把 `~/.ssh`、浏览器 Cookie 和上游 API Key 全打包带走。',
+        'Telegram Dictator 用 `Sources/HarnessCore/` 把桌面 Agent 劈成了物理隔离的两半——**脏活累活关在 Linux VM 里跑，密钥和真机权限死守在 macOS 宿主机上**：',
       ],
       bullets: [
-        '**密钥留在宿主、代理代鉴上游**：`ProxyServer.swift` 在宿主机持有 `ChatGPTAccount` 与 `llmKey`，维护 WebSocket 预热（`ChatGPTSockets.prewarm`）与超时控制（首字节 45s、空闲 240s、最多 3 次尝试），并在日志落盘前强制调用 `secrets.redact()` 脱敏。VM 内的 Hermes 只跟宿主本地代理通信，根本拿不到上游凭证。',
-        '**后台记忆调用硬限流**：`ProxyServer.isBackgroundMemoryCall()` 识别路由到 `AgentLane.fast.route` 且无 `tools` 字段的后台记忆请求，纳入 `memoryCalls = RateWindow(limit: 240, window: 3600)` 限流，防止后台自进化或记忆整理陷入死循环烧穿额度。',
-        '**原生桌面工具收敛进宿主 `ToolRouter`**：日历（`MacCalendarTools` / `GoogleCalendarTools`）、邮件（`GmailConnector`）、macOS App 插件（`MacAppTools`）、AppleScript（`MacScriptBroker`）与无服务器部署（`ServerlessDeployProxy`）全部由宿主代理按白名单路由，VM 绝不直接持有 macOS 系统权限。',
+        '**密钥留在宿主机，代理替 VM 去鉴权**：`ProxyServer.swift` 在 macOS 宿主机里管着 `ChatGPTAccount` 和 `llmKey`，负责 WebSocket 长连接预热和超时重试（首字节 45s、空闲 240s），所有日志落盘前强制过 `secrets.redact()` 脱敏。VM 里的 Hermes 只连宿主本地代理，压根摸不到真凭证。',
+        '**后台记忆调用硬限流（每小时 240 次）**：宿主会自动识别走快速通道且不带工具的后台记忆请求，套上每小时 240 次的滑动窗口限流，防止后台自省陷入死循环把你的账单刷爆。',
+        '**原生 macOS 能力全部经宿主白名单中介**：日历、Gmail、本地 App、AppleScript 和无服务器部署全挂在宿主 `ToolRouter` 上按白名单转发，VM 绝不直接持有 macOS 系统权限。',
       ],
     },
     {
-      heading: '2. `SecretVault`：分级密钥、人工阻塞审批与脱敏模式同步',
+      heading: '2. 宿主密钥保险库（`SecretVault`）：分级锁死、弹窗审批、实时脱敏',
       body: [
-        '`Sources/HarnessCore/SecretVault.swift` 实现了一套简洁而扎实的宿主密钥保险库：',
+        '`SecretVault.swift` 解决了一个桌面 Agent 很现实的问题——哪些密钥绝对不能给 VM？Agent 临时缺某个 API Key 怎么办？',
       ],
       bullets: [
-        '**`macOnly` 集合硬隔离**：例如 `TGCLOUD_TOKEN` 被列在 `SecretVault.macOnly` 中，永远只停留在 macOS 宿主机，绝不写入导出给 VM 的 `/home/hermes/.harness/secrets.env`。',
-        '**命名规范与人工按需审批**：`isValidName()` 强制环境变量风格（`A-Z`/`0-9`/`_`，1–64 字符）；当 Agent 请求尚未配置的密钥时，`request(name, reason, wait: timeout)` 截断原因至 300 字推送给 macOS UI，并在 `NSCondition` 上循环等待直到用户录入（`set()`）或驳回（`dismiss()`）或超时。',
-        '**脱敏模式即时刷新**：每次 `set()` / `remove()` 写入后同步重建 `SecretRedactionPatterns`（最小脱敏长度 6 字符），保证新录入的密钥立刻被 `ProxyServer` 日志脱敏覆盖。',
+        '**`macOnly` 名单绝不进 VM**：像 `TGCLOUD_TOKEN` 这种核心密钥被硬编码锁死在 `macOnly` 集合里，永远只留在 macOS 宿主机，绝不会写进导出给 VM 的 `/home/hermes/.harness/secrets.env`。',
+        '**缺密钥就挂起弹窗等人类审批**：当 Agent 申请一个还没配的密钥时，`request()` 会把申请理由截断到 300 字弹到 macOS 界面上，后台线程在 `NSCondition` 上原地等着——直到用户亲手录入、点拒绝或超时。',
+        '**刚录入的新密钥立刻加入脱敏表**：每次写入或删除密钥，保险库都会同步重建脱敏规则（最短 6 字符），保证刚填进去的密钥下一秒也不会出现在代理日志里。',
       ],
       callout: {
         type: 'warning',
         title: '验证边界声明',
         content:
-          '以上所有隔离机制均已从 `Sources/HarnessCore/` Swift 源码逐行核验；由于当前环境为 Windows，Apple Virtualization.framework 下 Linux VM 的真实网络命名空间与磁盘挂载表现尚未在 macOS 实机运行验证。',
+          '上述隔离机制均从 `Sources/HarnessCore/` Swift 源码逐行核验；由于当前环境为 Windows，Apple Virtualization.framework 下 Linux VM 的真实网卡隔离与磁盘挂载表现尚未在 macOS 实机运行验证。',
       },
     },
   ],

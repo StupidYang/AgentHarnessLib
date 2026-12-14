@@ -9,17 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: '2d094f436867dc060d15a02fc4ab1f5143ff73bb',
   analyzedDate: '2026.12',
   sortOrder: 20261209,
-  title: 'openai/openai-agents-python 调度与持久化边界深拆：输入护栏并发门控与会话保存快路径',
-  subtitle: '直读 run_internal/guardrails.py 与 session_persistence.py：看 OpenAI Agents SDK 如何界定“哪些调用可与输入检查并行、哪些必须等待，以及普通批次如何走会话保存快路径”',
+  title: 'OpenAI Agents SDK 怎么一边做安全检查、一边抢跑回复，还不会把子 Agent 卡死？',
+  subtitle: '拆解 openai/openai-agents-python：输入护栏什么时候能并发抢跑、什么时候必须停下来等，以及会话保存怎么走快路径',
   difficulty: '专家',
-  readMinutes: 11,
+  readMinutes: 10,
   oneLiner:
-    'OpenAI Agents SDK 用基于 `ContextVar` 的 `_InputGuardrailToolGate` 区分四条边界：普通首轮工具可与输入护栏并行，拒绝只请求取消，不回滚已发生的外部动作；流式下一轮或正式切换 Agent 要等输入裁决；`Agent.as_tool()` 子 Agent 首次模型调用等父护栏，护栏内部的验证器则在独立作用域运行；会话持久化则对未落盘普通函数批次走免全量比对快路径，部分落盘或复杂批次自动回退。',
+    '做对话 Agent 时，如果每次都要等安全审核（输入护栏）跑完才开始调模型，用户等首字输出会非常慢；但如果放任所有操作并发抢跑，又可能把违规输入直接喂给子 Agent。OpenAI Agents SDK 用四条清晰的门控边界解决了这个矛盾，还顺手给会话保存配了“普通批次走快路、复杂续跑走全检”的双轨策略。',
   keyFindings: [
-    '**普通工具、子 Agent 和验证器的门控差异（`run_internal/guardrails.py`）**：默认并发模式下，普通首轮工具可先运行。触发 tripwire 后，`_reject_input_guardrail_tools()` 调用已注册的取消回调，但不会撤销已发生的外部动作；`Agent.as_tool()` 经 `agent_tool_input_guardrails()` 传递父级门控，子 Agent 首次模型调用前调 `wait_for_parent_input_guardrails()`（用 `asyncio.shield(parent.task)` 等待，取消权仍归父运行）；而输入护栏内部本身再调验证器 Agent 时，`run_single_input_guardrail()` 会开全新 `input_guardrail_tool_gate_scope()` 阻止验证器死等自己的裁决。',
-    '**流式推进门（`run_internal/run_loop.py`）**：首轮可与输入检查重叠，但进入仍有轮次的 `NextStepRunAgain` 或正式应用 `NextStepHandoff` 前，循环先等待并检查输入裁决。拒绝时不推进；若有 `RunState`，标为不可恢复，不能绕过检查续跑。这个门不保证首轮工具或交接准备没有先执行。',
-    '**流式并发护栏零漏报收集（`run_input_guardrails_with_queue`）**：多个输入护栏并发执行并按 `asyncio.as_completed` 逐条写入 `streamed_result.input_guardrail_results`；一旦某条触发 tripwire，先用 `_unreported_guardrail_results()` 捞出已完成但尚未被 `as_completed` 吐出的兄弟护栏结果，再触发工具取消、取消剩余护栏任务并挂接追踪 Span 错误。',
-    '**会话持久化快路径与回退边界（`session_persistence.py`）**：`save_result_to_session()` 在 `already_persisted == 0` 且 `_is_plain_function_batch(new_items)` 为真时跳过昂贵的 `missing_outputs` 二次扫描直走快路；一旦处于部分已保存的续跑回合（`already_persisted > 0`）或包含自定义/复杂运行项，自动回退完整比对以防漏存工具输出。同时用 `prepare_compaction_model_input` / `record_compaction_model_response` 把自动压缩授权绑定到最近一次成功的模型交换摘要。',
+    '**哪些能并发抢跑、哪些必须等审核过关，划出四条硬边界**：普通首轮工具可以和输入护栏并行抢跑来压低延迟（但被拒后只会发取消请求，**不会回滚已经做完的外部动作**）；进入流式下一轮或正式交接（Handoff）给别的 Agent 前必须等输入裁决；`Agent.as_tool()` 子 Agent 首次调模型前必须等父护栏；而护栏自己内部调的小模型验证器则在独立作用域里跑，防止“等自己审核自己”死锁。',
+    '**多个护栏并发跑时，绝不漏掉已经算完的兄弟结果**：流式模式下多个输入护栏并发执行，只要其中一个亮红灯（tripwire），系统会先捞出其他已经跑完但还没吐出来的结果，再通知取消在途工具和剩余护栏，保证观测日志完整。',
+    '**会话保存分快慢两条路，压缩只认最近一次成功交换**：如果是还没落过盘的普通函数调用批次，直接切片落盘跳过耗时的全量缺项扫描；遇到部分已保存的续跑回合或复杂项，自动退回完整配对校验防重防漏；自动压缩也只绑定最近一次成功的模型响应摘要，绝不用失败请求的过期状态乱压缩。',
   ],
   sourceFiles: [
     {
@@ -90,26 +89,26 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 四条执行边界的输入护栏门控',
+      heading: '1. 一边安检、一边抢跑：四条必须分清的并发门控边界',
       body: [
-        '在流式 Agent 运行时里，如果每轮都串行等所有输入护栏跑完才发模型请求，首字延迟（TTFT）会显著增加；但如果完全放任并发，子 Agent 工具可能在父输入被判违规前就已经发起外部模型调用。`src/agents/run_internal/guardrails.py` 用两个 `ContextVar`（`_input_guardrail_tool_gate` 与 `_agent_tool_parent`）配合 `run_loop.py` 的状态推进，划清下列四条边界：',
+        '做实时对话 Agent，如果每轮都老老实实等所有内容安全检查（输入护栏）跑完才去调模型，首字延迟（TTFT）会明显变慢；但如果放任所有调用一起抢跑，违规输入可能早就喂给了子 Agent。`guardrails.py` 配合 `run_loop.py` 划出了四条非常清晰的界线：',
       ],
       bullets: [
-        '**普通首轮工具（可并行，不可假定回滚）**：`run_in_parallel` 默认开启；输入检查可与首轮模型、普通工具重叠。此前已拒绝就抛 `InputGuardrailTripwireTriggered`；运行中才拒绝就调用已注册的取消回调。若工具已经写入记录或发出通知，取消不会撤销它。对不能先执行的操作，可配置 `run_in_parallel=False`，让相应输入检查先于首轮模型请求。',
-        '**流式下一轮或正式交接（等待输入裁决）**：如果首轮返回 `NextStepRunAgain` 且还有轮次，或返回 `NextStepHandoff`，`run_loop.py` 在进入下一轮或切换当前 Agent 前先等待输入护栏任务并检查 tripwire。拒绝时，已有的 `RunState` 标为不可恢复；先前工具记录仍可保留，不意味着交接准备工作也全部在门后。',
-        '**`Agent.as_tool()` 子 Agent（首次模型调用前阻塞等父裁决）**：父运行经 `agent_tool_input_guardrails()` 把自己的门控传递给子运行；子运行在真正发出首次模型请求前调用 `wait_for_parent_input_guardrails()`，使用 `await asyncio.shield(parent.task)` 等待父护栏出结果——既阻止未过审的输入被子模型消费，又确保子任务提前取消时不会连坐取消父级护栏任务。',
-        '**护栏内部验证器（新 Scope 隔离防死锁）**：当输入护栏自身用一个小模型 Agent 做合规审查时，`run_single_input_guardrail()` 显式进入一个全新的 `input_guardrail_tool_gate_scope()` 并把 `_agent_tool_parent` 置空，避免验证器卡死在等待自己所属护栏的结果上。',
+        '**普通首轮工具：默认可以并发抢跑，但取消 ≠ 回滚**：开启默认并发（`run_in_parallel=True`）时，首轮模型和普通工具会和输入护栏同时启动。如果护栏半路亮红灯，系统会调用取消回调去拦在途工具——但**如果工具已经发了邮件或写了库，取消不会帮你回滚**。所以对“绝对不能先执行”的危险操作，必须配成 `run_in_parallel=False` 先审后跑。',
+        '**流式下一轮或正式交接（Handoff）：必须等输入裁决落地**：首轮可以重叠，但只要要进入下一轮模型（`NextStepRunAgain`）或正式把控制权交给另一个 Agent（`NextStepHandoff`），循环必须停下来等输入护栏出结果。一旦被拒立刻停步，已有的 `RunState` 也会标成不可恢复，绝不能绕过检查续跑（但注意，这不保证首轮工具或交接准备工作之前没先跑过）。',
+        '**`Agent.as_tool()` 子 Agent：第一次调模型前必须等父护栏**：子 Agent 通过 `ContextVar` 继承父级的门控，在真正发出首次模型请求前会用 `asyncio.shield(parent.task)` 等父护栏放行——既防止违规输入白烧子模型，又保证子任务自己提前取消时不会误杀父级护栏。',
+        '**护栏自己内部调的验证器 Agent：单独开新作用域防死锁**：如果输入护栏本身也用一个小模型 Agent 来审合规，`run_single_input_guardrail()` 会专门开一个全新的 `input_guardrail_tool_gate_scope()` 并清空父引用，防止验证器死等自己所属护栏的裁决。',
       ],
     },
     {
-      heading: '2. 会话持久化快路径与压缩授权绑定（`session_persistence.py`）',
+      heading: '2. 会话保存怎么既不慢、又绝不漏存或重复存？',
       body: [
-        '`src/agents/run_internal/session_persistence.py` 承担流式重试、工具输出补齐与跨回合持久化，重点解决了“常见场景零冗余扫描”与“异常/中断场景绝不丢项或重项”之间的平衡：',
+        '流式运行随时可能重试或中断，`session_persistence.py` 在“正常情况少干活”和“异常情况绝不出错”之间做了非常务实的切分：',
       ],
       bullets: [
-        '**普通整批快路径 vs 复杂批次回退**：`save_result_to_session()` 先按 `run_state._current_turn_persisted_item_count` 切片未保存项；当 `already_persisted == 0` 且 `_is_plain_function_batch(new_items)` 成立时，所有普通函数调用与输出均已完整落在该切片内，直接跳过 `missing_outputs` 扫描；反之对部分已保存回合或含自定义项的批次保留完整比对。',
-        '**客户端 vs 服务端待接纳输入边界**：`admit_pending_input()` 对客户端托管会话在模型调用前即落盘并清空 `pending_input`，而对 `OpenAIServerConversationTracker` 服务端托管会话则保持 pending，直到 `commit_server_pending_input()` 确认服务端已接收响应后才提交。',
-        '**自动压缩仅信任最近成功交换**：`prepare_compaction_model_input()` 先清空旧交换记录再算输入摘要元组，直到请求成功才由 `record_compaction_model_response()` 写入 `(input_digests + response_digests, reasoning_item_id_policy)`，防止失败请求复用上一轮过期证据误触发压缩。',
+        '**没落过盘的普通工具批次走快路，复杂续跑退回全量比对**：`save_result_to_session()` 先切出本轮还没保存的新增项；如果本轮之前一条都没存过（`already_persisted == 0`）且全是普通函数调用/输出，直接跳过昂贵的缺项扫描切片落盘；一旦遇到部分已保存的续跑回合或自定义复杂项，自动退回完整配对与去重比对。',
+        '**分清客户端托管与服务端托管会话**：本地客户端会话在发模型请求前就可以把新输入落盘；而服务端托管会话（`OpenAIServerConversationTracker`）必须先挂着 `pending_input`，等服务端明确返回成功响应后才确认提交，防止网络报错导致两边历史分叉。',
+        '**自动压缩只认最近一次成功的模型交换**：每次发请求前先清空旧记录，只有拿到成功响应才写入摘要；如果本地还有未关联到响应链的工具输出或审批响应，自动压缩必须推迟。',
       ],
     },
   ],

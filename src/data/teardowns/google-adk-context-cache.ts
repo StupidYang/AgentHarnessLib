@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: '85662c9994eef254864d1897f81d2f132c8726c1',
   analyzedDate: '2026.12',
   sortOrder: 20261209,
-  title: 'google/adk-python 上下文缓存准入深拆：首跳输入与累计用量隔离、前缀按比缩放与模型下限门禁',
-  subtitle: '直读 flows/llm_flows/context/_cache.py 与 models/gemini_context_cache_manager.py：看 Google ADK 如何避免多跳累计用量误触发缓存创建 400 报错',
+  title: 'Google ADK 怎么给 Gemini 建显式上下文缓存，才不会动不动撞上 400 报错？',
+  subtitle: '拆解 google/adk-python：为什么多跳工具调用不能用累计 Token 算缓存门槛，以及前缀按比缩放和模型下限门禁',
   difficulty: '进阶',
-  readMinutes: 9,
+  readMinutes: 8,
   oneLiner:
-    'Google ADK 将显式上下文缓存（Context Caching）拆成“会话事件采集处理器（`ContextCacheRequestProcessor`）+ 模型缓存管理器（`GeminiContextCacheManager`）”两层：缓存准入严格取多跳响应中的**首跳输入大小**（`initial_prompt_token_count`）而非累计总用量，再按实际可缓存前缀占比缩放估算并与 Gemini 模型显式缓存下限（2.5 为 2,048 / 3.x 为 4,096）比对，避免盲发小载荷触发 400 `INVALID_ARGUMENT`。',
+    '调 Gemini 的显式上下文缓存接口（`caches.create`）时，最容易踩的坑就是高频报 `400 INVALID_ARGUMENT`——因为多步工具调用后，响应里的总 Token 数其实是“好几跳加起来的累计值”，拿它判断缓存门槛会严重虚高。Google ADK 把“首跳真实大小”和“累计费用用量”彻底拆开，再按实际可缓存前缀占比缩放估算、对照模型硬下限把关，把无效的 400 请求拦在了发出去之前。',
   keyFindings: [
-    '**首跳输入大小与累计用量严格解耦（`context/_cache.py`）**：在多跳工具续跑中，响应的 `prompt_token_count` 累加了所有跳的输入 Token，直接拿它做缓存准入会严重高估单次请求体积。`_find_cache_info_from_events()` 专门读取 `event.usage_metadata.initial_prompt_token_count` 作为缓存准入基线（单跳或持久会话重载缺失该字段时才优雅回退到 `prompt_token_count`），同时在观测指标侧保留完整累计值，绝不把本地估算等同于服务端账单。',
-    '**按前缀占比缩放估算 + 命名模型下限门禁（`gemini_context_cache_manager.py`）**：即便整段上一轮请求过了 `cache_config.min_tokens`，真正送进 `caches.create` 的只有 `system_instruction + tools + contents[:cache_contents_count]`。`_estimate_cacheable_prefix_tokens()` 按 `prefix_estimate / full_estimate` 比例缩放实测 Token 数，并对照 `_minimum_cache_tokens()`（`gemini-2.5-*` 下限 `2,048`、`gemini-3*` 下限 `4,096`，微调/自定义端点交由服务端裁决）把关。',
-    '**跨调用计数递增与不支持模型负缓存**：`ContextCacheRequestProcessor` 仅在 `event.invocation_id != current_invocation_id` 且存在活跃 `cache_name` 时才将 `invocations_used + 1`；若服务端返回明确的不支持显式缓存错误，按 `(cache_scope, model)` 记入 `_models_without_explicit_caching` 避免后续请求反复试错；缓存失效但前缀指纹不变时自动尝试用更大前缀重建，失败则退回仅携带指纹的元数据。',
+    '**缓存准入只看“第一跳”有多大，绝不拿多跳累计总用量凑数**：一轮跑了 5 次工具调用，总输入 Token 看着很大，但单次请求的前缀可能根本不够建缓存门槛。ADK 专门从事件里取首跳输入大小（`initial_prompt_token_count`）做准入基线（只在单跳或重载缺失该字段时才回退），而费用监控照常保留累计总值。',
+    '**按“真正要缓存的前缀占比”缩放估算，并对照 Gemini 2.5 / 3.x 硬下限**：送进缓存的只是系统提示词 + 工具定义 + 前面几轮历史，而不是整条请求。ADK 按前缀字符占比去缩放实测 Token 数，再对照模型硬下限（`gemini-2.5-*` 至少 `2,048`、`gemini-3*` 至少 `4,096`；微调/自定义端点交由服务端裁决）把关。',
+    '**跨轮复用才计数，遇到不支持的模型自动记入黑名单**：同一轮内多步工具调用不会虚增缓存复用次数；如果某个模型明确报错不支持显式缓存，立刻按 `(scope, model)` 记进负缓存黑名单，后续请求零试错直通。',
   ],
   sourceFiles: [
     {
@@ -89,26 +89,26 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 为什么多跳续跑必须区分“首跳输入”与“累计用量”？',
+      heading: '1. 为什么多步工具调用后，不能拿总 Token 数去判断是否该建缓存？',
       body: [
-        '在多步工具调用或续跑（multi-hop continuation）场景里，一次 Agent 响应事件里的 `usage_metadata.prompt_token_count` 汇总了多个模型跳的总输入 Token。如果缓存准入直接读取这个累计值，哪怕单跳前缀远不足缓存门槛，也会误判达标并向 Gemini 发起 `caches.create`，结果直接撞上 `400 INVALID_ARGUMENT`。',
-        '`src/google/adk/flows/llm_flows/context/_cache.py` 明确做了双轨分离：',
+        '假设你的 Agent 在一轮里连续调了 4 次工具，每次发给模型的前缀其实只有 1,200 Token，但 4 跳加起来的累计输入 `prompt_token_count` 已经飙到了 5,000。如果你傻傻拿 5,000 去跟 Gemini 的建缓存门槛比，觉得“够了！快建缓存”，发出去就会直接撞上 `400 INVALID_ARGUMENT`。',
+        'Google ADK 在 `context/_cache.py` 里把“建缓存准入”和“统计费用”彻底分成了两条账：',
       ],
       bullets: [
-        '**缓存准入只看首跳**：`_find_cache_info_from_events()` 倒序找到当前 `agent_name` 最近一条带 `usage_metadata` 的事件，提取 `initial_prompt_token_count` 填进 `llm_request.cacheable_contents_token_count`。单跳响应或持久化会话重载后未记录首跳字段时才回退至 `prompt_token_count`。',
-        '**指标口径保持完整**：遥测与费用监控仍然读取累计 `prompt_token_count`，两者各司其职互不污染。',
-        '**精准计数 `invocations_used`**：只有当历史缓存事件的 `invocation_id` 不同于当前 `current_invocation_id` 且缓存处于激活态（`cache_name is not None`）时，才把复用次数加 1，同一轮内多步工具调用不会虚增复用次数。',
+        '**建缓存只看首跳真实大小**：倒序找当前 Agent 最近一条带用量记录的事件，专门读取 `initial_prompt_token_count`（首跳输入大小）作为准入基线；只有在单跳响应或持久会话重载丢了这个字段时，才优雅回退到 `prompt_token_count`。',
+        '**费用观测照旧看累计值**：监控和统计依然保留完整的多跳累计 `prompt_token_count`，两边互不干扰。',
+        '**跨轮次才把复用次数 `+1`**：只有当新请求的 `invocation_id` 变了、且缓存确实在激活态时，才把 `invocations_used` 加 1；同一轮里的多步工具调用不会把复用次数虚报高。',
       ],
     },
     {
-      heading: '2. 前缀占比缩放、模型下限门禁与失效重建',
+      heading: '2. 整条请求够大，不代表“能放进缓存的前缀”也够大',
       body: [
-        '在 `src/google/adk/models/gemini_context_cache_manager.py` 中，ADK 进一步解决了“整段提示词达标，但真正送进缓存的前缀不达标”的第二层陷阱：',
+        '就算上一轮总 Token 过了门槛，真正送进 `caches.create` 的其实只有“系统提示词 + 工具定义 + 前面固定下来的历史”，最新一轮的用户提问并不在里面。`gemini_context_cache_manager.py` 又补上了三道细心的把关：',
       ],
       bullets: [
-        '**按字符占比缩放实测 Token**：`_estimate_cacheable_prefix_tokens()` 用 `system_instruction + tools + contents[:cache_contents_count]` 的字符估算除以整请求估算得到 `ratio = min(1.0, prefix_estimate / full_estimate)`，再乘以实测 `full_tokens`；若请求全是非文本多模态载荷（`full_estimate <= 0`），则保守回退使用 `full_tokens` 不误跳过缓存。',
-        '**命名模型硬下限 + 负缓存**：`_minimum_cache_tokens()` 对 `gemini-2.5-*` 设下限 `2,048`、对 `gemini-3*` 设下限 `4,096`（微调模型与自定义端点返回 `None` 交由服务端权威裁决）。一旦某 `(cache_scope, model)` 明确报错不支持显式缓存，立刻加入进程内 `_models_without_explicit_caching` 集合，后续请求零试错直通。',
-        '**先验旧前缀指纹再扩展**：缓存过期后，先按旧 `previous_cache_contents_count` 复核指纹；指纹一致才清理旧缓存并扩展到当前最大可缓存前缀重建，指纹不一致则退回仅携带指纹的 `CacheMetadata`，避免把动态指令误纳入缓存链。',
+        '**按前缀占比缩放实测 Token**：拿可缓存前缀的字符估算除以整请求的字符估算，算出比例后再乘以实测 `full_tokens`（纯图片等非文本载荷则保守沿用 `full_tokens`）。这套 4 chars/token 的本地估算只用来在发 RPC 前拦住 400 报错，绝不能拿来算真实账单。',
+        '**对照命名模型硬下限，不支持的模型直接记黑名单**：`gemini-2.5-*` 下限 `2,048`、`gemini-3*` 下限 `4,096`（微调模型和自定义端点交由服务端自己裁决）。只要服务端明确报错说某模型不支持显式缓存，立刻按 `(scope, model)` 记进负缓存黑名单，以后不再白打失败请求。',
+        '**过期后先验指纹再扩展重建**：缓存过期时，先核对旧前缀的指纹有没有变——没变才清理旧缓存并把前缀扩展到当前最大范围重建；变了就只保留指纹等下一轮，防止把动态变化的指令错误地锁进缓存链。',
       ],
     },
   ],

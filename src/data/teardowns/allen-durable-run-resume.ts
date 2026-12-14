@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: '31d4671ebf9996b51d8d3a9dee386767b7b6d068',
   analyzedDate: '2026.12',
   sortOrder: 20261209,
-  title: 'National-Compute/allen 持久续跑与租约接管深拆：四路径尾部恢复、未知副作用停机与确定性 Turn FSM',
-  subtitle: '直读 crates/allen-runtime/src/loop_engine/resume.rs 与 turn_fsm.rs：看 Rust 持久执行引擎如何在 Worker 崩溃后安全接手而不乱重放外部副作用',
+  title: 'Allen 怎么在执行器半路崩溃后安全接盘，还绝不重复扣款或漏跑工具？',
+  subtitle: '拆解 National-Compute/allen：遇到结果不明的外部操作宁可停机等对账、同批 A/B 只存了 A 怎么续跑，以及 8 级纯函数状态机',
   difficulty: '专家',
-  readMinutes: 11,
+  readMinutes: 10,
   oneLiner:
-    'Allen 将 Agent 执行器崩溃恢复做成一套严格的分布式状态机：接手副本夺回过期租约后，调用 `resume_from_store()` 先检查未决副作用（凡存在 `Unknown` 或 `Claimed` 效应即刻 **Fail-Closed 停机等核对**），再按已提交分支尾部的四种形态决定是补跑缺失工具、直接结算终态还是继续下一轮模型调用，全程在每次 `commit_step` 上校验 `OwnerFence` 防脑裂。',
+    '后台跑着一个长程 Agent，执行器突然崩溃重启，新副本接手后最怕两件事：一是上一个副本刚发完外部扣款/邮件请求就挂了，你盲目重跑酿成重复扣款；二是同一批工具调用 A、B 只存了 A 的结果，你光看“最后一条是工具结果”就抢跑下一轮模型把 B 给漏了。Rust 引擎 Allen 用“未知副作用先停机 + 按未闭集合四路分流 + 租约屏障防脑裂”把崩溃续跑做成了严谨的分布式状态机。',
   keyFindings: [
-    '**未知外部副作用强制 Fail-Closed（`resume.rs`）**：接手副本在续跑前必须先查 `store.list_unknown_effects()` 与 `store.list_claimed_effects()`；只要当前 `run_id` 还存在哪怕一条结果不明（`Unknown`）或尚在认领中（`Claimed`）的外部效应，立刻返回 `StoreError::Backend` 拒绝自动续跑——明确承认**租约只能防双活写入，绝不能保证外部副作用恰好执行一次**，必须先由外部对账把效应状态落定。',
-    '**已提交分支尾部的四条恢复路径（先查未闭集合，不单看末条类型）**：(1) 存在 `Unknown`/`Claimed` 效应或分支为空 → 停机报错；(2) `trailing_unresolved_tool_calls_with_args()` 非空（包括同一批发起 A、B 两个调用却只提交了 A 的 `ToolResult`、末尾虽是 `ToolResult` 但 B 仍未闭合的场景，且无未知效应）→ 只补执行缺失的 B，不重发 A 也不抢跑下一轮模型；(3) `pending_tool_calls` 为空且末尾实质条目是完整 `AssistantTurn` 并通过 `FinalAnswerCheck` → **零额外模型调用**直接结算 `TurnStopReason::Completed`；(4) `pending_tool_calls` 为空且末尾是 `UserMessage` 或**本批全部 `ToolCall` 均已落盘对应 `ToolResult`** → 不重复写入触发 `UserMessage`，直接进入下一轮模型调用。',
-    '**`OwnerFence` 全链路防脑裂 + 8 级确定性 `turn_fsm`**：恢复后完整水合 `model_id`、`thinking_level`、允许工具集、已提交花费/Token 与 `tainted_by_untrusted_input` 污点标记，后台挂起 `spawn_lease_heartbeat`；每次 `commit_step` 与 `finish_run` 都验 `OwnerFence`（被抢占立即返 `StoreError::StaleFence`）；步进决策交由纯函数 `decide_next_step()` 按 8 级严格优先级裁决（取消 > 硬预算 > 超时 > 人工输入 > 首轮空回复重试 > 软停终轮已用 > 授予单次软停总结轮 > 常规推进）。',
+    '**只要有“结果不明”的外部操作，接盘副本立刻停机等对账**：新副本抢回过期租约后，第一步先查外部效应表——哪怕只存在一条状态为 `Unknown` 或 `Claimed`（可能已执行但回执丢了）的操作，立刻 **Fail-Closed 停机报错**，绝不盲目重发。Allen 坦诚地承认：租约只能防双活写库，绝不能保证外部 API 恰好执行一次。',
+    '**续跑不是“看最后一条是不是工具结果”，而是算整批“还有谁没交卷”**：假设上一轮同批调了 A 和 B，崩溃前只存了 A 的 `ToolResult`（末尾确实是 `ToolResult`），Allen 会算出未闭合集合 `[B]`：只要 B 没留未知效应，就**只补跑 B**（不重发 A，也不跳过 B 抢跑下一轮模型）；只有整批工具全交卷了（或末尾是用户消息），才进下一轮模型；如果末尾已是完整答复且过了终检，直接 **0 模型调用**结算完成。',
+    '**全链路 `OwnerFence` 防旧副本诈尸 + 8 级纯函数仲裁**：接盘时会把模型配置、工具白名单、已花费用和安全污点标记一起还原（防重启“洗白”）；每次提交步骤都验 `OwnerFence`，旧副本诈尸立刻被拒；取消、硬预算、超时、人工挂起、软停总结轮（最多给 1 次）由纯函数 `decide_next_step()` 按 8 级严格优先级裁决。',
   ],
   sourceFiles: [
     {
@@ -100,31 +100,31 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 执行器崩了，接手副本凭什么续跑、又何时必须停？',
+      heading: '1. 执行器半路崩了，接盘副本怎么决定“停机、补跑还是继续”？',
       body: [
-        '分布式持久 Agent 最危险的错觉是“拿到新租约就能把刚才没跑完的步骤再跑一遍”。如果上一个 Worker 在调用外部扣款/发邮件 API 后、写回数据库前崩溃，该副作用处于结果不明状态，盲目重试会酿成重复扣款事故。',
-        '`crates/allen-runtime/src/loop_engine/resume.rs` 在 `resume_from_store()` 中立下了极其清晰的工程契约：',
+        '做分布式可续跑 Agent，最危险的错觉就是“新机器拿到租约，把刚才没跑完的再跑一遍就行了”。如果上一台机器刚调完扣款或发邮件接口、还没来得及把结果写回数据库就断电了，盲目重跑就会酿成重复扣款事故。',
+        'Allen 在 `resume.rs` 里把崩溃接盘做成了一套极其克制的四路分流：',
       ],
       bullets: [
-        '**先查效应表，有 `Unknown` / `Claimed` 立刻停机**：恢复第一步加载已提交分支与累计开销后，紧接着查询 `list_unknown_effects()` 与 `list_claimed_effects()`；只要任一列表非空即直接返回 `StoreError::Backend`（Fail-Closed），强制停下来等待外部系统或人工核对结果，绝不把租约吹嘘成外部副作用“恰好执行一次”。',
-        '**完整水合防状态漂移**：续跑不仅读回消息历史，还从分支还原最新 `model_id`、`thinking_level`、受限 `allowed_names` 工具白名单、`committed_cost` / `committed_tokens`（同步进外部花费账本），以及 `is_untrusted_tainted_from_branch()` 安全污点标记，防止崩溃重启“洗白”原本被不可信输入污染的会话。',
-        '**四路径按“未闭集合”而非“末条类型”分流**：零未知效应时，先通过 `helpers.rs::trailing_unresolved_tool_calls_with_args(&state.branch)` 扫描整段分支——遇到非 `Aborted`/`Length` 的 `AssistantTurn` 就登记该批全部 `ToolCall`，遇到每条 `ToolResult { call_id }` 仅 `retain` 消掉对应 `call_id`。因此即使分支最后一条是 `ToolResult`，只要同批仍有未闭合的 `ToolCall`（`pending_tool_calls` 非空），就会把缺失项交给 `run_turn_loop_body()` **先补跑缺失工具**，绝不抢跑下一轮模型；只有 `pending_tool_calls.is_empty()` 时，才进一步区分「完整 `AssistantTurn` 通过 `FinalAnswerCheck` → 零模型调用直接 `Completed`」与「`UserMessage` 尾部或本批全部 `ToolResult` 均已齐备 → 直接进下一轮模型推理（且不重复写入触发 `UserMessage`）」。',
+        '**先查外部效应表：只要有 `Unknown` 或 `Claimed`，立刻停机等对账**：新副本接盘后，先查 `list_unknown_effects()` 和 `list_claimed_effects()`。只要还有哪怕一条结果不明或尚在认领中的外部操作，直接报错停机（Fail-Closed）——明确拒绝把租约吹成外部 API 的“恰好执行一次”。',
+        '**还原上下文绝不只还原消息，防止重启“洗白”**：除了消息历史，续跑还会把当时的 `model_id`、思考等级、工具白名单、已花费用/Token 以及 `tainted_by_untrusted_input`（是否被不可信输入污染过）一起水合回来，绝不允许靠崩一次来绕过安全污点或预算上限。',
+        '**按“本批还有谁没交卷”分流，绝不能只看最后一条是不是工具结果**：确认零未知效应后，`trailing_unresolved_tool_calls_with_args()` 会把上一批发出的所有 `ToolCall` 和已落盘的 `ToolResult` 逐个对账销号。只要本批还有没交卷的调用（`pending_tool_calls` 非空），就**只补跑缺失的那几个**，绝不重发已完成的、也绝不跳过缺失项抢跑下一轮模型；只有本批全交卷了（或末尾是用户消息），才直接进下一轮模型；如果末尾已是完整答复且过了终检，直接 **0 模型调用**结算完成。',
       ],
       callout: {
         type: 'practice',
-        title: '典型验收用例：同批调用 A、B 仅落盘 A 的结果',
+        title: '两个必测验收用例：同批调用 A、B，崩溃前只存了 A 的结果',
         content:
-          '假设上一个 `AssistantTurn` 同批发出工具调用 A 与 B，崩溃前只提交了 A 的 `ToolResult`（分支末尾是 A 的 `ToolResult`）：① **若 B 尚未留下 `Unknown`/`Claimed` 效应**，`trailing_unresolved_tool_calls_with_args()` 返回 `[B]`，续跑只补执行 B，既不重发 A 也不会跳过 B 直接调下一轮模型；② **若 B 的外部操作可能已成功但回执丢失**（效应表留有 `Unknown` 或 `Claimed`），`resume_from_store()` 在第一步门禁即 Fail-Closed 停机报错，绝不重发 B。',
+          '假设模型同一批发起工具调用 A 和 B，崩溃前只存了 A 的 `ToolResult`（日志末尾确实是 A 的 `ToolResult`）：① **如果 B 没留下 `Unknown`/`Claimed` 效应**，系统算出未闭合集合 `[B]`，续跑只补执行 B（不重发 A，也不跳过 B 直接进下一轮模型）；② **如果 B 的外部操作可能已成功、只是回执丢了**（效应表里有 `Unknown` 或 `Claimed`），第一步门禁直接停机报错，绝不重发 B。',
       },
     },
     {
-      heading: '2. `OwnerFence` 防脑裂与 8 级确定性 `turn_fsm`',
+      heading: '2. 防旧副本诈尸的 `OwnerFence`，以及 8 级纯函数裁判 `turn_fsm`',
       body: [
-        '为了防止假死的旧 Worker 苏醒后向存储乱写，以及避免取消、预算超限、超时、人工审批和软停总结互相打架，Allen 将控制逻辑抽成了两块硬核底座：',
+        '除了崩溃接盘，长程 Agent 还怕两件事：一是假死的旧 Worker 突然醒过来往数据库乱写；二是“用户点了取消、预算撞顶、超时、等人工审批、给一次软停总结机会”这些条件凑到一起互相打架。Allen 用两块硬底座彻底解决：',
       ],
       bullets: [
-        '**全链路 `OwnerFence` 护栏**：接管后通过 `spawn_lease_heartbeat()` 维持租约心跳，同时每一次 `commit_step` 与最终 `finish_run` 都校验 `LeaseToken` 内的单调 `OwnerFence`；一旦租约被更新的副本抢占，旧副本立即收到 `StoreError::StaleFence` 退出。',
-        '**8 级纯函数 `decide_next_step()`（`turn_fsm.rs`）**：把所有终止与推进条件压成零副作用纯函数，明确裁决优先级：`Cancelled` > `HardBudgetLimit` > `WallClockLimit` > `NeedsHumanInput (ParkForHuman)` > 首轮空回复重试 > `FinalTurnState::AlreadyUsed` > `SoftStopForFinalTurn`（授予且仅授予 1 次 `final_turn: true` 总结轮，而不是立刻硬杀导致无输出）> 常规推进。',
+        '**每次写库都验 `OwnerFence` 屏障**：接盘后后台维持租约心跳，每一次 `commit_step` 和 `finish_run` 都必须带上租约里的单调 `OwnerFence`。一旦租约被更新的副本抢走，旧副本哪怕醒过来也会立刻吃到 `StoreError::StaleFence` 退出。',
+        '**8 级纯函数仲裁（`turn_fsm::decide_next_step`）**：所有停止与推进规则被写成零副作用的纯函数，按固定优先级一锤定音：`取消` > `硬预算撞顶` > `总耗时超时` > `等人工输入` > `首轮空回复重试` > `软停总结轮已用完` > `授予且仅授予 1 次软停总结轮（final_turn）` > `常规推进`——既不会撞软预算就一声不吭硬杀，也不会无限续命。',
       ],
     },
   ],

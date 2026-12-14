@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: 'e05a87be0430fbc98876605a33943716f58edb21',
   analyzedDate: '2026.12',
   sortOrder: 20261214,
-  title: 'Cognee v1.6.13 分 Checkout 代码图进程池深拆：Enola 懒加载、非阻塞刷新窗口与停止清理边界',
-  subtitle: '直读 cognee/tasks/code_graph/enola_serve.py 与 get_enola_router.py：为什么代码图按 checkout 隔离，刚加的符号仍可能查不到？',
+  title: 'Cognee v1.6.13 为什么要给每个代码库开独立图进程？刚写的函数为什么可能暂时查不到？',
+  subtitle: '拆解 topoteretes/cognee：按 checkout 隔离的 Enola 进程池、不卡编辑的 1 秒防抖后台刷新，以及坦诚写明的生命周期边界',
   difficulty: '进阶',
-  readMinutes: 10,
+  readMinutes: 9,
   oneLiner:
-    'Cognee v1.6.13 为每个本地代码库 checkout 维护一个独立的常驻 `enola serve` MCP 子进程与内存索引（`_checkouts: dict[Path, _Checkout]`）。查询与刷新完全解耦：`request_refresh` 带 `1s` 防抖并在后台重建快照，而 `call_tool` **不排队等待刷新完成**，直接向 Enola 的旧内存索引提问——因此“图上查不到”只说明快照尚未追平，不代表工作树里没有该符号。',
+    '你在编辑器里同时开了两个本地代码库 A 和 B，Agent 钩子每次查代码图都重扫全仓肯定太慢，塞进同一个进程又容易串路径。Cognee v1.6.13 给每个 checkout 配了一个常驻的独立 `enola serve` 进程（切去 B 再切回 A 直接复用不重启）；为了改代码时不卡顿，刷新索引在后台异步跑、查询绝不排队等它——所以你刚加的新函数在刷新完成前会暂时“查不到”，这不代表代码里没有它。',
   keyFindings: [
-    '**按 Checkout 路径隔离的常驻进程池（`A → B → A` 不重启）**：`_checkouts` 以规范化真实路径为键；首次查询或刷新某个 checkout 时，`_ensure_checkout_loaded()` 经 `asyncio.shield(record.load_task)` 共享单次启动与 `generate_snapshot` 建索引。依次访问 A → B → A 时，A 与 B 各自拉起独立 `enola serve --root <path> --http 127.0.0.1:0` 进程并各建一次索引，回到 A 时直接复用原进程，既不重启也不重复全量建图。',
-    '**为什么刚加的符号仍可能查不到（非阻塞刷新窗口）**：编辑文件后调用 `POST /api/v1/enola/refresh`（`request_refresh()`）会立即返回，先等 `_REFRESH_DELAY_SECONDS = 1` 秒合并连续编辑，再在后台 `_refresh_index()` 中调用 `generate_snapshot` 重建内存索引。源码注释明确说明：**查询不会排在刷新后面**，在刷新挂起或进行期间，Enola 继续用旧内存索引回答 `call_tool`，导致新函数在刷新完成前查不到、刷新结束后立刻可查。',
-    '**严格区分正常停止清理与非保证边界**：优雅停服时 `stop()` 取消全部 `load_task`/`refresh_task`、终止所有子进程并清空 `_checkouts`；但源码与单测同样明确划清了边界——不提供空闲自动回收（`--session-timeout 8760h`）、不做进程级多租户令牌隔离（同服所有子进程共享同一 `_TOKEN` 文件），且服务器被强杀（`SIGKILL`）或崩溃时**不保证自动清理孤儿 Enola 进程**。',
+    '**一个代码库一个常驻进程，A → B → A 来回切也不重启不重扫**：进程池按规范化真实路径隔离，首次访问才懒加载启动 `enola serve` 并建一次内存快照（多个并发首问经 `asyncio.shield` 共享同一次建图）；切去 B 再回 A 时直接复用原进程，既不串路径也不浪费算力。',
+    '**刚加的符号查不到？因为查询绝不排队等后台刷新**：保存文件触发刷新后，接口立刻返回，后台先等 `1 秒` 防抖合并连续编辑再重建快照。在这期间，所有查询依然直接读 Enola 的旧内存索引——等刷新完就能立刻命中，所以**图上查不到 ≠ 工作树里没有**。',
+    '**把能保证的和不保证的写得清清楚楚**：正常优雅停服（`stop()`）会取消后台任务并杀掉所有子进程；但它**不做空闲自动回收**（超时 8760 小时）、**不做多租户隔离**（同服子进程共享同一 token），而且服务被强杀（`SIGKILL`）或崩溃时**不保证自动清理孤儿子进程**。',
   ],
   sourceFiles: [
     {
@@ -96,31 +96,30 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 按 Checkout 隔离的进程池：为什么 A → B → A 只各建一次索引？',
+      heading: '1. 为什么给每个代码库开一个独立图进程？A → B → A 来回切还不重扫',
       body: [
-        '在插件钩子每次读写文件都要查询代码图的场景下，每次重新解析整个仓库开销太高，而把所有仓库塞进同一个索引进程又容易互相污染路径边界。Cognee v1.6.13 在 `cognee/tasks/code_graph/enola_serve.py` 中采用了「一个 checkout 一个常驻 `enola serve` 子进程」的设计：',
+        '如果 Agent 钩子每次读写文件都要查全仓代码图，每次现扫仓库太慢；但把多个项目塞进同一个索引进程，又容易路径串台。Cognee v1.6.13 在 `enola_serve.py` 里选了个很干净的方案：**一个本地 checkout 配一个常驻的 `enola serve` 子进程**。',
       ],
       bullets: [
-        '**安全路径解析与零写入工作树：** `_resolve_checkout_path()` 先检验 `ACCEPT_LOCAL_FILE_PATH=true`，再通过 `resolve_local_path()` 校验允许根目录与文件夹合法性。子进程启动命令为 `enola serve --root <path> --output-root <system_root>/enola_serve --token-file ... --http 127.0.0.1:0 --session-timeout 8760h`，同时写入 `mcp-arch.yaml`（`history.enabled: false`），所有运行期文件都落在 `<system_root>/enola_serve/` 下，绝不污染代码仓库工作树；Enola 自身也拒绝回答 `--root` 之外的路径。',
-        '**Single-Flight 懒加载与 `A → B → A` 复用：** 服务启动时不预拉任何进程。首次访问 checkout A 时，`_ensure_checkout_loaded()` 创建 `_Checkout(path)` 并在 `record.load_task` 中启动进程、完成 MCP `initialize` / `notifications/initialized` 握手并执行首次 `generate_snapshot`；并发到达的多个首问经 `await asyncio.shield(record.load_task)` 共享同一次建图且单个调用方取消不会打断建图。随后访问 B 时为 B 启动独立进程并建索引；再回到 A 时，`_checkouts[A]` 仍存活且 `load_task` 已成功，直接复用原进程回答，A 不重启也不重跑 `generate_snapshot`。',
-        '**共享文件防瞬时清空竞态：** `_write_shared_file()` 在写入共享 `token` 与 `mcp-arch.yaml` 前先比对现有内容是否一致，内容相同就跳过写入，避免新 checkout 启动时瞬间截断文件导致另一个正在启动的 Enola 进程读到空 token。',
+        '**绝不往你的代码库里拉垃圾文件**：校验路径合法后，子进程把所有运行期文件和配置都落在 `<system_root>/enola_serve/` 里，工作树一尘不染；而且每个 Enola 进程自带 `--root <path>` 护栏，拒绝回答本仓库之外的任何路径。',
+        '**首次访问才懒启动，切去 B 再回 A 直接复用原进程**：服务启动时不预拉进程；第一次查 A 时拉起进程并跑一次 `generate_snapshot` 建内存索引（并发到达的多个首问经 `asyncio.shield` 共享这同一次建图，单个请求取消不会打断它）。切去查 B 时为 B 开第二个进程；再切回 A 时，A 的进程还活着，直接复用，既不重启也不重扫。',
+        '**写共享文件前先比对内容，防并发启动互相读到空文件**：多个 checkout 共享 `token` 和 `mcp-arch.yaml`；`_write_shared_file()` 发现文件内容没变就跳过写入，避免新进程启动时瞬间清空文件害得旁边正在启动的进程读到空 token。',
       ],
     },
     {
-      heading: '2. 刚加的符号为什么查不到？非阻塞刷新窗口与最终一致',
+      heading: '2. 刚写的函数为什么查不到？因为“查询绝不排队等后台刷新”',
       body: [
-        '理解「图上未命中 ≠ 工作树没有该符号」的关键，在于 `request_refresh()` 与 `_refresh_index()` 的异步解耦设计：',
+        '很多开发者第一次用会疑惑：“我明明刚保存了新函数并调了刷新，怎么代码图查不到？”答案就在 `request_refresh()` 和 `call_tool()` 的异步解耦里：',
       ],
       bullets: [
-        '**`1s` 防抖 + 合并循环：** 每次文件编辑触发 `POST /api/v1/enola/refresh` 时，`request_refresh()` 仅置 `record.refresh_requested = True` 并确保单个后台 `_refresh_index()` 任务在跑，随后立即返回。`_refresh_index()` 在 `while record.refresh_requested:` 中先 `await asyncio.sleep(1)` 合并高频连击编辑，再清零标志位并调用 `generate_snapshot`；若重建期间又有新编辑到达，标志位再次置真触发下一轮重建。',
-        '**不阻塞查询（读旧图）：** `call_tool()` 只等待首次加载 `_ensure_checkout_loaded()`，**从不等待 `record.refresh_task`**。当给 checkout A 新增一个函数并挂起刷新（或仍在 1s 防抖与 `generate_snapshot` 重建途中）时，Enola 仍用旧内存索引作答，因此新函数暂时查不到；待后台刷新完成后，后续查询即可立即命中该符号。',
-        '**避免重复建图：** 若某次刷新刚好是该 checkout 的首次加载（`record.load_task` 刚刚为本次刷新新建并完成），`_refresh_index()` 通过 `if record.load_task is load:` 跳过紧接着的第二次 `generate_snapshot`，省去无谓开销。',
+        '**1 秒防抖合并连击编辑，后台慢慢重建**：调 `POST /api/v1/enola/refresh` 会立刻返回，后台先 `sleep(1)` 把连续保存合并成一次，再去跑 `generate_snapshot` 重建内存索引；重建中途如果又有新改动，干完这一轮会自动再补一轮（如果是首次加载顺带触发的刷新，则会跳过多余的第二次建图）。',
+        '**刷新途中，查询直接读旧内存索引**：`call_tool()` 只等首次加载，**绝不排队等后台刷新**。所以在 `1 秒` 防抖或重建快照的窗口期里，新加的符号暂时查不到；等刷新一落定就能立刻命中。因此**图上查不到只说明快照还没追平，绝不等于工作树里没这个函数**。',
       ],
       callout: {
         type: 'warning',
-        title: '生命周期与验收边界（区分源码核验与本机实跑）',
+        title: '生命周期边界与单测说明（不夸大保证）',
         content:
-          '① **正常停止清理**：优雅关闭服务时 `stop()` 会取消所有 `load_task`/`refresh_task`、终止子进程并清空 `_checkouts`；但源码头部明确说明：**服务器被 kill 或崩溃不会停止已启动的 Enola 子进程**，也不存在自动空闲回收（会话超时设为 `8760h`），且同一服务下的所有 Enola 子进程共享同一 `_TOKEN`，不构成多租户隔离边界。② **单测跳过说明**：发布版验收单测 `test_enola_serve.py` 顶部标注了 `pytest.mark.skipif(not _is_enola_installed(), reason="enola binary is not installed")`；本文结论基于 `v1.6.13`（`e05a87be`）源码与单测静态核验，未在本机安装 `enola` 二进制实跑该跳过套件。',
+          '① **能保证 vs 不保证**：优雅停服时 `stop()` 会取消后台任务并杀掉所有子进程；但源码头部明确写着——**不提供空闲自动回收（超时设为 `8760h`）、同服子进程共享同一 `_TOKEN`（非多租户隔离），且服务被强杀（`SIGKILL`）或崩溃时不保证自动清理孤儿 Enola 进程**。② **单测跳过说明**：发布版单测 `test_enola_serve.py` 在未安装 `enola` 二进制时会整套跳过；本文结论基于 `v1.6.13`（`e05a87be`）源码与单测静态核验，未在本机安装 `enola` 实跑。',
       },
     },
   ],
