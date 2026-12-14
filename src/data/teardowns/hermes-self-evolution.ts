@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: '1bcc04596f64c18071b0238b5c3d63114ed8beba',
   analyzedDate: '2026.12',
   sortOrder: 20261204,
-  title: 'NousResearch/hermes-agent 自进化记忆与 Skill 闭环深拆：冻结快照、内容寻址审计账本与熔断门禁',
-  subtitle: '直读 tools/memory_tool.py、skill_manager_tool.py、skill_ledger.py 与 agent/memory_manager.py：看 Hermes 如何安全地让 Agent 自主沉淀记忆与技能',
+  title: 'Hermes Agent 怎么让 Agent 边干活边给自己写记忆和技能，还不会把自己改崩？',
+  subtitle: '拆解 NousResearch/hermes-agent：长期偏好和步骤手册为什么要分家，以及防删库、防注入、防外置插件卡死的全套安全护栏',
   difficulty: '专家',
-  readMinutes: 12,
+  readMinutes: 10,
   oneLiner:
-    'NousResearch Hermes Agent 将“声明式记忆（`MEMORY.md` / `USER.md` 冻结快照保缓存）”与“程序性记忆（Agent 自创建/修补的 `SKILL.md`）”明确分层，并为自进化闭环配齐了四道生产安全护栏：无人后台复盘破坏性写入暂存审批、基线差分安全扫描、SHA-256 内容寻址可回滚账本（`.curator_ledger.jsonl`），以及外部记忆插件双遍脱敏 + `_StuckCallGate` 线程熔断器。',
+    '敢让 Agent 自己改“记忆”和“技能手册”的框架不少，但真正敢放到无人值守后台跑的很少。Hermes 的做法很务实：把“你是谁、喜欢什么”（声明式记忆）和“某类任务怎么一步步干”（程序性技能）拆开管，再给自进化套上四道安全笼子——改旧记忆要人类点头、改技能前过安全扫描、每次改完留一份 Git 式可回滚备份、外部记忆插件卡住就自动熔断。',
   keyFindings: [
-    '**冻结快照保缓存 + 无人后台复盘 Fail-Closed 暂存（`tools/memory_tool.py`）**：`MEMORY.md`（默认 2,200 字）与 `USER.md`（默认 1,375 字）在会话启动时以冻结快照注入 System Prompt，会话中 `add/patch/remove` 立即落盘但绝不改写活 Prompt 保住前缀缓存；无人值守后台复盘（`_background_delete_gate`）允许 `add`，但任何 `patch/remove` 强制挂起进待审批队列并用 `_pin_matched_entries()` 锁定命中的整条原文，防审批时目标漂移。',
-    '**自进化 Skill 管理器 + 死锁无关批锁 + 基线安全扫描（`tools/skill_manager_tool.py`）**：Agent 可自主创建和修改 `~/.hermes/skills/[category/]<skill>/SKILL.md` 及 `references/templates/scripts/assets`；锁文件刻意放在技能目录外的 `.locks/<sha256>.lock`（防删目录时把锁一起 unlink），批量操作按路径排序加锁防死锁；后台复盘强制开启 `_security_scan_skill()` 且支持基线差分（`_introduced_findings`）只拦新增风险。',
-    '**内容寻址审计账本（`skill_ledger.py`）+ 外部插件熔断（`memory_manager.py`）**：每次技能变更（标记 `curator` / `agent` / `user`）都将前后文件清单以 SHA-256 去重 Blob 写入 `.curator_backups/blobs/`（自动排除 `.venv`/`node_modules`/`.git` 防快照爆炸），支持 Fail-Closed 单步回滚；`MemoryManager` 则用两遍学习式脱敏（`_redact_for_provider`）加进程级 `_StuckCallGate`（最多 4 个卡死调用即熔断、每 60s 半开探测、硬顶 16 并发）防止卡死的外置记忆插件耗尽线程池。',
+    '**记忆和技能分家，且对话中途绝不乱改系统提示词**：用户偏好（`MEMORY.md` / `USER.md`）在开聊那一刻就拍成“冻结快照”塞进系统提示词，聊天中途就算 Agent 更新了记忆，也只落盘、不改当前提示词，稳稳保住 Prompt 缓存；后台无人值守复盘时，只许新增、绝不许直接删改旧记忆。',
+    '**允许 Agent 给自己写 `SKILL.md`，但必须带锁、过安检、留后悔药**：并发改技能时，锁文件专门放在技能目录外面防“删目录把锁一起删没了”；后台自动写的技能必须过安全扫描，只拦本次新引入的风险；每次修改都会把前后文件按内容哈希（SHA-256）存进账本，改坏了能一键无损回滚。',
+    '**外部记忆插件防泄密、防拖垮进程，定时空巡检绝不灌垃圾**：发给外部记忆库前会做“两遍脱敏”（连模型自己顺嘴复述出来的密钥也一起抹掉）；插件卡死超 4 次立刻熔断保护线程池；定时巡检如果啥也没发现（`[SILENT]` / 空回复），直接跳过所有记忆写入，绝不把垃圾日志灌进记忆库。',
   ],
   sourceFiles: [
     {
@@ -94,53 +94,52 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 声明式记忆与程序性 Skill 分层：为什么自进化不能混为一谈？',
+      heading: '1. 为什么“记住你是谁”和“记住活怎么干”绝不能写进同一个文件？',
       body: [
-        'Hermes Agent 在源码文档中给自进化划了一道极其清醒的界线：**`MEMORY.md` / `USER.md` 存宽泛的声明式事实**（用户偏好、项目约定），而 **`SKILL.md` 存窄而可复用的程序性知识**（具体某类复杂任务怎么一步步干成）。两者的更新节奏和风控完全不同：',
+        '做自进化 Agent 最容易踩的坑，就是把“用户喜欢深色主题、项目用 pnpm”和“部署 K8s 踩坑的 15 步 SOP”全塞进一个大 `MEMORY.md` 里。用不了两周，系统提示词就膨胀爆炸，缓存全废，后台自动整理还可能顺手把你的核心偏好删没了。',
+        'Hermes 在架构上先把这两类东西彻底拆家：**`MEMORY.md` / `USER.md` 只记宽泛的长期事实（声明式记忆）**，**`SKILL.md` 只记可复用的操作手册（程序性技能）**，并且给声明式记忆上了三道锁（`tools/memory_tool.py`）：',
       ],
       bullets: [
-        '**冻结快照保 Prompt Cache**：`tools/memory_tool.py` 在会话开始时把 `MEMORY.md`（2,200 字上限）和 `USER.md`（1,375 字上限）冻结进 System Prompt，中途修改直接落盘供下次会话生效，绝不中途改写系统前缀破坏缓存。',
-        '**审批防漂移锚定（`_pin_matched_entries`）**：当记忆修改需要人工审批而进入暂存队列时，系统在提交审批那一刻就把 `old_text` 命中的**完整条目原文**钉死在 payload 的 `matched_entry` 里；等人类稍后点同意时，若该条目已被改动则直接拒绝应用，避免按子串重新搜索误伤新条目。',
-        '**无人后台复盘的 Fail-Closed 门禁**：`_background_delete_gate()` 针对无人值守的后台复盘分支（`is_unattended_review()`），放行只增不删的 `add`，但把任何单条或批内的 `patch` / `remove` 拦截暂存等待人工审阅（若连暂存都失败则直接拒写），彻底杜绝后台自省“把人类重要记忆删干净”。',
+        '**开聊拍成冻结快照，绝不中途改系统提示词**：每次会话启动时，系统把 `MEMORY.md`（上限 2,200 字）和 `USER.md`（上限 1,375 字）冻结成一份快照放进系统提示词。聊天中途 Agent 调用增删改记忆，改动会立刻写到磁盘供下次生效，但绝不改动当前这轮的活提示词——稳稳保住大模型的 Prompt Cache。',
+        '**审批前“钉死整条原文”，防止人类点同意时误删错条目**：如果需要人类审批修改某条记忆，系统在发起审批那一刻，就会把命中的那条完整原文钉死在审批单里（`_pin_matched_entries`）。等人类过几小时再点同意时，如果原条目中途被别人改过，系统直接拒绝应用，绝不按关键词重新搜一遍误伤新内容。',
+        '**无人后台复盘“只许增、不许直接删改”**：半夜无人值守的后台复盘任务（`_background_delete_gate`）只放行新增（`add`）；任何修改（`patch`）或删除（`remove`）一律拦截进待审队列等人类拍板，连暂存失败都会直接拒写（Fail-Closed），彻底杜绝 Agent 半夜自省把你的重要记忆删空。',
       ],
     },
     {
-      heading: '2. 让 Agent 安全地给自己写 Skill：排他锁、安全扫描与内容寻址账本',
+      heading: '2. 让 Agent 自己写技能手册，怎么防止改坏、防注入、还能一键后悔？',
       body: [
-        '允许 Agent 自主修改 `SKILL.md` 与辅助脚本最怕三件事：并发改坏文件、引入危险命令/Prompt 注入、以及改坏后无法回退。`tools/skill_manager_tool.py` 与 `skill_ledger.py` 用工业级存储工程思路逐一封堵：',
+        '允许 Agent 自己新建或修补 `~/.hermes/skills/` 里的 `SKILL.md` 和辅助脚本，最怕三件事：并发把文件写烂、偷偷塞进危险命令或提示词注入、改崩了没法回滚。Hermes 用做数据库的思路把这三个洞全堵上了（`skill_manager_tool.py` + `skill_ledger.py`）：',
       ],
       bullets: [
-        '**目录外哈希锁 + 排序批锁**：锁文件放在 `<skills>/.locks/<sha256(basename)>.lock` 而非技能目录内部（防止删/重建技能目录时把锁文件 unlink 掉导致并发穿透）；批量修改通过 `ExitStack` 按锁路径字典序获取，天然无死锁。',
-        '**强制前台/后台安全扫描与基线差分**：`_security_scan_skill()` 对后台复盘写入强制开启，且支持传 `baseline` 计数器走 `_introduced_findings()` 只拦本次新引入的安全告警；扫描器本身异常时 Fail-Closed 直接阻断写入。',
-        '**Git 风格内容寻址审计账本**：`skill_ledger.py` 将每次变更的前后文件存为 SHA-256 去重 Blob（先写 `.tmp-*` 再 `os.replace` 原子落盘），在 `.curator_ledger.jsonl` 追加含 `actor`（`curator`/`agent`/`user`）的审计行，并显式排除 `TRANSIENT_DIRS`（`.venv`、`node_modules`、`__pycache__`、`.git`）防止误把依赖目录塞成 GB 级备份。普通写入审计是遥测不阻断业务，唯独 `rollback_entry` 的安全快照强制 Fail-Closed。',
+        '**把锁放在技能目录外面，按名字排序加锁**：排他锁专门存在 `<skills>/.locks/<sha256>.lock` 里，绝不放在技能目录内部——否则删/重建目录时顺手就把锁文件删了，并发直接穿透；一次改多个技能时按路径字典序加锁，天然不会死锁。',
+        '**后台自动写技能必过安检，且只拦“这次新加的风险”**：安全扫描器（`_security_scan_skill`）对无人后台写入强制开启，而且支持基线差分（`_introduced_findings`），只拦截本次修改新引入的风险，不会因为历史遗留告警把正常修补卡死；扫描器本身报错时直接拒写。',
+        '**自带 Git 风格的 SHA-256 回滚账本**：每次技能变更（标明是谁改的：`curator` / `agent` / `user`）都会把修改前后的文件按内容哈希去重存进 `.curator_backups/blobs/`，并在 `.curator_ledger.jsonl` 里记一笔账；打包快照时自动跳过 `.venv`、`node_modules`、`.git` 防止备份炸盘。普通记账失败不耽误干活，但执行单步回滚（`rollback_entry`）前拍安全快照必须严格成功。',
       ],
     },
     {
-      heading: '3. `MemoryManager`：两遍学习脱敏与防线程耗尽熔断器',
+      heading: '3. 外置记忆插件的两道防线：防泄密、防把宿主进程拖死',
       body: [
-        '`agent/memory_manager.py` 允许在内置记忆之外挂载**至多一个**外部记忆插件（防止工具 Schema 膨胀与双后端冲突），并针对 Python 线程模型做了两项硬核防护：',
+        'Hermes 允许你在内置记忆之外，再挂**最多一个**外部记忆插件（防止工具太多、双后端打架）。但外部服务既可能泄露密钥，又可能网络超时卡死 Python 守护线程（Python 没法强杀卡在 IO 上的线程）。`agent/memory_manager.py` 为此加了两道硬防护：',
       ],
       bullets: [
-        '**两遍学习式出站脱敏（`_redact_for_provider`）**：第一遍递归遍历消息/工具入参调用 `redact_for_egress()`，并提取出所有被脱敏掉的 ≥16 字符 token 记入 `learned` 集合；第二遍再全量扫描，把模型在普通文本里**裸复述**的同一密钥也一并替换为 `[redacted]`（同时跳过 `data:` 内联媒体，且工具参数传 `urls=False` 避免破坏预签名 URL）。',
-        '**进程级 `_StuckCallGate` 熔断器**：因为 Python 无法强杀卡死在网络 IO 上的守护线程，外部记忆服务一旦挂起就会不断钉死线程。Hermes 按 `(hermes_home, provider)` 共享熔断状态：超过 `_BACKGROUND_CALL_STALL_S = 30s` 的在途调用计为卡死，达到 `_MAX_STUCK_CALLS = 4` 即关闸熔断，之后每 `60s` 只放 1 个半开探测请求，且全进程在途硬顶 `_MAX_INFLIGHT_CALLS = 16`。',
+        '**两遍学习式脱敏（`_redact_for_provider`）**：第一遍用常规规则把消息和工具参数里的密钥抹掉，同时悄悄记住所有被抹掉的 ≥16 位密钥；第二遍全量再扫一遍，哪怕模型自己在回复正文里把同一个密钥裸着复述了一遍，也会一并替换成 `[redacted]`（同时跳过内联媒体，不破坏预签名 URL）。',
+        '**进程级线程熔断器（`_StuckCallGate`）**：外部记忆调用超过 30 秒没返回就算“卡死”；同一插件累计卡死 4 次立刻关闸熔断，之后每 60 秒只放 1 个探针请求试探恢复，全进程在途并发硬顶 16 个，绝不让一个挂掉的外置服务把整个 Agent 线程池耗光。',
       ],
     },
     {
-      heading: '4. 2026.12 演进（T-15-E1）：静默巡检记忆门控（6249278）与 v1.0 第三方记忆提供方迁出至 Labs（#159622）',
+      heading: '4. 2026.12 演进：定时空巡检不再灌垃圾记忆，v1.0 把第三方插件迁出核心',
       body: [
-        '在旧版中，定时巡检任务（cron）即便没有任何新发现而以 `[SILENT]`、`NO_REPLY`、空回复或空响应重试耗尽后的兜底解释结束，仍会触发外部记忆提供方的写入钩子，把同一段巡检指令反复塞进记忆库造成噪声污染；此外，随着 v1.0.0 发布，如何界定核心内置记忆与第三方外部记忆插件的维护边界也成为焦点。',
-        '2026-12 上游通过 `6249278`、**Hermes v1.0.0** 与 `#159622` 厘清了这两条边界（源码核验提交 `12be550`）：',
+        '跑久了你会遇到一个很烦的场景：定时巡检任务（cron）每小时跑一次，大部分时候风平浪静，只回一个 `[SILENT]`、`NO_REPLY` 或者空回复；旧版居然也会把这些“啥事没有”的巡检写进记忆库，久而久之把记忆全污染了。此外，随着 v1.0.0 发布，核心内置记忆和第三方记忆插件的维护边界也做了清晰切割（源码核验 `6249278` / `#159622`）：',
       ],
       bullets: [
-        '**静默/空回复/兜底解释判定与三个记忆交接点（`6249278`）：** `MemoryManager` 引入 `self._cron_retention = CronRunRetention()`（见 `tests/agent/test_memory_cron_silent_run.py`），对 `agent_context="cron"` 的定时巡检在**三个记忆交接点**——`sync_turn`（`sync_all`）、`queue_prefetch`（`queue_prefetch_all`）与 `on_session_end`——统一执行门控。当最终回复为 `[SILENT]`（含 `[SILENT] ...`）、`NO_REPLY`、空字符串/纯空白，或仅含 `TurnExplainersMixin._format_turn_completion_explanation("empty_response_exhausted", ...)` 兜底解释时，三个交接点全部跳过、不写入任何记忆。',
-        '**对照有实质回复的 Cron 与普通会话：** 若 cron 产出了实质简报（即便以 `"⚠️ No reply: ..."` 开头但非合成兜底解释），三个交接点仍正常放行；而普通交互会话（`agent_context="primary"`）即使回复 `"[SILENT]"` 也不受该门控限制。需注意：此处判定依据的是**回合最终回复内容**，不等同于外部 IM/通道的真实消息送达回执。',
-        '**v1.0.0 迁移边界：ByteRover / RetainDB 移入 Hermes Labs（`#159622`）：** `plugin-catalog/byterover.yaml` 与 `plugin-catalog/retaindb.yaml` 表明，这两个原内置第三方记忆提供方已迁出核心至 `NousResearch/hermes-labs-plugins`（社区层、实验性质、不再随核心官方维护）。**已有用户**升级时会自动迁移（`"existing users are migrated automatically"`），原有配置与已存记忆数据（如 `$HERMES_HOME/byterover` 知识树或云端同步库）不受破坏；**新用户**则需按需从插件目录自行安装。此举仅将第三方提供方移出核心，**绝不等于移除 Hermes 核心内置记忆**（`MEMORY.md` / `USER.md` / `MemoryManager` 仍在核心完整保留）。',
+        '**定时巡检如果没干货，三个记忆写入入口全跳过（`6249278`）**：新增 `CronRunRetention` 门控，专门盯着 `agent_context="cron"` 的定时任务——只要最终回复是 `[SILENT]`、`NO_REPLY`、空字符串，或者空响应重试耗尽后的兜底解释，那么 `sync_turn`、`queue_prefetch`、`on_session_end` 三个记忆交接点全部跳过不写。如果巡检真的产出了实质简报（哪怕以 `"⚠️ No reply: ..."` 开头但非合成兜底解释），照常放行；普通日常聊天（`primary`）也不受限制。',
+        '**v1.0.0 第三方插件迁入 Labs，但不动核心内置记忆（`#159622`）**：ByteRover 和 RetainDB 这两个原内置第三方记忆提供方，已迁出到社区实验仓库 `NousResearch/hermes-labs-plugins`。**老用户**升级会自动迁移，原有配置和存量记忆完好无损；**新用户**按需自行安装。核心内置的 `MEMORY.md` / `USER.md` / `MemoryManager` 依然完整留在主仓库里。',
       ],
       callout: {
         type: 'warning',
         title: '边界说明',
         content:
-          '静默巡检门控基于 `CronRunRetention` 与 `test_memory_cron_silent_run.py` 源码核验，判断的是“本轮是否产出可交付实质回复”而非消息通道送达回执；v1.0.0 的提供方迁移仅影响 ByteRover/RetainDB 等第三方插件的打包与维护归属，核心声明式记忆与 Skill 自进化机制保持不变。',
+          '定时静默门控判断的是“这一轮模型最终有没有产出实质回复”，不等同于外部 IM 通道的消息送达回执；v1.0.0 迁出的只是 ByteRover/RetainDB 等第三方插件的维护归属，Hermes 核心内置记忆与 Skill 自进化能力不受影响。',
       },
     },
   ],

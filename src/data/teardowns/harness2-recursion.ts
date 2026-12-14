@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: '6868817518876de8fd170c6a8354daca273b6191',
   analyzedDate: '2026.12',
   sortOrder: 20261204,
-  title: 'google-research/harness2 递归自演进框架深拆：三轴解耦、防作弊红线与匿名化选择池',
-  subtitle: '直读 harness2/core/{spec,recursion,proposer,selection}.py：看 Google Research 如何用代码级红线阻止“刷榜作弊”，实现真正可泛化的 Harness 自进化',
+  title: 'Google Research Harness² 怎么让 Agent 自己进化整套工作流，还不靠“偷看考卷”刷榜？',
+  subtitle: '拆解 google-research/harness2：代码级禁词拦截、隔离区改完过三道安检门，以及不告诉名字的匿名盲选池',
   difficulty: '专家',
-  readMinutes: 11,
+  readMinutes: 9,
   oneLiner:
-    'Google Research Harness² 将“递归进化方法（Method）× 底层 Agent 宿主（Substrate：OpenCode/Codex 的 `c1..c8` 可编辑树）× 评测基准（Benchmark）”严格三轴解耦，并通过构造期禁词校验、`RunView` 禁载分数、Grader 泄漏检测与确定性匿名候选池（`A..Z`），在代码层堵死自进化过程向评测器过拟合（Reward Hacking）的所有后门。',
+    '很多“自进化 Agent”实验跑分看着很高，拆开一看其实是在偷看评分标准（Reward Hacking），把考题答案抄进了系统提示词里。Google Research 的 Harness² 直接在代码层面堵死了所有作弊后门：不准提示词里出现“分数/评分标准”这类词、不让改进器看到任何打分结果、改完的配置必须过三道安检，最后还要把多个候选打乱洗牌做成 `A/B/C` 盲选池，只看真实跑出来的成品择优。',
   keyFindings: [
-    '**代码级防刷榜护栏（`spec.py` + `recursion.py`）**：`BenchPrompts.__post_init__` 在构造期强制扫描所有提示词字段，只要出现 `"benchmark"` / `"evaluation"` / `"grader"` / `"rubric"` / `"score"` 立刻抛 `ValueError`；`RunView` 结构体被设计为**永不携带分数**；每次提案提交前 `_accept_tree()` 都会执行 `context.assert_tree_has_no_grader_verdicts(new)` 拦截任何夹带评分信息的进化树。',
-    '**4k Rollouts + 3k Stages 递归调度与隔离采收（`recursion.py` + `proposer.py`）**：并行（`agg1..aggk`）与串行（`c1..ck`）模式统一调度 `4k` 次 rollout 与 `3k` 阶段改进；`Proposer.call()` 将证据拷贝到隔离临时目录运行 `claude_cli` / `opencode`（先 `config.scrub_env()` 脱敏环境变量，再经全局 `BoundedSemaphore` 控并发），销毁临时目录前只采收 `context/harness` 子目录并按输入指纹落盘缓存；非法提案自动带精确报错文本重试 1 次，仍不合规则安全回退至 `fallback` 树。',
-    '**确定性匿名选择池（`selection.py`）**：`selection_pool()` 刻意排除 `base` 基线并只纳入 `k` 个最终候选，再经 `assign_ids()` 用 `sha1(task_id|k|mode)` 做可复现随机洗牌映射成匿名标签 `A, B, C...`，消除位置与命名偏置；对无文件产物的状态型任务（`state_deliverable`），自动降级以完整会话轨迹作为评审证据。',
+    '**把“禁止刷榜”直接写进代码校验**：改进器能看到的提示词里，只要出现 `benchmark / evaluation / grader / rubric / score` 这五个词中的任何一个，程序初始化就会直接报错；运行记录结构体（`RunView`）压根不带分数字段，提交进化方案时还会专门扫描是否夹带了评分结论。',
+    '**在隔离沙箱里改配置，改错了最多给一次带报错重试，不行就回退原版**：每次提改进方案（`Proposer.call`）都在独立的临时目录里跑，先洗掉宿主机敏感环境变量，改完只采收 `context/harness` 目录；三道安检没过就把报错贴回去再给一次机会，还不行就老老实实退回上一个好用的版本。',
+    '**挑最优方案时先踢掉原版、再用固定哈希洗牌盲选**：如果把“原版（`base`）”放进选择池，评审模型经常偷懒直接选原版；所以选择池刻意排除原版，再用任务 ID 的 SHA-1 哈希把候选稳定打乱成匿名标签 `A, B, C...`，强制评审器看**实际跑出来的渲染产物**而不只是扫一眼源码。',
   ],
   sourceFiles: [
     {
@@ -94,25 +94,26 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 三轴解耦与“把防刷榜写进 `__post_init__`”',
+      heading: '1. 把“不准偷看考卷”直接写进程序校验',
       body: [
-        '很多自进化 Agent 实验跑出漂亮分数，最后复盘却发现进化器只是把评测 rubric 抄进了 System Prompt。`harness2/core/spec.py` 直接在类型与构造期把作弊路径封死：',
+        '做自动优化 Prompt 或 Harness 的人，几乎都见过一种尴尬：实验跑分一路狂飙，结果打开进化出来的系统提示词一看，改进器偷偷把评测标准里的打分细则抄进去了，换个真实任务立马露馅。',
+        'Google Research 在 `harness2/core/spec.py` 里把防作弊直接变成了代码硬约束：',
       ],
       bullets: [
-        '**Method × Substrate × Benchmark 三轴分离**：进化方法（`recursion`/`selection`/`library`）只面向 `SubstrateLike.surface()`（暴露可编辑的 `c1..c8` 组件树，适配 OpenCode 或 Codex）和纯值对象 `BenchSpec`，三者互不渗透。',
-        '**禁词硬校验**：`BenchPrompts.__post_init__()` 检查所有注入给改进器的字段，一旦包含 `benchmark`、`evaluation`、`grader`、`rubric`、`score` 五个词之一即刻抛异常，逼迫作者只描述“从业者需要什么工作成果”。',
-        '**防截断幻觉下限（`obs_trunc >= 10_000`）**：`BenchSpec` 强制观测截断阈值不得低于 10,000 字符（默认 50,000），源码注释点破一个实战教训：截断太短会让改进器把“被截断的正常输出”误判成缺陷，进而针对假缺陷乱改 Harness。',
+        '**进化方法 × 底层宿主 × 评测基准三轴拆开**：进化算法（`recursion`/`selection`）不关心底层跑的是 OpenCode 还是 Codex，只通过统一接口去改可编辑的 `c1..c8` Harness 树（指令、技能、钩子、工具脚本），三层互不掺杂。',
+        '**提示词里出现“分数/考题”字眼直接报错**：`BenchPrompts` 在对象初始化（`__post_init__`）时就会扫一遍所有给改进器看的提示词，只要出现 `benchmark`、`evaluation`、`grader`、`rubric`、`score` 这五个词中的任何一个，立刻抛 `ValueError`——逼着你只描述“真实工作需要交付什么”，绝不泄露打分逻辑。',
+        '**观测日志不能截得太短（至少 10,000 字符）**：源码里专门提醒了一个实战血泪教训——如果把运行日志截断得太短，改进器会把“只是被截断了的正常输出”误当成程序 Bug，然后对着假 Bug 乱打补丁，所以硬性要求 `obs_trunc >= 10_000`（默认 50,000）。',
       ],
     },
     {
-      heading: '2. 隔离区提案、三道验收门与匿名化选择池',
+      heading: '2. 隔离沙箱改配置 → 三道安检门 → 匿名盲选池',
       body: [
-        '在 `recursion.py`、`proposer.py` 与 `selection.py` 中，Harness² 把一次完整的“提出改法 → 验收 → 择优沉淀”做成了高度可复现的流水线：',
+        '一次完整的自进化是怎么跑下来的？`proposer.py`、`recursion.py` 和 `selection.py` 把它做成了一条可复现、不怕崩的流水线：',
       ],
       bullets: [
-        '**隔离临时工作区 + 精确采收**：`Proposer.call()` 每次在 `tempfile.mkdtemp` 拷贝 `context_dir`，清洗宿主机环境变量（`scrub_env`），通过 `claude_cli` 或 `opencode` 跑改进会话并只把 `context/harness` 目录采收回缓存，空回复绝不吞错而是抛 `ProposerError`。',
-        '**三道验收门 + 单次带错重试**：`_accept_tree()` 依次运行 `autotrigger`、通用树校验、`adapter.validate_tree` 与 `assert_tree_has_no_grader_verdicts`；若提案被拒，`_run_stage()` 把精确拒绝原因拼进 `# YOUR PREVIOUS ATTEMPT WAS REJECTED` 再给一次机会，仍不合法则标记 `fell_back=True` 回退原树。',
-        '**去偏匿名选择池**：`selection.py` 的 `selection_pool()` 刻意剔除 `base` 基线（杜绝选择器偷懒退回原版），用 `sha1(task_id|k|mode)` 做确定性洗牌把候选映射为 `A, B, C...`，并要求评审器查看**实际运行后的渲染产物**（`RENDERED EVIDENCE`）而不只是静态源码。',
+        '**在隔离临时目录里改，只采收目标目录**：每次发起改进（`Proposer.call`），都会把不含任何分数的运行证据（`RunView`）拷进一个全新的临时目录，洗掉宿主机敏感环境变量（`scrub_env`），再用信号量控住并发去跑 `claude_cli` 或 `opencode`；销毁临时目录前只采收 `context/harness` 目录并按输入指纹缓存。',
+        '**三道安检门，改错了给一次机会，再错就回退**：新改出来的 Harness 树必须依次通过自动触发修复、结构校验和“防夹带评分结论校验（`assert_tree_has_no_grader_verdicts`）”。没通过就把精确报错贴回去再给改进器重做一次；还不行就安全回退到上一个可用版本，绝不让坏配置污染下一轮。',
+        '**踢掉原版、哈希洗牌盲选、只看真成品**：最后从 `k` 个候选里挑赢家时，先刻意把 `base` 原版踢出去（防评审模型偷懒直接选原版），再用 `sha1(task_id|k|mode)` 做可复现随机洗牌，把候选变成匿名的 `A, B, C...`，并且把**实际运行渲染出来的产物**（无文件产物的状态型任务则用完整轨迹）摆给评审器看，彻底消除位置偏置和“只看代码瞎猜”的毛病。',
       ],
     },
   ],

@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: '830027f1d03d0bd3c107395f21b0f25a3a7253ed',
   analyzedDate: '2026.12',
   sortOrder: 20261204,
-  title: 'bytedance/deer-flow 长程 SuperAgent Subagent 深拆：抗压缩证据保留、DAG 批依赖与封顶状态契约',
-  subtitle: '直读 backend/packages/harness/deerflow/subagents/*：看字节如何为长程多 Agent 协作构建“可验收证据链 + 有向无环批调度 + 准入与生命周期栅栏”',
+  title: '字节 Deer-Flow 2.0 怎么让长程子代理干活可验收、半成品不作废、超窗不断链？',
+  subtitle: '拆解 bytedance/deer-flow：不怕上下文压缩的流式执行证据、一次派发 DAG 批任务、沙箱清理栅栏与超窗/断点/账本防呆设计',
   difficulty: '专家',
-  readMinutes: 10,
+  readMinutes: 11,
   oneLiner:
-    '字节跳动 Deer-Flow 2.0 将子代理委派打磨成面向长程复杂任务的生产级执行引擎：通过按流式分块累积 `bash_executions` 与 `tool_receipts` 让验收证据免疫中途摘要压缩，用 `stop_reason` 区分“干净完成”与“触顶截断但有可用产物”，并以 `TopologicalSorter` DAG 批依赖、`execution_done_event` 清理栅栏和独立沙箱租约实现高可靠多 Agent 批处理。',
+    '派一个子代理跑 30 步复杂任务，最怕三件事：它最后嘴上说“测试全过了”其实在胡扯；跑了一半撞到步数上限结果前面的心血全作废；或者超窗、断点恢复、并发批处理时把沙箱和账本搞乱。字节 Deer-Flow 2.0 给子代理配齐了“流式硬证据验收 + 半成品接力契约 + DAG 批依赖 + 沙箱清理栅栏”，把长程多 Agent 协作打磨成了真正的生产流水线。',
   keyFindings: [
-    '**抗压缩的流式验收证据累积（`executor.py`, RFC `#4651`）**：`SubagentResult` 在子代理运行期间逐个流式 chunk 累积 `bash_executions`（按结果消息 ID 归并，携带退出 `status_marker` 与沙箱 `shell_persistent` 标志）与 `tool_receipts`——即便子代理因长程运行触发了中途摘要压缩把早期消息折叠掉，父代理验收 `tests_passed:<command>` 所需的真实执行证据也绝不会丢失，且 `shell_persistent` 无法识别时匹配器 Fail-Closed。',
-    '**`stop_reason` 与终态解耦（`#3875`）**：当子代理撞到护栏上限（`token_capped` / `turn_capped` / `loop_capped`）提前结束时，若已产出可用部分结果，`status` 仍为 `COMPLETED`（保留 `result`）同时在 `stop_reason` 标明封顶原因；无可用输出才置 `FAILED`。让主代理能精确区分“真正做完”与“额度用尽但半成品可继续接力”。',
-    '**DAG 批依赖与生命周期清理栅栏（`batch_dependencies.py` + `executor.py`）**：原生子代理批任务支持通过 `depends_on` 声明子任务间依赖，由标准库 `graphlib.TopologicalSorter` 强校验唯一键、合法引用与无环拓扑；每个子代理配有 `execution_done_event` 内部生命周期栅栏，确保在流关闭、沙箱释放、扩展通知与容量配额归还全部落定后才放行清理，即便 `TIMED_OUT` 提前对外发布也能防止资源泄漏。',
+    '**不听子代理口头汇报，外层流式实时记下“跑过什么命令、退出码是多少”**：哪怕子代理跑了 30 步触发上下文压缩把早期记录压没了，外层收集的 `bash_executions` 和 `tool_receipts` 硬证据依然完整保留，主代理照着硬证据验收测试，杜绝模型胡说八道。',
+    '**额度用尽但有半成品，照样标“完成”并注明封顶原因；多任务支持 DAG 一次派发**：撞到 Token/步数上限（`stop_reason`）时，有可用产出就不算失败，主代理能接着往下接力；多个子任务有先后依赖时，直接用 `depends_on` 一次性声明并自动判环，不用主代理来回轮询；哪怕任务超时，底层清理栅栏（`execution_done_event`）也会等沙箱和流彻底关干净再放手。',
+    '**2026.12 连续补齐四道工程防呆**：异步批处理与断点恢复复用父沙箱 Skill 视图时，必须核对精确版本 pin 不匹配就隔离；自动摘要失败后只裁剪“发出去的请求副本”且去掉旧链 ID 防止服务端引用已裁掉的历史；子任务账本按实际模型入父账，缺失用量绝不编造 Token。',
   ],
   sourceFiles: [
     {
@@ -94,62 +94,52 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 抗压缩证据链：用运行期流式收据替代“听子代理口头汇报”',
+      heading: '1. 不听子代理“口头汇报”：流式外层记死硬证据，压缩也抹不掉',
       body: [
-        '在长程多 Agent 协作里，主代理最常踩的坑是轻信子代理一句“所有测试已通过”。如果子代理运行了 30 步并在第 20 步触发了上下文压缩，连子代理自己都可能记混测试结果。',
-        '`backend/packages/harness/deerflow/subagents/executor.py` 在 `SubagentResult` 中引入了两套硬证据结构（RFC `#4651`）：',
+        '派子代理去改代码、跑测试，主代理最容易被坑的一点就是轻信它最后那句“所有测试已通过”。子代理跑了 30 步、中间还压缩过一次上下文，连它自己都可能记混测试到底过没过。',
+        'Deer-Flow 在 `executor.py` 里给结果对象加了两套外层硬证据（RFC `#4651`）：',
       ],
       bullets: [
-        '**流式逐块累积 `bash_executions`**：在子代理流式输出每个 chunk 时实时抽取 bash 类工具执行记录（按结果消息 ID 去重合并），同时记录退出码标记 `status_marker` 与沙箱 `shell_persistent` 标志。因为是在流式外层累积，子代理内部的上下文摘要压缩绝不会擦除已观测到的测试证据，主代理可直接核验 `tests_passed:<command>` 验收叶节点。',
-        '**独立 `tool_receipts` 收据**：精确区分 `None`（流开始前取消、未开启或采集失败）与 `[]`（成功运行且确实零工具调用），避免把“采集故障”与“真的没调工具”混为一谈。',
-        '**双 ID 隔离防碰撞**：服务端生成的 `task_id` 与模型 Provider 返回的 `external_task_id` 严格分栏，注释明确提醒“不同父回合里 Provider 的 `tool_call_id` 可能重复”，防止主键碰撞覆盖执行记录。',
+        '**边流式输出边记 `bash_executions`，压缩也抹不掉**：每当子代理跑了一条 shell 命令，外层执行器立刻把命令、退出状态标记（`status_marker`）和沙箱会话标志（`shell_persistent`）收进 `SubagentResult`。就算子代理内部触发上下文压缩把早期对话折叠了，主代理照样能拿这套硬证据去核对 `tests_passed:<command>`；如果连沙箱会话标志都辨识不清，验收器直接判不通过（Fail-Closed）。',
+        '**把“采集失败”和“真的没调工具”分清楚**：`tool_receipts` 为 `None` 表示取消或采集异常，`[]` 才表示正常运行且确实没调工具，绝不混为一谈。',
+        '**服务端 ID 与外部 ID 分开存**：注释特意提醒，模型厂商在不同父回合里给的 `tool_call_id` 可能会撞车，所以必须把服务端生成的 `task_id` 和 `external_task_id` 分栏存放，防覆盖。',
       ],
     },
     {
-      heading: '2. 护栏封顶语义、DAG 批调度与资源回收栅栏',
+      heading: '2. 撞上限的半成品能接力、多任务一键 DAG、超时也不漏沙箱',
       body: [
-        '长程子代理的另一个难点是超时、额度封顶与批量并发下的资源管理。Deer-Flow 给出了非常干净的状态机切分：',
+        '长程子代理跑久了，撞额度、超时、多任务先后依赖都是家常便饭。Deer-Flow 用三套干净的机制把这些边角全接住了：',
       ],
       bullets: [
-        '**`stop_reason` 与终态解耦**：撞到 `token_capped`、`turn_capped` 或 `loop_capped` 护栏时，如果子代理已经产出可用阶段结果，`status` 记为 `COMPLETED` 并保住 `result`，同时把封顶原因写在 `stop_reason` 里，方便主代理决定直接采纳还是续派下一棒；无可用结果才置 `FAILED`。',
-        '**DAG 原生批处理（`batch_dependencies.py`）**：允许主代理在一次批派发中通过 `depends_on` 声明子任务先后依赖，先用 `graphlib.TopologicalSorter` 校验唯一键与无环图再调度，省去主代理反复轮询串联多阶段子任务的 Token 开销。',
-        '**`execution_done_event` 生命周期栅栏**：即使配置超时提前对外发布了 `TIMED_OUT`，内部的 `execution_done_event` 也必须等到流关闭（超 10 秒记慢告警）、沙箱租约释放、扩展回调（3 秒超时）与并发配额归还全部完成后才打开，杜绝僵尸沙箱泄漏。',
+        '**额度撞顶不等于白干（`stop_reason` 与终态解耦）**：子代理撞到 Token 上限（`token_capped`）、轮次上限（`turn_capped`）或死循环上限（`loop_capped`）提前停下时，只要手里已经有可用阶段结果，状态仍标 `COMPLETED` 并保住产物，只是在 `stop_reason` 写明“为什么停的”，方便主代理接着派下一棒；啥都没产出来才标 `FAILED`。',
+        '**一次派发带先后依赖的批任务（DAG）**：主代理可以在一次批处理里直接用 `depends_on` 写清“任务 B 等任务 A 完再跑”，入队前用标准库 `TopologicalSorter` 检查重复键和环路，省掉主代理反复轮询串联的 Token 浪费。',
+        '**用清理栅栏（`execution_done_event`）兜底回收资源**：哪怕任务超时已经先对外报了 `TIMED_OUT`，内部清理栅栏依然会等到流关干净、沙箱释放、扩展通知发完、并发配额归还之后才真正打开，彻底杜绝僵尸沙箱泄漏。',
       ],
     },
     {
-      heading: '4. 2026.12 演进（T-18-E1）：异步批处理的 Skill 视图版本固定与 `ThreadSkillViewPin` 租约（#8938）',
+      heading: '3. 2026.12 演进：批处理与断点恢复怎么安全共享父沙箱的 Skill 视图？',
       body: [
-        '在 `#8760` 引入独立 Skill 视图后，持久异步批处理 Worker（`batch_task`）在构造 `SubagentExecutor` 时没有继承主代理（Lead）的沙箱 Skill 视图，导致每个声明了 Skill 的子任务都尝试新建独立视图；在不支持线程数据挂载的沙箱提供方（如 `OpenSandboxProvider`）上，子任务首次调用沙箱工具即以 `"cannot share the thread workspace"` 失败。',
-        '2026-12 上游合入 `#8938`（提交 `79448fc`）后，批处理任务通过 **Skill 视图版本固定（`ThreadSkillViewPin`）** 实现了受控的父子共享与安全降级：',
+        '主代理和子任务如果想共享同一个沙箱里的 Skill 视图，很容易出两个并发坑：要么父任务一结束就把视图拆了，害得异步批处理子任务半路报错；要么从断点恢复时，父沙箱里的 Skill 早就悄悄变了版本，子代理还傻傻复用旧视图。2026-12 上游通过 `#8938`（异步批处理）和 `#9020`（断点恢复）把这两条路径分别锁死了：',
       ],
       bullets: [
-        '**何时固定 Skill 视图版本：** 主代理提交 `batch_task` 时即将当前的沙箱 Skill 视图及精确的线程视图版本（thread view revision）写入执行规格（execution spec），并由公共 `skill_view` 模块统一供中间件与 Worker 读取，确保两者对 Skill 列表的判定口径一致。',
-        '**父任务结束后仍可安全共享（直到清理栅栏打开）：** 子任务只有在成功持有对应精确视图版本的 `ThreadSkillViewPin` 时，才以 `parent_sandbox_skills` 共享主代理沙箱；即使主任务已结束或子任务触发硬超时提前发布终态，Worker 的 `finally` 与 detached release 路径也不再凭终态立即撤 pin，而是将 pin 移交给等待 `result.execution_done_event` 清理栅栏的 waiter（按 Worker 生命周期节拍轮询，每租期至少 3 次并按剩余时间封顶休眠，超出一整个租期则自然过期），避免流与沙箱还在拆卸时视图已被重建。',
-        '**防陈旧续租与启动前复检：** `ThreadSkillViewPin.refresh()` 在锁内先检查是否已过期再写续约，杜绝卡顿心跳复活已失效 pin（失效即走 pin-loss 取消路径）；Worker 在启动前最后一次租约续期后还会**无 `await` 间隙地复检 pin 活性**，若已失效则自动退回隔离路径并在后台释放旧 pin。',
-        '**提供方覆盖边界（OpenSandbox vs 其他提供方）：** 只有支持保留线程 Skill 视图版本的提供方（目前源码明确覆盖 **OpenSandbox**）才能走共享视图路径；其他未覆盖保留视图能力的提供方，或当线程 Skill 投影已发生变化/pin 失效时，子任务仍保持原有隔离执行路径，不强行共享。',
+        '**异步批处理：提交时钉死版本，靠 `ThreadSkillViewPin` 撑到清理栅栏打开（`#8938`）**：主代理提交 `batch_task` 时就把当时的 Skill 视图和精确版本号写进规格；在支持保留视图的提供方（目前源码明确覆盖 **OpenSandbox**）上，子任务拿到对应版本的 pin 才共享父沙箱。即便主任务已结束或子任务超时，pin 也会交给清理栅栏（`execution_done_event`）守到拆卸彻底结束再释放（超时则按 TTL 自然过期），且启动前会无 `await` 间隙复检 pin 活性，失效或遇到未覆盖提供方一律自动退回隔离路径。',
+        '**断点恢复：名字和版本都对得上才复用，差一点就隔离（`#9020`）**：检查点恢复时，`sandbox/middleware.py` 会把父视图的 Skill 名称和投影版本（projection revision）成对存进私有通道。恢复后 `task_tool.py` 必须核验并 pin 住同版本：**同名且同版本才允许复用父沙箱**；只要版本变了、缺失、提供方无法确认或 pin 失败，一律 **Fail-Closed 隔离运行**。',
       ],
-      callout: {
-        type: 'insight',
-        title: '边界说明',
-        content:
-          '上述机制基于上游提交 `79448fc`（`#8938`）源码与提交记录核验：视图共享依赖精确版本 pin 与支持该能力的沙箱提供方（OpenSandbox），其他提供方不作泛化承诺；若清理耗时超过单次租期，pin 会按 TTL 过期而非无限占住线程视图。',
-      },
     },
     {
-      heading: '5. 2026.12 演进（T-18-E2 / T-18-E3 / T-18-E4）：超窗请求裁剪与 Responses 重放、断点恢复视图校验与子任务用量入账',
+      heading: '4. 2026.12 演进：摘要失败后的超窗兜底与子任务账本归集',
       body: [
-        '2026-12-10 至 12-13 上游连续合入了三组关键稳健性演进，分别补齐了“自动摘要失败后的模型请求边界”、“断点恢复后的子 Agent 视图隔离”以及“子任务 Token 缺失时的父账本归集”：',
+        '同样在 2026-12，上游还补齐了长对话最容易踩的两个坑——自动摘要失败导致请求超窗，以及子任务跑完后父账本 Token 漏记或乱编（源码核验 `#9102`/`#9236`/`#9235`）：',
       ],
       bullets: [
-        '**T-18-E2 · 自动摘要失败后的出站裁剪与 Responses 链重放（`#9102` `d127ddb7` + `#9236` `2d7d8f24`）：** 自动摘要跳过或失败时，持久历史保持不变；`ContextBudgetMiddleware` 与 `LLMErrorHandlingMiddleware` 只在出站请求副本上经 `context_window.py::trim_messages_to_budget()` 按 `context_window`（扣除系统提示、输出上限与框架开销）保住系统提示、当前轮次与工具配对，先摘要化旧工具输出再删最旧轮次。服务端仍报上下文溢出时识别溢出码后仅裁剪**重试一次**，再次失败即退出；普通 400 不触发此分支，重试前后持久历史与检查点一致。`#9236` 进一步在裁剪后的出站副本上调用 `without_response_chain_id(message)` 清除链式响应 ID——因此**未裁剪对照组可沿用 `previous_response_id`**，而**预算主动裁剪和超窗重试均省略该字段**，确保最终序列化的 Responses 请求 `input` 携带保留历史与当前问题而不含已裁内容，原检查点与存储响应 ID 均保持不变。',
-        '**T-18-E3 · 断点恢复后子 Agent 复用父 Skill 视图的版本校验（`#9020`，固定提交 `0e4afd8b`）：** 区别于 `E1`（`#8938`）的异步批处理视图固定，本演进针对的是检查点断点恢复（含从待执行工具节点恢复）场景。`sandbox/middleware.py` 与 `skill_view.py` 将父视图的 Skill 名称与投影版本（projection revision）成对持久化在同一私有通道中（仅当存在版本或需清除旧值时写出该键，不破坏旧消费者结构）。恢复后 `task_tool.py` 必须通过现有 pin 机制核验并持有该版本（且运行期续租、直到 teardown 释放）：**同名且同版本才允许复用父沙箱**；同名但版本已变更、版本缺失、提供方无法确认或 pin 失败一律 **Fail-Closed 隔离运行**。',
-        '**T-18-E4 · 子任务模型调用入父 RunJournal 账本（`#9235`，固定提交 `d34d8618`）：** `subagents/token_collector.py::SubagentTokenCollector` 将记录改为按 `source_run_id` 索引并标记 `count_call: 1`，按响应实际 `model_name` 归桶：进度快照调用 `snapshot_records(include_pending=False)` **不提前结算待定项**（允许后续回调补报实测用量覆盖缺省记录；正数用量 > 明确报告零 > 缺失用量）；任务终态快照（含完成、取消、超时）若仍缺用量，计一次调用并递增该模型的 `missing_usage_calls`（不编造 Token、费用保持未知，且不混入 task/batch 的 Token 汇总）；明确报告零则计一次调用且不标缺失；重复终态回报按 `source_run_id` 去重不双计。此机制仅验证本地 RunJournal 归集，不推断服务商账单。',
+        '**自动摘要失败时只裁“出站副本”，且去掉旧链 ID 防止引错历史（`#9102` + `#9236`）**：摘要失败不会动你的持久历史，中间件只把要发给模型的请求副本按窗口预算裁剪（保住系统提示、当前轮次和工具配对，先压缩旧工具输出再删最旧轮次）。如果服务端仍报超窗，识别溢出码后最多裁剪**重试一次**（普通 400 不触发）。关键细节在于 `#9236`：只要请求被裁过，就必须清除 `previous_response_id`——未裁剪的正常请求照常续链，裁过的请求省略该字段并重放保留历史，防止服务端把已经裁掉的历史又扯回来。',
+        '**子任务调用如实入父 `RunJournal` 账本，缺用量绝不瞎编（`#9235`）**：`SubagentTokenCollector` 按 `source_run_id` 和实际响应的 `model_name` 归桶。运行中的进度快照不提前结算待定项（允许迟到的实测用量覆盖缺省记录）；如果任务结束时依然拿不到用量，只记一次调用并递增 `missing_usage_calls`，**绝不编造 Token 数**、费用保持未知；如果接口明确报了 `0`，记一次调用且不标缺失；重复终态回报按 `source_run_id` 去重不双计。',
       ],
       callout: {
         type: 'warning',
         title: '核验范围说明',
         content:
-          '上述 E2/E3/E4 结论均基于对应固定提交（`d127ddb7`、`2d7d8f24`、`0e4afd8b`、`d34d8618`）的源码、文档与单测静态核验，上游合入不等同于已随正式版本发布，亦未打线上 API。',
+          '上述 2026.12 演进结论均基于对应固定提交（`79448fc`、`d127ddb7`、`2d7d8f24`、`0e4afd8b`、`d34d8618`）的源码与单测静态核验：账本机制仅验证本地 `RunJournal` 归集而非服务商账单，上游合入也不等同于已随正式版发布。',
       },
     },
   ],

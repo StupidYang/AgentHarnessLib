@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: '46f5dca7a0847be965bee988b4efa3ca14cedb3b',
   analyzedDate: '2026.12',
   sortOrder: 20261204,
-  title: 'oraios/serena 符号级代码检索与原子重构 MCP 深拆：Name-Path 寻址、诊断闭环与 SolidLSP 缓冲区同步',
-  subtitle: '直读 src/serena/tools/symbol_tools.py 与 src/solidlsp/ls.py：看 Serena 如何用真实语言服务器替代脆弱的正则搜索和行号替换',
+  title: 'Serena 怎么给编码 Agent 装上 IDE 级的“语义手术刀”，告别狂读大文件和瞎改行号？',
+  subtitle: '拆解 oraios/serena：先看目录骨架再精准切单个函数、改完当场回传编译报错，以及严格递增版本号的 LSP 同步',
   difficulty: '进阶',
-  readMinutes: 10,
+  readMinutes: 9,
   oneLiner:
-    'Serena 封装了跨语言 `SolidLanguageServer`（SolidLSP）并将其暴露为一套高信噪比的符号级 MCP 工具集：用文件内符号树路径 `name_path`（含重载下标 `[i]`）取代脆弱行号定位，用 `EditingToolWithDiagnostics` 在每次符号级编辑后自动回传按符号分组的编译器诊断，并用 `LSPFileBuffer` 严格递增文档版本号保证 `rust-analyzer` / `pyright` 等严格语言服务器诊断不串味。',
+    '很多编码 Agent 干活像拿水果刀砍大树：先用 `grep` 搜一通，再把几千行文件整篇读进上下文，改代码还得数行号。Serena 把真正的语言服务器（LSP）封装成 MCP 工具：让模型先花很少 Token 看文件里有哪些类和方法，再按 `MyClass/my_method` 路径精准切出单个函数修改，改完同一轮就把编译器报错直接塞回结果里。',
   keyFindings: [
-    '**符号树 `name_path` 寻址协议（`symbol_tools.py`）**：将文件内 AST/LSP 符号抽象为统一路径（如 `MyClass/my_method[0]`），支持简单名、相对后缀与 `/绝对路径` 三种匹配模式；先调 `GetSymbolsOverviewTool`（Java/Kotlin 默认 `depth=1`，其他语言 `depth=0`）只花极少 Token 看清骨架，再按需用 `FindSymbolTool(include_body=True)` 精确拉取单个函数体，避免整文件吞吐浪费上下文。',
-    '**引用图 + 原子安全重构 + 诊断上下文闭环**：除 `FindReferencingSymbolsTool` / `FindImplementationsTool` / `FindDeclarationTool` 外，提供 `ReplaceSymbolBodyTool`、`InsertAfterSymbolTool`、`InsertBeforeSymbolTool`、`RenameSymbolTool`（全库 LSP 重命名）和 `SafeDeleteSymbol`（存在任何引用时拒绝删除并返回引用清单）；所有符号编辑工具均继承 `EditingToolWithDiagnostics`，在 `with self.diagnostics_context(relative_path):` 内自动采集并格式化最新类型/语法诊断，且 `GetDiagnosticsForSymbolTool` 支持 `check_symbol_references=True` 联动检查所有调用方是否被改坏。',
-    '**`LSPFileBuffer` 严格版本递增与 `mtime` 缓存失效（`solidlsp/ls.py`）**：当磁盘文件被外部工具或编辑器修改导致 `mtime` 变化时，`LSPFileBuffer._open_in_ls()` 自动递增 `VersionedTextDocumentIdentifier.version` 并发送 `didChange` 通知，防止 `rust-analyzer`、`pyright` 等按版本号索引诊断结果的严格语言服务器返回过期报错。',
+    '**两步精读代替整文件吞吐，按符号路径精准定位**：先调概览工具看清文件骨架，再按 `Class/method[0]` 路径只拉取目标函数体；跨文件找调用方、找接口实现、全库安全重命名都走编译器级类型系统，删除前只要还有地方引用就直接拦下。',
+    '**改完代码当场回传编译报错，不用多跑一轮检查**：所有符号编辑工具都包在诊断上下文里，改完立刻把最新类型/语法错误按文件和符号分组附在返回结果里，甚至能顺手联动检查所有调用方有没有被你改崩。',
+    '**底层 LSP 同步守住两条硬细节**：磁盘文件被外部改过时，同步给 `rust-analyzer` / `pyright` 的文档版本号必须严格 `+1`，否则新旧报错会串味；2026.12 新增了“查类/接口实现为空时自动降级查子类”的贴心兜底，但严格不污染正常结果、也不把方法查空混为一谈。',
   ],
   sourceFiles: [
     {
@@ -89,42 +89,41 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 符号树 `name_path`：如何把整文件读取压成精准手术刀？',
+      heading: '1. 先看骨架再切函数体：告别“动不动读几千行大文件”',
       body: [
-        '大多数编码 Agent 仍然依赖 `grep` + `read_file(1..500)` + 文本 patch，一旦遇到几千行的大文件或跨文件重命名，既狂烧 Token 又容易改错缩进和同名符号。`src/serena/tools/symbol_tools.py` 把语言服务器的 `DocumentSymbol` 树包装成了模型极其友好的 `name_path` 协议：',
+        '大部分编码 Agent 读代码还是老三样：`grep` 搜关键词 → 一口气读几百上千行 → 按行号打文本补丁。遇到大文件或者跨文件重命名，既狂烧 Token，又动不动改错缩进和同名方法。',
+        'Serena 在 `symbol_tools.py` 里把语言服务器的符号树包装成了一套对大模型极其友好的 `name_path` 寻址协议：',
       ],
       bullets: [
-        '**两步渐进加载**：模型先调 `GetSymbolsOverviewTool` 按类型分组查看文件顶层符号（自动为 Java/Kotlin 设 `depth=1` 展开类方法，其他语言 `depth=0`），再用 `FindSymbolTool` 按简单名、`Class/method` 后缀或 `/Class/method[0]` 绝对路径+重载下标精确拉取目标 `include_body=True`，默认不读整文件。',
-        '**语义级跨文件导航**：通过 `FindReferencingSymbolsTool`、`FindImplementationsTool` 与 `FindDeclarationTool`（单捕获组正则定位调用点再走 LSP 跳定义），直接沿编译器级类型系统追踪调用链与接口实现，彻底摆脱同名字符串误匹配。',
-        '**全库安全重构与防误删**：`RenameSymbolTool` 直接调用 LSP `textDocument/rename` 跨全仓库同步改名；`SafeDeleteSymbol` 在删除前检查引用图，只要还存在引用就拒绝删除并把引用列表回传给模型。',
+        '**两步渐进读代码**：模型先调 `GetSymbolsOverviewTool` 花极少 Token 扫一眼文件里有哪些顶层类和函数（Java/Kotlin 自动展开一层类方法），再用 `FindSymbolTool` 按 `Class/method` 或带重载下标的 `/Class/method[0]` 路径只拉取目标函数体（`include_body=True`），默认绝不整文件吞吐。',
+        '**走编译器类型系统找调用方，而不是搜同名字符串**：找引用、找接口实现、跳定义全部走底层 LSP；全库改名直接调 LSP `rename`；删除符号前（`SafeDeleteSymbol`）只要还有任何地方引用它，直接拒绝删除并把引用清单甩回给模型。',
       ],
     },
     {
-      heading: '2. 编辑即诊断闭环与 `LSPFileBuffer` 版本同步铁律',
+      heading: '2. 改完当场回传编译报错，以及 LSP 同步里一个极易踩坑的细节',
       body: [
-        'Serena 在工程落地上的两个细节让它比普通 LSP 封装稳定得多：',
+        '光能按符号改代码还不够，Serena 在工程落地上做对了两个让它稳如老狗的细节（`tools_base.py` + `solidlsp/ls.py`）：',
       ],
       bullets: [
-        '**`EditingToolWithDiagnostics` 零额外轮次反馈**：`ReplaceSymbolBodyTool`、`InsertAfterSymbolTool`、`InsertBeforeSymbolTool` 全部包裹在 `with self.diagnostics_context(relative_path):` 中，改完立刻把最新诊断按 `relative_path -> severity -> name_path` 归类附回工具结果；配合 `GetDiagnosticsForSymbolTool(check_symbol_references=True)`，改完函数签名后可直接联动检查所有调用方有没有类型报错。',
-        '**`LSPFileBuffer` 单调递增 `version`**：`src/solidlsp/ls.py` 维护打开文件的 `mtime` 与 `version`。当检测到文件在磁盘上被改动时，`_open_in_ls()` 不仅重读内容，还严格执行 `self.version += 1` 再发 `didChange`——注释明确指出，`rust-analyzer` 和 `pyright` 等语言服务器以 `VersionedTextDocumentIdentifier.version` 区分新旧诊断，若复用旧版本号会让新旧报错混在一起。',
+        '**编辑即诊断，省掉一整轮“再跑检查”**：所有替换、插入工具都包在 `diagnostics_context` 里，改完代码的同一轮就顺手收集最新编译/类型错误，按“文件 → 严重级别 → 符号路径”整理好附在结果里；还能顺便开启 `check_symbol_references=True`，改完函数签名后立刻检查所有调用方有没有报错。',
+        '**外部改了文件，`version` 必须严格 `+1`**：`LSPFileBuffer` 盯着每个打开文件的修改时间（`mtime`）。一旦文件在磁盘上被别的工具改过，同步给语言服务器时不仅重读内容，还严格执行 `version += 1` 再发 `didChange`——因为 `rust-analyzer` 和 `pyright` 靠版本号区分新旧文本，偷懒复用旧版本号会让新旧报错混成一团。',
       ],
     },
     {
-      heading: '4. 2026.12 演进（T-20-E1）：`find_implementations` 查空时的类型层级降级与边界（#2023）',
+      heading: '3. 2026.12 演进：查类/接口实现为空时，怎么精准降级查子类？',
       body: [
-        '此前版本中，针对 Python 的 `pyright` / `pyrefly` 等语言服务器调用 `find_implementations` 查询某个抽象基类或接口本身时，因为这些 LSP 服务器的 `textDocument/implementation` 只回答“方法覆写”而不回答“类的子类”，工具往往直接返回空列表 `[]`，迫使 Agent 退回全文 grep。',
-        '2026-12 上游合入 `#2023`（固定提交 `4484201f`）后，SolidLSP 新增 `textDocument/prepareTypeHierarchy` + `typeHierarchy/subtypes|supertypes` 支持（同步暴露可选工具 `FindTypeHierarchyTool`），并在 `src/serena/symbol.py` 中为实现查询建立了严格受控的降级路径：',
+        '以前用 `pyright` / `pyrefly` 对一个抽象基类或接口调用 `find_implementations`，经常直接返回空列表 `[]`——因为这些语言服务器的 `implementation` 请求只认“方法覆写”，不认“类的子类”，逼得 Agent 只能退回去全文 grep。2026-12 上游合入 `#2023`（固定提交 `4484201f`）补上了 LSP 类型层级（Type Hierarchy）支持，但降级规则定得非常克制：',
       ],
       bullets: [
-        '**何时降级、何时不降级：** 仅在按名称查询实现（`find_implementing_symbols()`）且普通 `find_implementing_symbols_by_location()` 返回为空、并且目标符号种类满足 `symbol.symbol_kind in (SymbolKind.Class, SymbolKind.Interface)` 时，才降级调用 `find_subtype_symbols_by_location()` 查子类。如果普通实现结果**非空**则原样返回绝不混入；如果是**方法**查空，或者调用方直接走**按位置查询** `find_implementing_symbols_by_location()`，均**不走**该类型层级降级。',
-        '**区分三类空结果与间接子类差异：** ① 若底层语言服务器不支持 `typeHierarchyProvider`（如 `typescript-language-server 5.1.3` 抛出 `MethodNotFound`），SolidLSP 静默返回空列表而非报错；② 项目范围过滤使用 `Path.is_relative_to()` 跳过仓外类型（如 `typeshed` / 标准库，且修复了 Windows 跨盘符下 `os.path.commonpath` 抛 `ValueError` 的隐患），因此仓外子类不会出现在结果里；③ 按 LSP 规范 `subtypes` 应返回直接子类，但部分服务器（如 `pyrefly`）也会包含**间接子类**，调用方不能假设返回结果必然只有一层继承。',
-        '**合成候选警示（命中类型 ≠ 工作流已启用）：** 即使接口 `IHandler` 下通过类型层级查到两个实现类 `ProdHandler` 与 `LegacyStubHandler`，类型继承命中只说明代码里定义了该子类，绝不等于当前业务工作流实际注册或调用了它——仍需配合引用查询核对工厂注册表或调用点。',
+        '**只在该降级时才降级，绝不乱混结果**：只有“按名称查实现（`find_implementing_symbols`）”返回空、且目标是 `Class` 或 `Interface` 时，才会降级查子类（`subtypes`）。如果原本就查到了实现，原样返回绝不混入；如果是**方法**查空，或者调用方直接走**按位置查询**，统统不走降级。',
+        '**分清三种“空结果”与继承层数差异**：底层语言服务器不支持类型层级时静默返空不报错；仓外标准库/第三方类型用 `Path.is_relative_to()` 过滤掉（还顺手修了 Windows 跨盘符报错）；部分服务器（如 `pyrefly`）会连同**间接子类**一起返回，不能假设只有一层继承。',
+        '**查到子类 ≠ 线上真的启用了它**：就算给接口 `IHandler` 查出了 `ProdHandler` 和 `LegacyStubHandler` 两个子类，也只说明代码里有定义，不代表业务工作流里真的注册或调用了它——还得顺手查一下引用或工厂注册表。',
       ],
       callout: {
         type: 'insight',
         title: '核验范围说明',
         content:
-          '上述逻辑基于 `#2023`（`4484201f`）中 `src/serena/symbol.py`、`src/serena/tools/symbol_tools.py`、`src/solidlsp/ls.py` 与 `test/serena/test_type_hierarchy.py` 源码核验，上游合入不等同于已发布到稳定版本。',
+          '上述逻辑基于 `#2023`（`4484201f`）源码与单测静态核验，上游合入不等同于已发布到稳定版本。',
       },
     },
   ],

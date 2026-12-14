@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: '3e13d0fb41f0aff87d98c6ca0752fea7ef736499',
   analyzedDate: '2026.12',
   sortOrder: 20261204,
-  title: 'openclaw/openclaw 多通道会话隔离与零导入插件控制面深拆',
-  subtitle: '直读 src/routing/resolve-route.ts、session-key.ts 与 src/plugins/activation-planner.ts：看 OpenClaw 如何支撑多通道 Agent 路由与百万行级懒加载插件生态',
+  title: 'OpenClaw 怎么同时接几十个聊天通道和上百个插件，还不会串台或启动卡死？',
+  subtitle: '拆解 openclaw/openclaw：只读清单不导代码的懒加载规划器、7 级通道路由表，以及宁可报错也绝不串台的会话键校验',
   difficulty: '专家',
-  readMinutes: 10,
+  readMinutes: 9,
   oneLiner:
-    'OpenClaw 将“多通道消息路由（按精确度分层索引 + 原序归并）”、“强形态校验的 `agent:<id>:<rest>` 会话键隔离”与“零运行期导入的声明式插件激活规划器（Manifest Activation Planner）”拆成三道纯确定性控制面，让数百个通道、Provider、工具与技能插件在按需懒激活的同时守住严格的信任边界。',
+    '一个 7×24 运行的多通道 Agent 网关，同时接着飞书、Slack、Discord、Telegram 和上百个插件，最怕两件事：一是启动时把所有插件全 `import` 进来直接卡死内存；二是多群多账号消息路由错了，把 A 用户的私聊发给了 B Agent。OpenClaw 用“零导入规划器 + 7 级路由索引 + 畸形会话键强报错”三道纯确定性规则，把这两个雷全排掉了。',
   keyFindings: [
-    '**零导入声明式插件激活规划器（`activation-planner.ts`）**：`resolveManifestActivationPluginIds()` 支持 `command / provider / agentHarness / channel / route / capability` 六类触发面，完全基于静态 `PluginManifestRecord` 计算确定性激活清单，**在规划阶段零 `import()` 任何插件代码**；同时叠加 `passesManifestOwnerBasePolicy` 与 `hasExplicitActivationPlannerManifestOwnerTrust` 信任边界（区分内置、`config` 路径与显式授权插件）。',
-    '**按精确度分层 + 源序归并的多通道路由（`resolve-route.ts`）**：用 `WeakMap<OpenClawConfig, EvaluatedBindingsCache>`（上限 2,000 键）把跨通道绑定预编译为 7 级索引桶（`byPeer → byPeerWildcard → byGuildWithRoles → byGuild → byTeam → byAccount → byChannel`），并通过 `mergeEvaluatedBindingsInSourceOrder()` 在同通道下保持账号级与 `*` 通配账号规则的配置书写顺序，剔除 `peer.state === "invalid"` 的不可匹配绑定防错误归属。',
-    '**防静默回落的会话键形态校验（`session-key.ts`）**：严格区分 `missing / agent / legacy_or_alias / malformed_agent` 四种形态；遇到格式损坏的 `agent:...` 键（`malformed_agent`）时，`resolveAgentIdFromSessionKey()` 直接抛错拒绝静默回落到默认 Agent；并针对 `scope === "global"` 的定时任务显式路由至 `"global"` 队列，防止心跳器永远读不到滞留在 `agent-main` 里的事件。',
+    '**先看菜单再做菜，规划阶段绝不 `import()` 任何插件代码**：不管你是敲了斜杠命令、切了模型还是进了新通道，激活规划器（`activation-planner.ts`）只扫一遍静态 Manifest 清单文件，算好“这次到底该唤醒哪几个受信任插件”，按字母序排好再去懒加载，冷启动几乎零负担。',
+    '**把消息路由表预编译成 7 级索引桶，查找一步到位**：面对“某个具体用户 > 某个 Discord 角色组 > 某个团队 > 某个账号 > 整个通道”的复杂路由规则，`resolve-route.ts` 按配置对象缓存 7 级索引桶，既能 $O(1)$ 查到目标，又严格保留你在配置文件里写的先后顺序。',
+    '**会话键格式坏了直接报错，绝不“好心”兜底到默认 Agent**：很多系统遇到解析不了的会话键会自动回落到默认 Agent，结果悄悄酿成跨租户串台。OpenClaw 遇到畸形的 `agent:...` 键直接抛异常拒绝；全局定时任务也会显式路由进 `"global"` 队列，不会掉进某个私聊 Agent 里没人管。',
   ],
   sourceFiles: [
     {
@@ -94,25 +94,25 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 零导入插件激活规划器（`activation-planner.ts`）',
+      heading: '1. 插件一多就启动慢？先把“挑插件”和“加载代码”彻底拆开',
       body: [
-        '当一个 Agent 平台接入几十个聊天通道（飞书/Slack/Discord/Telegram）、十几个模型 Provider 和大量工具/技能插件时，如果启动时把所有插件全量 `import()`，冷启动时间和内存占用会立刻失控。',
-        '`src/plugins/activation-planner.ts` 用一套纯声明式规划面解决了这个问题：',
+        '当一个个人或团队 Agent 网关接入几十个聊天通道（飞书、Slack、Discord、Telegram）、十几个模型服务商和一堆工具插件时，如果启动时把所有插件全 `import()` 进来，光冷启动就能卡上半分钟，还可能因为某个坏插件拖垮整个进程。',
+        'OpenClaw 在 `src/plugins/activation-planner.ts` 里做了一个很聪明的切分——**规划阶段只读清单（Manifest JSON），一行插件代码都不加载**：',
       ],
       bullets: [
-        '**六类运行期触发面**：`PluginActivationPlannerTrigger` 覆盖 `command`、`provider`、`agentHarness`、`channel`、`route` 与 `capability`（含 `tool`/`hook`），由 `matchesActivation()` 仅比对 `PluginManifestRecord` 中的静态声明（`onCommands`、`onProviders`、`onAgentHarnesses`、`onChannels`、`onRoutes`、`contracts.tools` 等）决定要唤醒哪些插件。',
-        '**局部化信任边界**：`hasExplicitActivationPlannerManifestOwnerTrust()` 把 `bundled`、`config`（由运维在 `plugins.load.paths` 显式指定的路径）与显式授权 owner 作为信任边界，且明确注释将该放宽限制在 planner 内部，不削弱 setup-only 通道导入的更严策略。',
-        '**确定性输出**：规划结果经 `uniqueStrings` 与 `localeCompare` 排序，确保同一配置和触发事件在任何机器上都产出完全一致的插件激活顺序。',
+        '**按 6 种触发场景按需点名**：无论是用户敲了斜杠命令（`command`）、切换了模型（`provider`）、进了某个聊天通道（`channel`），还是用到某项工具/路由能力，规划器只比对插件清单里的静态声明（如 `onCommands`、`onChannels`），瞬间算出这次真正要唤醒的最小插件清单。',
+        '**内置、运维配置与显式授权分清信任边界**：不是所有放进目录的插件都能被自动唤醒，规划器只信任内置插件、运维在配置路径里明确指定的插件和显式授权的 owner；而且这套放宽只限规划阶段，不会削弱后续安全检查。',
+        '**任何机器上激活顺序都一模一样**：算出来的插件 ID 会去重并按字典序排好，避免因为操作系统读目录顺序不同导致偶发 Bug。',
       ],
     },
     {
-      heading: '2. 7 级通道路由索引与防串台会话键规范',
+      heading: '2. 几百条多通道路由规则怎么查得快，还绝不把私聊串台？',
       body: [
-        '多通道个人/团队 Agent 面临的另一个核心挑战是：同一个用户可能在私聊、群组、Discord 角色组、定时任务和子代理中并发交互，消息绝不能串台。',
+        '同一个用户可能同时在私聊、微信群、Discord 角色组、定时任务和子代理里和 Agent 互动。消息路由既要快，又要绝对守住隔离边界（`resolve-route.ts` + `session-key.ts`）：',
       ],
       bullets: [
-        '**配置级 `WeakMap` 预编译索引**：`src/routing/resolve-route.ts` 把路由规则按通道分桶，再细分为指定账号与通配账号 `*`，查询时用双指针 `mergeEvaluatedBindingsInSourceOrder()` 还原原始配置顺序，并构建 `byPeer → byPeerWildcard → byGuildWithRoles → byGuild → byTeam → byAccount → byChannel` 7 级索引，做到 $O(1)$ 查桶同时保持声明优先级。',
-        '**畸形会话键零容忍**：`src/routing/session-key.ts` 用 `classifySessionKeyShape()` 严格区分合法 `agent:<id>:<rest>`、旧版别名与畸形 `malformed_agent`；遇到畸形键绝不静默退回默认 Agent，直接抛错阻断潜在跨 Agent 串台；同时通过 `normalizeSessionKeyPreservingOpaquePeerIds()` 保留外部平台区分大小写的不透明 Peer ID。',
+        '**7 级精确度索引桶 + 按书写顺序归并**：路由引擎把配置预编译并缓存在 `WeakMap` 里（最多 2,000 个键），按精确度从高到低分进 7 个桶（具体用户 → 通配用户 → Discord 群+角色 → 群 → 团队 → 账号 → 通道），查询一步到位；同时用双指针合并指定账号与 `*` 通配规则，严格保留你在配置里的书写顺序；格式非法的 `invalid` 绑定直接丢弃，不留误归属隐患。',
+        '**畸形会话键宁可报错，绝不静默退回默认 Agent**：每个会话都用严格的 `agent:<id>:<rest>` 格式标识（同时保留外部平台区分大小写的不透明 Peer ID）。一旦碰到格式损坏的 `agent:...` 键（`malformed_agent`），系统直接抛异常拒收——绝不“好心”塞给默认 Agent 酿成串台事故。全局定时任务也会显式路由进 `"global"` 队列，不会误落进 `agent-main` 导致心跳器永远读不到。',
       ],
     },
   ],

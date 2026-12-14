@@ -9,16 +9,16 @@ const teardown: SourceTeardown = {
   commitSha: '74de68f380a96717509a97209d8af7a1910b22af',
   analyzedDate: '2026.12',
   sortOrder: 20261204,
-  title: 'agentscope-ai/AgentTeams 多 Agent 协作 OS 深拆：异构运行时编排、K8s Finalizer 无脑裂交接与零密钥凭据绑定',
-  subtitle: '直读 agentteams-controller/api/v1beta1/types.go 与 internal/backend/*：看阿里通义如何用 Kubernetes 控制器范式统一编排 10 种异构 Agent 运行时',
+  title: '阿里 AgentTeams 怎么在 K8s 里混编 10 种不同的 Agent，换容器还不脑裂、不漏密钥？',
+  subtitle: '拆解 agentscope-ai/AgentTeams：异构运行时统一控制面、确认旧进程死透才交接的 Finalizer，以及防覆写、防串投的协作协议',
   difficulty: '专家',
   readMinutes: 11,
   oneLiner:
-    '阿里通义 AgentTeams 将多 Agent 团队协作下沉到 Kubernetes 控制器层（`agentteams.io/v1beta1`），一套控制面同时编排 `codex` / `opencode` / `claudecode` / `deepseek-harness` / `hermes` / `openclaw` / `qwenpaw` 等 10 种异构 Worker 运行时，并用 `confirm-runtime-stop` Finalizer 证明旧容器彻底退出后再移交，以及读时合并配置与非密钥 `CredentialBinding` 实现企业级多租户隔离。',
+    '真实研发团队很难只用一种 Agent——可能让 Codex 写 Rust、Claude Code 做评审、Hermes 跑巡检。阿里通义 AgentTeams 直接用 Kubernetes 控制器把 10 种主流 Agent 运行时装进同一套“多 Agent 协作 OS”：配置里绝不存明文密钥、换容器前必须证明旧进程彻底死透防双写脑裂，连用户提示词防覆盖、Worker 改号防串投和产物显式交付都做成了硬契约。',
   keyFindings: [
-    '**10 种异构 Agent 运行时统一控制面（`backend/interface.go`）**：原生支持 `codex`、`opencode`、`claudecode`、`deepseek-harness`、`hermes`、`openclaw`、`qwenpaw`、`copaw`、`openhuman`、`qoder` 混合组队，CRD 刻意不写死 `spec.runtime` 默认值，由 `ResolveRuntime(req.Runtime, fallback)` 按“显式声明 → 环境变量（区分 Manager/Worker）→ `codex`”三级解析，并支持 `Local` / `Remote` / `Edge` 三种部署形态与 `pod` / OpenKruise `sandbox` 后端。',
-    '**防脑裂的 Runtime Handoff 停机证明（`backend/runtime_handoff.go`）**：切换或升级 Worker 运行时时，K8s 后端先给旧 Pod 挂上 `agentteams.io/confirm-runtime-stop` Finalizer 再带 `UID + resourceVersion` 前置条件删除，持续观测 kubelet 汇报直到所有 Init/Main/Ephemeral 容器全部进入有 `FinishedAt` 且非 `ContainerStatusUnknown` 的终止态才摘除 Finalizer；Docker 后端同样要求 `dockerProcessExited == true` 且非强制删除，彻底杜绝新旧双活同时写同一工作区。',
-    '**读时配置合并 + 零密钥凭据绑定（`api/v1beta1/types.go`）**：`TeamReconciler` 绝不直接改写成员 `Worker.spec`，而是通过 `AnnotationSubagentModelApplied` 检测变更后触发成员重建配置实现读时合并；所有云端权限（`AccessEntry`）与工具凭证（`CredentialBinding` + `ToolWhitelist`）在 CRD 中完全不存明文密钥，由 `AgentIdentitySpec` 在运行期向 sidecar 换取短期作用域令牌（默认 3,600s，下限 600s）。',
+    '**一套 K8s 控制面混编 10 种异构 Agent，配置不存明文密钥**：支持 `codex`、`opencode`、`claudecode`、`deepseek-harness`、`hermes`、`openclaw` 等 10 种运行时混组团队；团队默认配置采用“读时合并”绝不覆写成员个性化配置；云端与工具凭据只在配置里写引用和白名单，运行期再去换 10–60 分钟的短期令牌。',
+    '**切换容器前必须拿到“停机证明”，杜绝新旧双活把工作区写烂**：在共享磁盘上重启或升级 Worker 时，强制删除 Pod 并不代表旧进程真的退出了。AgentTeams 先给旧 Pod 挂上 `confirm-runtime-stop` 终结器，盯到所有容器都上报确切退出时间才放行新实例；Docker 后端也坚持非强制删除防容器复活。',
+    '**2026.12 补齐四条一线协作防线**：托管 Docker Worker 换容器可经命名卷留住装好的 CLI；工作区 `AGENTS.md` 成为用户指令唯一权威并用 ETag 乐观锁防并发写丢；同名 Worker 换了 Matrix 账号后旧派单直接拦截标失败（对新号投递 0 次）；交活时默认只交报告，必须显式点名已验收文件 ID 才会发附件。',
   ],
   sourceFiles: [
     {
@@ -94,59 +94,52 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 把异构 Agent 运行时当“可插拔容器工作负载”来编排',
+      heading: '1. 把 10 种不同的 Agent 当成 K8s 工作负载来统一编排',
       body: [
-        '真实团队往往不会只用一家 Agent：可能让 Codex 写 Rust、Claude Code 做架构评审、DeepSeek Harness 跑批量脚本、QwenPaw 管业务工作流。`agentteams-controller/internal/backend/interface.go` 直接把 10 种主流运行时抽象成了统一 `Backend` 契约：',
+        '一个工程团队往往不会只绑死一家 Agent：可能让 Codex 写 Rust、Claude Code 做评审、DeepSeek 跑脚本、Hermes 做巡检。AgentTeams 直接用 Kubernetes 控制器把 10 种主流运行时装进了同一套调度面（`backend/interface.go` + `api/v1beta1/types.go`）：',
       ],
       bullets: [
-        '**刻意不在 CRD Schema 设默认运行时**：`ResolveRuntime()` 注释点破了一个经典 K8s 陷阱——如果 CRD schema 填了 `spec.runtime` 默认值，API Server 会在控制器看到对象之前就静默填满，导致 `AGENTTEAMS_MANAGER_RUNTIME` / `AGENTTEAMS_DEFAULT_WORKER_RUNTIME` 环境变量兜底失效。',
-        '**读时合并团队默认配置**：当 `Team.spec.subagentModel` 变化时，控制器不直接修改每个成员的 `Worker.spec`，而是比对 `AnnotationSubagentModelApplied` 并递增成员 `resourceVersion` 触发重调谐，保持“成员显式覆写永远胜过团队默认”的声明式纯洁性。',
-        '**零密钥 CRD 与远程技能源**：`AccessEntry`（支持 `object-storage` / `ai-gateway` / `ai-registry` / `schedulerx3` 模板变量 `${self.name}`）与 `CredentialBinding`（含 `ToolWhitelist`）在 etcd 中不存明文密钥；`RemoteSkillSource` 支持直接从 `nacos://` 或 STS 凭据源拉取带版本/标签的团队技能。',
+        '**刻意不在 CRD 里写死默认运行时**：这是个很懂 K8s 的细节——如果在 CRD Schema 里设了 `spec.runtime` 默认值，API Server 会在控制器看到对象之前就静默填满，导致你配的环境变量兜底全失效。所以它留空交由控制器三级解析（显式声明 → 环境变量 → `codex`）。',
+        '**团队默认配置“读时合并”，绝不覆写成员个性配置**：当团队级的默认模型变更时，控制器不会去直接改每个成员的 `Worker.spec`，而是通过注解触发成员重调谐、在读取时合并，保证“成员自己配的永远胜过团队默认”。',
+        '**etcd 里绝不存明文密钥**：云端访问和工具凭据在 CRD 里只写非密钥引用（`AccessEntry` / `CredentialBinding`）和工具白名单，运行期再去向 sidecar 换 10–60 分钟的短期令牌；团队技能还能直接从 Nacos 或 STS 拉取。',
       ],
     },
     {
-      heading: '2. `runtime_handoff.go`：为什么强制删除 Pod 不能证明旧 Agent 已经停了？',
+      heading: '2. 换容器前为什么不能直接强制删 Pod？必须拿到“停机证明”',
       body: [
-        '多 Agent 共享存储卷或持久化工作区时，如果在旧 Worker 进程还没真正退出前就拉起新运行时，两边并发写文件会直接把状态写烂。`agentteams-controller/internal/backend/runtime_handoff.go` 的注释一针见血：**“Neither forced deletion nor the disappearance of an unreachable Pod proves its container processes have exited.”**',
+        '多个 Agent 共享同一块磁盘或工作区时，如果在旧容器进程还没真正退出前就拉起新容器，两个进程同时写文件会直接把工作区写烂。`runtime_handoff.go` 里的注释一针见血：**“强制删除 Pod 或失联 Pod 消失，都不能证明里面的进程已经退出了。”**',
       ],
       bullets: [
-        '**Kubernetes Finalizer 停机观测**：`K8sBackend.StopRuntimeInstance()` 先通过带 `UID + resourceVersion` 条件的 MergePatch 给旧 Pod 挂上 `agentteams.io/confirm-runtime-stop` Finalizer，再发带前置条件的普通 `Delete`；此后反复检查 `handoffPodTerminated()`——必须 `Phase` 为 `Failed`/`Succeeded` 且 Init、Main、Ephemeral 全部容器都携带非零 `FinishedAt` 且 `Reason != "ContainerStatusUnknown"` 才确认停机成功。',
-        '**Docker 非强制删除校验**：`DockerBackend` 通过 `containerID/startedAt` 双段实例 ID 防容器重建冒名顶替，停机前确认 `dockerProcessExited == true`，移除时故意不用 `force=true`——如果容器在 inspect 与 delete 之间意外重启，Docker 引擎会直接拒绝删除。',
+        '**K8s 用 Finalizer 盯到所有容器彻底退出**：切换运行时前，先给旧 Pod 挂上 `agentteams.io/confirm-runtime-stop` 终结器，再带 `UID + resourceVersion` 前置条件正常删除；之后持续盯着 kubelet 上报，必须所有 Init、Main、Ephemeral 容器全部带确切退出时间（`FinishedAt`）且状态不是 `ContainerStatusUnknown`，才摘掉终结器放行新实例。',
+        '**Docker 后端坚持“非强制删除”**：用 `containerID/startedAt` 双段 ID 防容器重建冒名顶替，必须先确认进程已退出，且删除时故意不用 `force=true`——万一容器在检查和删除的间隙意外重启，Docker 引擎会直接拒绝删除。',
       ],
     },
     {
-      heading: '4. 2026.12 演进（T-19-E1）：Docker Worker 工具命名卷持久化与工作区 `AGENTS.md` 权威指令',
+      heading: '3. 2026.12 演进：工具持久化、用户指令防覆写与 Skill 热更新判定',
       body: [
-        '在旧版架构中，托管 Docker Worker 每次更换镜像或重建容器后，运行时动态安装的 CLI 工具与本地缓存都会随容器销毁而丢失；同时，Agent 的用户可编辑提示词分散在 `identity` / `soul` / `agents` 与 `desired.inlineConfig` 中，既容易与团队/角色契约混写，又在多编辑者并发修改或控制器常规 Reconcile 时存在被静默覆盖的风险。',
-        '2026-12 上游合入 `#1800`（`2a09f86`）与 `#1797`（`391650c`）后，这两条边界被彻底厘清：',
+        '把多 Agent 团队真正在日常跑起来后，运维最常吐槽三件事：换一次镜像装好的 CLI 全没了、自己改的提示词被系统更新冲掉了、改个 Skill 到底要不要重启容器。2026-12 上游连续合入了 `#1800`、`#1797` 与 `#1829` 来解决这三个痛点：',
       ],
       bullets: [
-        '**受支持 Docker Worker 的命名卷复用（`#1800`）：** `agentteams-controller/internal/backend/docker.go` 在 `Create()` 中对满足 `SupportsDockerWorkerVolume(req.Runtime) && req.Labels[v1beta1.LabelWorker] != ""` 的受支持托管 Docker Worker，显式调用 `ensureWorkerVolume(ctx, containerName + "-volume")` 创建/复用命名卷并挂载到 `/opt/agent-data`，使容器替换后 CLI 与工具缓存留存。若创建卷失败（如 Docker API 5s 超时或存储异常），仅记录 `[WARN] [Docker]` 日志并向 K8s EventRecorder 发射 `WorkerVolumeCreateFailed` Warning 事件，**不阻断容器启动**；该持久卷仅存放工具/缓存数据，**不放宽任务权限或工具白名单**，且明确仅适用于受支持的托管 Docker Worker，不泛化到 Kubernetes 后端。',
-        '**工作区 `AGENTS.md` 作为用户可编辑指令唯一权威源（`#1797`）：** Manager、Leader 与 Worker 统一以 MinIO/OSS 中的 `agents/{runtimeName}/AGENTS.md` 作为用户可编辑提示词权威（标注 `agentteams.io/prompt-source: workspace-v1`），控制器不再把提示词塞进 `runtime/runtime.yaml` 或 `desired.inlineConfig`，也不在常规 Reconcile、安装包刷新或角色变更时覆盖已有内容（甚至空文件也被视为合法用户意图）。',
-        '**角色指令独立下发 + ETag 乐观锁防覆盖：** 协作协议与角色契约（TeamHarness）继续独立于 `AGENTS.md` 下发，Harness 适配器通过原生拼接机制将两者分开注入，严禁把生成的角色/团队段落回写进 `AGENTS.md`，编辑 `AGENTS.md` 也绝不能提权或关闭审批。控制面通过 `GET/PUT /api/v1/workers/{name}/prompt` 读写 `{content, etag}`：写路径经 `store.Replace(ctx, runtimeName, content, input.ETag)` 做条件替换，若两个编辑者并发编辑、后者持有旧 `ETag`，上游返回 `oss.ErrPreconditionFailed` 并转为 HTTP `412 Precondition Failed` 拒绝覆盖；旧配置迁移前需先收紧对象直写权限并退役旧写入方，已支持该协议的 Harness（Codex、Claude Code、DeepSeek Harness、QwenPaw、Hermes、OpenHuman）与未验证部署需在生产严格区分。',
+        '**托管 Docker Worker 用命名卷留住 CLI 与缓存（`#1800`）**：受支持的托管 Docker Worker 启动时会自动挂载 `<container>-volume` 到 `/opt/agent-data`，换镜像重建容器后工具缓存还在。建卷失败只发 Warning 事件、**不阻断容器启动**；该卷只存工具缓存、不放宽权限，且仅适用于受支持的托管 Docker Worker（不泛化到 K8s）。',
+        '**工作区 `AGENTS.md` 成为用户指令唯一权威，ETag 锁防并发写丢（`#1797`）**：用户可编辑提示词统一收口到对象存储的 `agents/{runtimeName}/AGENTS.md`，控制器常规调谐绝不覆盖它（哪怕空文件也当成用户意图）；团队角色契约单独下发、绝不回写进 `AGENTS.md`，改 `AGENTS.md` 也绝不能提权。两人同时改时用 `ETag` 乐观锁保护，后写者拿旧 ETag 会直接收到 HTTP `412` 拒绝覆盖。',
+        '**能不能 Skill 热更新，看控制器记录的“能力哈希”（`#1829`）**：目前仅 `Hermes` 与 `OpenHuman` 参与计算；Worker 就绪时上报 `skillHotReload: true` 才会记录能力哈希，同一 Worker 后续部分上报不会误清；一旦休眠、重启，或换了未声明支持的新 Worker，能力自动清空并回退到标准容器重启。注意：**能查到“支持热更新”声明，不等于已端到端实测生效**。',
       ],
-      callout: {
-        type: 'warning',
-        title: '边界与版本说明',
-        content:
-          '`#1800` 仅覆盖受支持的托管 Docker Worker（挂载 `/opt/agent-data`）；`#1797` 的 `workspace-v1` 协议需配套对应版本的 Harness 适配器与对象存储直写限制策略，未升级或未验证部署不应盲目切换。以上结论均基于 `2a09f86` 与 `391650c` 源码与设计文档核验。',
-      },
     },
     {
-      heading: '5. 2026.12 演进（T-19-E2 / T-19-E3 / T-19-E4）：Skill 热更新能力判定、Matrix 身份漂移拦截与显式产物交付分页',
+      heading: '4. 2026.12 演进：Worker 改号防串投，以及“点名交附件 + 6 节点分页核对”',
       body: [
-        '2026-12-09 至 12-13 上游接连合入了三组控制面与任务协议演进，分别补齐了“已部署 Worker 的 Skill 热更新能力判定”、“同名 Worker 重建 Matrix 账号后的路由防串投”以及“显式产物交付、分页索引与强制完结边界”：',
+        '在多 Agent 跨房间协作里，还有两个隐蔽的线上事故源头：同名 Worker 换了 Matrix 账号后旧派单误发给新号，以及主任务交活时顺手把一堆没选的草稿文件全发给了用户。上游通过 `#1818`、`#1859`、`#1866` 立了硬规矩：',
       ],
       bullets: [
-        '**T-19-E2 · 判断已部署 Worker 是否支持 Skill 热更新（`#1829`，固定提交 `95be2218`）：** 链路贯通就绪上报（`lifecycle_handler.go::workerRuntimeReport.SkillHotReload *bool`）、控制器状态（`Worker.Status.SkillHotReloadSpecHash` + `SkillHotReloadBaseHash`）与查询 API/CLI。`worker_controller.go` 仅对 `RuntimeHermes` / `RuntimeOpenHuman` 计算剥离 `Skills` 后的 `skillBaseHash`；当**当前 Worker 声明 `skillHotReload: true`** 时，写入 `SkillHotReloadSpecHash = worker.Status.SpecHash`；同一 Worker 后续发出**部分上报**（`SkillHotReload == nil`）时保留既有能力哈希不误清；一旦进入非 `Running`（如 `Sleep`）、`Restart`（显式写入 `SkillHotReload: false`）或**替换的新 Worker 未声明/声明 `false`**，则清空 `SkillHotReloadSpecHash`；调谐期仅当 `workerCanApplySkillUpdate()` 确认 `SkillHotReloadSpecHash == SpecHash` 且基础非 Skill 字段哈希未变（`SkillHotReloadBaseHash == skillBaseHash`）时跳过重建，否则自动回退到标准容器重启。注意：**能查询到热更新能力声明，不等于已端到端实测热更新生效**。',
-        '**T-19-E3 · 同名 Worker 更换 Matrix 账号后的身份漂移拦截（`#1818`，固定提交 `e5b4cc00`）：** `coordination_transport.go` 新增 `coordinationRecipientIdentity()` 与 `recipientIdentityDrifted()`。对于一条尚未被原生运行时接收的旧派单，即使目标注册名不变（如域名迁移或 Worker CR 重建，从 `@worker-a:old-server` 变为 `@worker-a:new-server`），只要当前 `Worker.Status.MatrixUserID != queued.Recipient`，`advance()` 立即将其标为 `failed`（旧派单对新账号的投递次数为 `0`）并将失败投影进房间，由 Team Leader 经修订流程显式改派——只有新派单才发往新账号；对照已被接收、身份未变与查找暂时失败（`h.worker` 报错返回 `drifted = false` 不误判漂移）均各走原路径。需明确：**此处核验的是控制面路由契约，而非 Matrix 在线送达回执**。',
-        '**T-19-E4 · 显式产物交付、6 节点分页核对与强制完结边界（`#1859` `ef1cd385` + `#1866` `02743790`）：** 旧版 `task complete` 省略 `artifacts` 清单时会默认发回全部已验收文件；`#1859` 改为**省略或传空数组 `[]` 均只回报告**，仅当显式传入已验收的精确 `artifactId` 时才随报告入队附件（同名其他版本不入选、未验收 ID 报 404 拒绝、未选文件仍留在任务存储；相同请求重试幂等，用省略替换空数组则因请求摘要不同触发冲突）。注意区分**入队附件清单**与 **Matrix 实际收件**（无投递证据不宣称收件成功）。`#1866` 进一步在 `task_context.py::model_get()` 引入 `NODE_PAGE_SIZE = 6` 的模型侧分页视图：当唯一必交文件位于第 7 个子任务时，Leader 必须沿 `nextOffset` 逐页 `get` 主任务并用真实 `taskId` 核对 `submissionId`、`artifactId` 与 `version`；若翻页期间节点变更但 `nodeCount` 不变，绝不能凭总数宣称已全覆盖，版本变化须重新核对；分页只缩小模型可见输出，底层 `GetTaskResource` 仍校验完整快照，页外证据不可核仍会阻断普通读取（503）；Leader 触发 `force_finish`（携带 `forceFinishReason`）可保留最终报告并仅放行显式选中的已验完成子任务文件，**绝不把不可核证据算作已验收或将该文件发出**。',
+        '**同名 Worker 换了 Matrix 账号，未接收的旧派单直接作废（`#1818`）**：哪怕注册名一样（例如从 `@worker-a:old` 迁到 `@worker-a:new`），只要发现当前 Matrix 账号变了，尚未被接收的旧派单立刻标 `failed`（对新账号投递 **0 次**），必须由 Leader 显式改派发新单；查找暂时出错则不误判漂移。注意：此处核验的是控制面路由契约，而非 Matrix 在线送达回执。',
+        '**交活默认只发报告，附件必须显式点名精确 `artifactId`（`#1859`）**：旧版省略 `artifacts` 会把所有已验收文件全发出去；现在省略或传空数组 `[]` 都只回报告，只有显式传入已验收的精确 `artifactId` 才会随报告入队附件（同名其他版本不入选、未验收直接 404，未选文件留在存储里）。同样要区分“已入队附件清单”与“Matrix 实际收件”。',
+        '**模型侧 6 节点分页核对与 `force_finish` 兜底（`#1866`）**：主任务给模型看时按每页 6 个子节点（`NODE_PAGE_SIZE = 6`）分页。如果必交文件在第 7 个子任务里，Leader 必须顺着 `nextOffset` 翻页并用真实 `taskId` 核对版本，不能光看总节点数没变就以为全核完了；页外存在不可核证据时普通读取仍会报 503 阻断。若 Leader 触发 `force_finish`，可保留最终报告并只放行显式选中的已验收文件，**绝不会把不可核证据算作已验收或偷偷发出**。',
       ],
       callout: {
         type: 'warning',
         title: '核验范围说明',
         content:
-          '上述 E2/E3/E4 演进均基于固定提交 `95be2218`、`e5b4cc00`、`ef1cd385`、`02743790` 的源码与单测静态核验，上游合入不等同于已随正式版本发布。',
+          '上述 2026.12 演进均基于固定提交（`2a09f86`、`391650c`、`95be2218`、`e5b4cc00`、`ef1cd385`、`02743790`）的源码与单测静态核验，上游合入不等同于已随正式版发布。',
       },
     },
   ],
