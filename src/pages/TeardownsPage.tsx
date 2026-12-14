@@ -33,6 +33,115 @@ interface Props {
   onToggleComplete: (key: string) => void;
 }
 
+/** Split text on a delimiter only at top level (outside backticks and parentheses). */
+function splitTopLevel(text: string, delimiter: string): string[] {
+  const parts: string[] = [];
+  let buf = '';
+  let inCode = false;
+  let parenDepth = 0;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '`') {
+      inCode = !inCode;
+      buf += ch;
+    } else if (!inCode && (ch === '(' || ch === '（')) {
+      parenDepth++;
+      buf += ch;
+    } else if (!inCode && (ch === ')' || ch === '）') && parenDepth > 0) {
+      parenDepth--;
+      buf += ch;
+    } else if (!inCode && parenDepth === 0 && ch === delimiter) {
+      parts.push(buf);
+      buf = '';
+    } else {
+      buf += ch;
+    }
+  }
+  if (buf) parts.push(buf);
+  return parts;
+}
+
+/** Strip leading Chinese enumeration markers like "第一，" or "一是" when rendering numbered items. */
+function cleanEnumPrefix(item: string): string {
+  return item
+    .trim()
+    .replace(/^第[一二三四五六七八九十]+[，、：:]\s*/, '')
+    .replace(/^[一二三四五]是[，、：:]?\s*/, '')
+    .replace(/[；;]+$/, '')
+    .trim();
+}
+
+const StoryCardBody: React.FC<{ text: string; preferList?: boolean }> = ({ text, preferList = false }) => {
+  const trimmed = text.trim();
+
+  // Case 1: "Intro：point1；point2；..."
+  const colonIdx = trimmed.indexOf('：');
+  if (colonIdx > 0 && colonIdx < trimmed.length - 8) {
+    const intro = trimmed.slice(0, colonIdx + 1).trim();
+    const rest = trimmed.slice(colonIdx + 1).trim();
+    const rawPoints = splitTopLevel(rest, '；').map((s) => s.trim()).filter(Boolean);
+    if (rawPoints.length >= 2) {
+      return (
+        <div className="story-body-stack">
+          <p className="story-intro">
+            <InlineText text={intro} />
+          </p>
+          <ol className="story-point-list">
+            {rawPoints.map((pt, idx) => (
+              <li key={idx} className="story-point-item">
+                <span className="story-point-num">{idx + 1}</span>
+                <span>
+                  <InlineText text={cleanEnumPrefix(pt)} />
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      );
+    }
+  }
+
+  // Case 2: Multiple top-level semicolon clauses ("A；B；C") when preferList is true
+  if (preferList) {
+    const semiParts = splitTopLevel(trimmed, '；').map((s) => s.trim()).filter(Boolean);
+    if (semiParts.length >= 2 && semiParts.every((p) => p.length >= 8)) {
+      return (
+        <ol className="story-point-list">
+          {semiParts.map((pt, idx) => (
+            <li key={idx} className="story-point-item">
+              <span className="story-point-num">{idx + 1}</span>
+              <span>
+                <InlineText text={cleanEnumPrefix(pt)} />
+              </span>
+            </li>
+          ))}
+        </ol>
+      );
+    }
+  }
+
+  // Case 3: Split multi-sentence prose into clean short paragraphs on top-level "。"
+  const sentences = splitTopLevel(trimmed, '。').map((s) => s.trim()).filter(Boolean);
+  if (sentences.length >= 2) {
+    return (
+      <div className="story-body-stack">
+        {sentences.map((s, idx) => (
+          <p key={idx}>
+            <InlineText text={/[。！？?]$/.test(s) ? s : `${s}。`} />
+          </p>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <p>
+      <InlineText text={trimmed} />
+    </p>
+  );
+};
+
 export const TeardownsPage: React.FC<Props> = ({
   teardownId,
   subsystem = 'all',
@@ -147,18 +256,14 @@ export const TeardownsPage: React.FC<Props> = ({
                   <div className="story-step-tag">
                     <span className="story-step-num">01</span> 场景 · 先建立概念
                   </div>
-                  <p>
-                    <InlineText text={selected.storyGuide.scenario} />
-                  </p>
+                  <StoryCardBody text={selected.storyGuide.scenario} />
                 </div>
 
                 <div className="story-card story-card-problem">
                   <div className="story-step-tag">
                     <span className="story-step-num">02</span> 问题 · 不处理会怎样
                   </div>
-                  <p>
-                    <InlineText text={selected.storyGuide.problem} />
-                  </p>
+                  <StoryCardBody text={selected.storyGuide.problem} preferList />
                 </div>
               </div>
 
@@ -194,9 +299,7 @@ export const TeardownsPage: React.FC<Props> = ({
                 <div className="story-step-tag">
                   <span className="story-step-num">04</span> 为什么选这个方案 · 核心取舍
                 </div>
-                <p>
-                  <InlineText text={selected.storyGuide.whyThis} />
-                </p>
+                <StoryCardBody text={selected.storyGuide.whyThis} />
               </div>
 
               <div className="story-card">
