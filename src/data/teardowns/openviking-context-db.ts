@@ -149,6 +149,22 @@ const teardown: SourceTeardown = {
           '`#8907` 的退避降级遵循 Gateway 一贯的 Fail-Open 原则：宁可带 `X-OpenViking-Degraded` 透传完整历史，也不因摘要器故障卡死主会话；`#8521` 明确保持普通卡片写入无目录级大锁，依赖写入前快照复验与单卡跳过兜底并发安全。以上均基于 `104af1b` 与 `b30a5da` 源码与单测核验。',
       },
     },
+    {
+      heading: '5. 2026.12 演进（T-10-E2 / T-10-E3）：检索去重改按召回计数（#8925）与串行责任迁至 QueueFS（#9275）',
+      body: [
+        '在 2026-12 中旬的两轮演进中，OpenViking 分别修正了上下文装配去重时钟的语义，并清除了外部任务服务中遗留的进程内投递保护：',
+      ],
+      bullets: [
+        '**T-10-E2 · 检索去重改按召回请求计数与冷却边界（`#8925`，固定提交 `840e997d`）：** 此前 `RecallLedger` 用会话消息总数 `_resolve_turn(session)` 当时钟且用 `<` 判断冷却，导致 `dedup_turns=1` 实际不生效，且归档轮转易错位。现在 `ledger.py` 取消消息数时钟，改为持久化 `updated_turn` 并在每次召回时推进 `ledger._turn = (_record_turn(ledger._data, "updated_turn") or 0) + 1`（缺失/不可读则从 `1` 起算，**已有账本继续从原值递增**），`cooled_uris()` 改为 `self._turn - served_turn <= self._dedup_turns`——因此返回某 URI 后，接下来 **N 次召回跳过、第 N+1 次重新具备资格**（单测覆盖 `dedup_turns=1` 与 `5`）。在 `pipeline.py` 中，即使本轮召回为空（`served=[]`，如摘要判定 `no_relevant`）也调用 `ledger.record(served)` 推进已有账本的时钟，但未返回的候选不会进入冷却；若账本本身为空且 `served=[]`，`record()` 跳过写盘（冷会话不建文件，读失败后的空召回也不会抹空旧账本）。注意：**重新具备资格只表示移出冷却集，不等于下次必定被召回**。',
+        '**T-10-E3 · 撤掉进程内投递保护，串行责任转移至 `QueueFS`（`#9275`，固定提交 `f94b4d56`）：** 此前 `ExternalTaskService` 在进程内维护目标占用与执行保护，并在 `core.py` 启动恢复阶段调用 `queue_manager.get_queued_tasks()` 恢复占用表以兼容升级前无 `serial_key` 的旧消息。`#9275` 移除了进程内过渡保护与 `get_queued_tasks()`，同账号同目标的带键 Compile 任务完全依赖 `QueueFS` 的 `serial_key` 串行投递；不同目标的带键任务仍可并行；而支持 `serial_key` 前入队的无键旧消息**没有同目标串行保护**，因此文档明确要求升级前先排空旧队列。需严格区分三件事：**`QueueFS` 投递串行**、**`Task/Work` 持久状态恢复**、以及**外部动作恰好执行一次**——三者互不等同，不能混写。',
+      ],
+      callout: {
+        type: 'warning',
+        title: '核验范围说明',
+        content:
+          '上述两项演进均基于固定提交 `840e997d`（`#8925`）与 `f94b4d56`（`#9275`）源码与单测静态核验，上游合入不等同于已随正式版本发布。',
+      },
+    },
   ],
   invariants: [
     '目录型 URI 的细节上限严格封顶在 `.overview.md`（`tier_text(..., "full")` 对目录返回 `None`），防止误把整个目录子树展开进上下文。',
@@ -181,6 +197,20 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/volcengine/OpenViking/commit/104af1ba9ab72870bc58839d2f60210192a7276c',
       change:
         '【T-10-E1 演进】摘要回复若误调工具先经 `refuse_calls` 保缓存重试一次，二次失败则记 `compaction_failed`（透出 `X-OpenViking-Degraded`）并进入 60s 退避、期间透传完整历史（非硬 token 上限）；会话提交期支持合并重复记忆目录，写入前快照复验若单卡并发变动则经 `_skip_unverified_directory_replacements` 仅跳过该卡保留原件、其余写入继续，并在 `memory_diff.json` 记录 `directory_merges`。',
+    },
+    {
+      date: '2026.12.14',
+      ref: '840e997d (#8925)',
+      url: 'https://github.com/volcengine/OpenViking/commit/840e997d97dd238f436be9a471ebd894bba47232',
+      change:
+        '【T-10-E2 演进】`RecallLedger` 取消消息数时钟，改按召回请求递增 `updated_turn` 并用 `<= dedup_turns` 判冷却（跳过后 N 次、第 N+1 次重新具备资格，覆盖 N=1/5 及已有账本续计）；空召回推进已有账本时钟但不将未返回候选置入冷却，冷会话/读失败不空写覆盖；重新具备资格不等于必定召回。',
+    },
+    {
+      date: '2026.12.14',
+      ref: 'f94b4d56 (#9275)',
+      url: 'https://github.com/volcengine/OpenViking/commit/f94b4d56a11a29d6df4124f0256882a6b3a5d545',
+      change:
+        '【T-10-E3 演进】移除 `ExternalTaskService` 进程内过渡保护与 `QueueManager.get_queued_tasks()`，同目标 Compile 串行责任完全交由 `QueueFS` 的 `serial_key` 承担（不同目标仍可并行，升级前须排空无键旧消息）；明确区分投递串行、Task/Work 状态恢复与外部动作恰好一次。',
     },
   ],
   engineeringChecklist: [

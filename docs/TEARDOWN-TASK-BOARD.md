@@ -112,8 +112,8 @@
 
 | 任务 ID | 状态 | 目标文件（位于 `src/data/teardowns/`） | 核心拆解问题与验收 | 上游证据 |
 | --- | --- | --- | --- | --- |
-| **T-10-E2** | 🟡 待认领 · 优先 | `openviking-context-db.ts` | **检索去重到底按什么计数？** 从请求入口追到会话账本与冷却判断；模拟一次返回同一 URI，接下来 N 次跳过，第 N+1 次重新有资格进入结果。至少测 N=1、N=5 和已有账本继续计数。加一条空召回对照：已有账本的计数前进，但没返回的候选不进冷却；重新具备资格不等于必定召回。 | [OpenViking #8925 固定提交](https://github.com/volcengine/OpenViking/commit/840e997d97dd238f436be9a471ebd894bba47232) |
-| **T-18-E2** | 🟡 待认领 | `deerflow-superagent.ts` | **自动摘要失败后，模型请求怎样从超窗中恢复？** 区分历史持久化和请求临时裁剪，查系统提示与输出预留。用假模型验收：首发超限、识别后裁剪只重试一次、再次失败退出；普通 400 不触发此分支，重试前后持久历史一致。 **12 月 14 日补验收**：检查最终序列化的 Responses 请求，不能只验中间层数组。未裁剪的对照组允许沿用 `previous_response_id`；预算主动裁剪和超窗重试都应省略该字段，实际 `input` 含保留历史与当前问题、不含已裁内容，原检查点和响应 ID 保留。用假 Key 在本地生成请求，不打线上 API。 | [DeerFlow #9102 固定提交](https://github.com/bytedance/deer-flow/commit/d127ddb79a9634db753f888dcd767a10e53376a2) · [DeerFlow #9236 固定提交](https://github.com/bytedance/deer-flow/commit/2d7d8f24eb5eda7bfeee1163aa1c2dc66e4dcdcf) |
+| **T-10-E2** | ✅ 已上线 | `openviking-context-db.ts` | **检索去重到底按什么计数？** 从请求入口追到会话账本与冷却判断；模拟一次返回同一 URI，接下来 N 次跳过，第 N+1 次重新有资格进入结果。至少测 N=1、N=5 和已有账本继续计数。加一条空召回对照：已有账本的计数前进，但没返回的候选不进冷却；重新具备资格不等于必定召回。 | [OpenViking #8925 固定提交](https://github.com/volcengine/OpenViking/commit/840e997d97dd238f436be9a471ebd894bba47232) |
+| **T-18-E2** | ✅ 已上线 | `deerflow-superagent.ts` | **自动摘要失败后，模型请求怎样从超窗中恢复？** 区分历史持久化和请求临时裁剪，查系统提示与输出预留。用假模型验收：首发超限、识别后裁剪只重试一次、再次失败退出；普通 400 不触发此分支，重试前后持久历史一致。 **12 月 14 日补验收**：检查最终序列化的 Responses 请求，不能只验中间层数组。未裁剪的对照组允许沿用 `previous_response_id`；预算主动裁剪和超窗重试都应省略该字段，实际 `input` 含保留历史与当前问题、不含已裁内容，原检查点和响应 ID 保留。用假 Key 在本地生成请求，不打线上 API。 | [DeerFlow #9102 固定提交](https://github.com/bytedance/deer-flow/commit/d127ddb79a9634db753f888dcd767a10e53376a2) · [DeerFlow #9236 固定提交](https://github.com/bytedance/deer-flow/commit/2d7d8f24eb5eda7bfeee1163aa1c2dc66e4dcdcf) |
 | **T-19-E2** | 🟡 待认领 | `agentteams-collab-os.ts` | **怎么判断已部署 Worker 支持 Skill 热更新？** 追就绪上报、控制器状态和 API 三处。对照当前 Worker 声明支持、同 Worker 的部分上报、替换 Worker 未声明；核对何时保留、何时清除旧能力及如何回退到重启。能查询能力不等于已实测热更新。 | [AgentTeams #1829 固定提交](https://github.com/agentscope-ai/AgentTeams/commit/95be2218f6190791e609bb2956ac30c48274bec4) |
 
 ### 新项目：先验收再立项
@@ -131,8 +131,8 @@
 | 任务 ID | 状态 | 目标文件（位于 `src/data/teardowns/`） | 核心拆解问题与验收 | 上游证据 |
 | --- | --- | --- | --- | --- |
 | **T-19-E3** | 🟡 待认领 | `agentteams-collab-os.ts` | **同名 Worker 换了 Matrix 账号，旧派单还能转过去吗？** 固定一条尚未被原生运行时接收的旧派单：确认身份漂移后应报失败，旧单对新账号投递次数为零；随后显式改派，新派单只走新账号。另用已被接收、身份不变和查找暂时失败做对照。核验的是路由，不是在线送达；与 E2 的热更新判定分开。 | [AgentTeams #1818 固定提交](https://github.com/agentscope-ai/AgentTeams/commit/e5b4cc00128bc20c2787b5e68e6f7c9b1f44b14a) |
-| **T-10-E3** | 🟡 待认领 | `openviking-context-db.ts` | **撤掉进程内投递保护后，串行责任转移到了哪？** 从 ExternalTask 追到 QueueFS，对比同一账号同一目标的带键 Compile、不同目标的带键任务和升级前残留的无键消息；核对旧消息为什么要先排空。区分投递串行、Task/Work 状态恢复与外部动作恰好一次，不能混写。 | [OpenViking #9275 固定提交](https://github.com/volcengine/OpenViking/commit/f94b4d56a11a29d6df4124f0256882a6b3a5d545) |
-| **T-18-E3** | 🟡 待认领 | `deerflow-superagent.ts` | **断点恢复后，子 Agent 凭什么复用父 Agent 的 Skill 视图？** 对照正常开跑和从待执行工具节点恢复，核对检查点存下的名称与版本，以及复用前如何验证并保留该版本。验收同名同版本可复用；同名但版本变更、缺失或验证失败则隔离运行。不把已上线的批处理版本固定（E1）当成同一路径。 | [DeerFlow #9020 固定提交](https://github.com/bytedance/deer-flow/commit/0e4afd8b1cf6cd07b75e33035ad7b9544abc4ab6) |
+| **T-10-E3** | ✅ 已上线 | `openviking-context-db.ts` | **撤掉进程内投递保护后，串行责任转移到了哪？** 从 ExternalTask 追到 QueueFS，对比同一账号同一目标的带键 Compile、不同目标的带键任务和升级前残留的无键消息；核对旧消息为什么要先排空。区分投递串行、Task/Work 状态恢复与外部动作恰好一次，不能混写。 | [OpenViking #9275 固定提交](https://github.com/volcengine/OpenViking/commit/f94b4d56a11a29d6df4124f0256882a6b3a5d545) |
+| **T-18-E3** | ✅ 已上线 | `deerflow-superagent.ts` | **断点恢复后，子 Agent 凭什么复用父 Agent 的 Skill 视图？** 对照正常开跑和从待执行工具节点恢复，核对检查点存下的名称与版本，以及复用前如何验证并保留该版本。验收同名同版本可复用；同名但版本变更、缺失或验证失败则隔离运行。不把已上线的批处理版本固定（E1）当成同一路径。 | [DeerFlow #9020 固定提交](https://github.com/bytedance/deer-flow/commit/0e4afd8b1cf6cd07b75e33035ad7b9544abc4ab6) |
 
 ### 新项目：先验收再立项
 
@@ -166,7 +166,7 @@
 
 | 任务 ID | 状态 | 目标文件（位于 `src/data/teardowns/`） | 核心拆解问题与验收 | 上游证据 |
 | --- | --- | --- | --- | --- |
-| **T-18-E4** | 🟡 待认领 · E2/E3 后接续 | `deerflow-superagent.ts`（已有，仅补演进） | **子任务调用进了主账本，没报 Token 怎么办？** 从子任务回调追到父任务 RunJournal；用已报告用量、明确报告零、缺用量、迟到用量和重复终态回报作对照。核对运行中不提前结算待定项、实测值归到实际模型、最终缺失仍记一次调用但不编造 Token，重复回报不双计。只验证本地归集，不推断账单。 | [DeerFlow #9235 固定提交](https://github.com/bytedance/deer-flow/commit/d34d8618d9e9a4e13cd638ea973e58018a4615be) |
+| **T-18-E4** | ✅ 已上线 | `deerflow-superagent.ts`（已有，仅补演进） | **子任务调用进了主账本，没报 Token 怎么办？** 从子任务回调追到父任务 RunJournal；用已报告用量、明确报告零、缺用量、迟到用量和重复终态回报作对照。核对运行中不提前结算待定项、实测值归到实际模型、最终缺失仍记一次调用但不编造 Token，重复回报不双计。只验证本地归集，不推断账单。 | [DeerFlow #9235 固定提交](https://github.com/bytedance/deer-flow/commit/d34d8618d9e9a4e13cd638ea973e58018a4615be) |
 | **T-25** | ✅ 已上线 | `cognee-code-graph-checkouts.ts`（仅新建此文件） | **代码图按 checkout 隔离，为什么刚加的符号仍可能查不到？** 固定 v1.6.13，从查询入口追到 Enola 进程、索引载入与刷新。用 A→B→A 验证两个进程、各建一次索引且 A 不重启；再给 A 加一个函数，挂起刷新，对照旧图查不到与刷新完成后查到。图上未命中不等于工作树没有该符号；核对正常停止清理，不宣称自动空闲回收、多租户隔离或崩溃后必定清理。未装 Enola 导致测试跳过须明示。 | [Cognee v1.6.13](https://github.com/topoteretes/cognee/releases/tag/v1.6.13) · [分 checkout 的进程实现](https://github.com/topoteretes/cognee/commit/e030e3ee5d81509e510035032ae0b991a004b10c) · [发布版验收源码](https://github.com/topoteretes/cognee/blob/v1.6.13/cognee/tests/unit/tasks/code_graph/test_enola_serve.py) |
 
 ### 新项目：先验收再立项

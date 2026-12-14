@@ -135,6 +135,23 @@ const teardown: SourceTeardown = {
           '上述机制基于上游提交 `79448fc`（`#8938`）源码与提交记录核验：视图共享依赖精确版本 pin 与支持该能力的沙箱提供方（OpenSandbox），其他提供方不作泛化承诺；若清理耗时超过单次租期，pin 会按 TTL 过期而非无限占住线程视图。',
       },
     },
+    {
+      heading: '5. 2026.12 演进（T-18-E2 / T-18-E3 / T-18-E4）：超窗请求裁剪与 Responses 重放、断点恢复视图校验与子任务用量入账',
+      body: [
+        '2026-12-10 至 12-13 上游连续合入了三组关键稳健性演进，分别补齐了“自动摘要失败后的模型请求边界”、“断点恢复后的子 Agent 视图隔离”以及“子任务 Token 缺失时的父账本归集”：',
+      ],
+      bullets: [
+        '**T-18-E2 · 自动摘要失败后的出站裁剪与 Responses 链重放（`#9102` `d127ddb7` + `#9236` `2d7d8f24`）：** 自动摘要跳过或失败时，持久历史保持不变；`ContextBudgetMiddleware` 与 `LLMErrorHandlingMiddleware` 只在出站请求副本上经 `context_window.py::trim_messages_to_budget()` 按 `context_window`（扣除系统提示、输出上限与框架开销）保住系统提示、当前轮次与工具配对，先摘要化旧工具输出再删最旧轮次。服务端仍报上下文溢出时识别溢出码后仅裁剪**重试一次**，再次失败即退出；普通 400 不触发此分支，重试前后持久历史与检查点一致。`#9236` 进一步在裁剪后的出站副本上调用 `without_response_chain_id(message)` 清除链式响应 ID——因此**未裁剪对照组可沿用 `previous_response_id`**，而**预算主动裁剪和超窗重试均省略该字段**，确保最终序列化的 Responses 请求 `input` 携带保留历史与当前问题而不含已裁内容，原检查点与存储响应 ID 均保持不变。',
+        '**T-18-E3 · 断点恢复后子 Agent 复用父 Skill 视图的版本校验（`#9020`，固定提交 `0e4afd8b`）：** 区别于 `E1`（`#8938`）的异步批处理视图固定，本演进针对的是检查点断点恢复（含从待执行工具节点恢复）场景。`sandbox/middleware.py` 与 `skill_view.py` 将父视图的 Skill 名称与投影版本（projection revision）成对持久化在同一私有通道中（仅当存在版本或需清除旧值时写出该键，不破坏旧消费者结构）。恢复后 `task_tool.py` 必须通过现有 pin 机制核验并持有该版本（且运行期续租、直到 teardown 释放）：**同名且同版本才允许复用父沙箱**；同名但版本已变更、版本缺失、提供方无法确认或 pin 失败一律 **Fail-Closed 隔离运行**。',
+        '**T-18-E4 · 子任务模型调用入父 RunJournal 账本（`#9235`，固定提交 `d34d8618`）：** `subagents/token_collector.py::SubagentTokenCollector` 将记录改为按 `source_run_id` 索引并标记 `count_call: 1`，按响应实际 `model_name` 归桶：进度快照调用 `snapshot_records(include_pending=False)` **不提前结算待定项**（允许后续回调补报实测用量覆盖缺省记录；正数用量 > 明确报告零 > 缺失用量）；任务终态快照（含完成、取消、超时）若仍缺用量，计一次调用并递增该模型的 `missing_usage_calls`（不编造 Token、费用保持未知，且不混入 task/batch 的 Token 汇总）；明确报告零则计一次调用且不标缺失；重复终态回报按 `source_run_id` 去重不双计。此机制仅验证本地 RunJournal 归集，不推断服务商账单。',
+      ],
+      callout: {
+        type: 'warning',
+        title: '核验范围说明',
+        content:
+          '上述 E2/E3/E4 结论均基于对应固定提交（`d127ddb7`、`2d7d8f24`、`0e4afd8b`、`d34d8618`）的源码、文档与单测静态核验，上游合入不等同于已随正式版本发布，亦未打线上 API。',
+      },
+    },
   ],
   invariants: [
     '`bash_executions` 必须按流式 chunk 增量归并，保证子代理内部触发上下文压缩后早期命令执行证据仍完整保留；当 `shell_persistent` 为 `None` 时验收匹配器必须 Fail-Closed。',
@@ -167,6 +184,27 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/bytedance/deer-flow/commit/79448fc35096cf49acc97427cd42c67fafbc9083',
       change:
         '【T-18-E1 演进】异步批处理在提交期固定主代理 Skill 视图版本，经 `ThreadSkillViewPin` 在 `OpenSandbox` 上跨父任务结束持续共享至 `execution_done_event` 清理栅栏打开；启动前无 await 复检 pin 活性、防卡顿心跳复活过期 pin，其他未覆盖提供方或 pin 失效时安全回退隔离路径。',
+    },
+    {
+      date: '2026.12.14',
+      ref: 'd127ddb7 / 2d7d8f24 (#9102/#9236)',
+      url: 'https://github.com/bytedance/deer-flow/commit/2d7d8f24eb5eda7bfeee1163aa1c2dc66e4dcdcf',
+      change:
+        '【T-18-E2 演进】自动摘要失败后经 `ContextBudgetMiddleware` 与 `LLMErrorHandlingMiddleware` 仅对出站副本裁剪（预留系统提示与输出上限，超窗仅重试一次，普通 400 不触发，持久历史不变）；裁剪后经 `without_response_chain_id` 清除链式 ID，使预算裁剪与超窗重试的最终 Responses 请求省略 `previous_response_id`、重放保留历史（未裁剪照常沿用，检查点与原响应 ID 保留）。',
+    },
+    {
+      date: '2026.12.14',
+      ref: '0e4afd8b (#9020)',
+      url: 'https://github.com/bytedance/deer-flow/commit/0e4afd8b1cf6cd07b75e33035ad7b9544abc4ab6',
+      change:
+        '【T-18-E3 演进】断点恢复场景（区别于 E1 批处理）将 Skill 名称与投影版本成对存入检查点私有通道；恢复复用前经 `task_tool` 校验并 pin 住同版本，同名同版本才共享沙箱，版本变更/缺失/校验失败一律 Fail-Closed 隔离运行。',
+    },
+    {
+      date: '2026.12.14',
+      ref: 'd34d8618 (#9235)',
+      url: 'https://github.com/bytedance/deer-flow/commit/d34d8618d9e9a4e13cd638ea973e58018a4615be',
+      change:
+        '【T-18-E4 演进】`SubagentTokenCollector` 将子任务模型调用计入父 `RunJournal`（按实际模型归桶）：运行中不提前结算待定项，迟到用量可覆盖缺省记录，明确报零不标缺失，终态缺失记 `missing_usage_calls` 且不编造 Token，重复终态回报按 `source_run_id` 去重不双计（仅本地归集，不推断账单）。',
     },
   ],
   engineeringChecklist: [
