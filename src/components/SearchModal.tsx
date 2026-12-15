@@ -5,6 +5,7 @@ import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
 import { HANDS_ON_LABS } from '../data/labs';
 import { ARTICLE_PUBLISHER_NAMES } from '../data/meta';
 import { ALL_TEARDOWNS } from '../data/teardowns';
+import { SUBSYSTEM_LABELS } from '../data/teardowns/meta';
 import type { PageRoute } from '../types';
 
 interface Props {
@@ -29,7 +30,7 @@ export const SearchModal: React.FC<Props> = ({ open, onClose, onNavigate }) => {
     const term = q.trim().toLowerCase();
     const teardowns = ALL_TEARDOWNS.filter((t) => {
       if (!term) return true;
-      return `${t.repo} ${t.subsystem} ${t.title} ${t.oneLiner} ${t.sourceFiles.map((f) => f.path).join(' ')}`
+      return `${t.repo} ${t.subsystem} ${SUBSYSTEM_LABELS[t.subsystem]} ${t.title} ${t.oneLiner} ${t.sourceFiles.map((f) => [f.path, f.symbol].join(' ')).join(' ')}`
         .toLowerCase()
         .includes(term);
     }).slice(0, 6);

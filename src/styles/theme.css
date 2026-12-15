@@ -1255,3 +1255,40 @@ tr:last-child td {
   .teardown-title { font-size: 22px; }
   .story-pair, .option-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Link each claim to the revision that contains it. */
+.evidence-links, .radar-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.evidence-links { margin: 12px 0 18px; }
+.evidence-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font: 12px/1.65 var(--font-mono);
+  color: var(--accent);
+}
+.evidence-links svg { flex: none; }
+.verification-list { margin: 12px 0; }
+.verification-list > div {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr);
+  border-top: 1px solid var(--border);
+  padding: 10px 0;
+  gap: 10px;
+}
+.verification-list dt { color: var(--text); font-weight: 650; }
+.verification-list dd { margin: 0; overflow-wrap: anywhere; }
+.radar-change { padding: 16px 20px; overflow-wrap: anywhere; min-width: 0; font-size: 13px; color: var(--text-secondary); }
+.radar-change h3 { margin: 10px 0; font-size: 15px; line-height: 1.55; }
+.radar-change code { white-space: normal; }
+.radar-meta { justify-content: space-between; font: 12px/1.6 var(--font-mono); color: var(--text-muted); }
+.radar-meta strong { color: var(--text); }
+@media (max-width: 540px) {
+  .verification-list > div { grid-template-columns: 1fr; gap: 4px; }
+}

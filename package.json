@@ -8,6 +8,8 @@
     "build": "tsc -b && vite build",
     "check:data": "node scripts/check-data.mjs",
     "watch:repos": "node scripts/watch-repos.mjs",
+    "test:radar": "node --test scripts/radar.test.mjs",
+    "check:sources": "node scripts/check-sources.mjs",
     "lint": "oxlint",
     "preview": "vite preview"
   },

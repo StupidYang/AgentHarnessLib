@@ -14,7 +14,8 @@ import { ALL_ARTICLES } from '../data/articles';
 import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
 import { HANDS_ON_LABS } from '../data/labs';
 import { visibleCompletionCount } from '../data/progress';
-import radarSnapshot from '../data/radarSnapshot.json';
+import { radarSnapshot, TRACK_LABELS } from '../data/radar';
+import { InlineText } from '../components/RichText';
 import { ALL_TEARDOWNS } from '../data/teardowns';
 import { SUBSYSTEM_BADGE_CLASS, SUBSYSTEM_LABELS } from '../data/teardowns/meta';
 import type { PageRoute, TeardownSubsystem } from '../types';
@@ -30,16 +31,9 @@ const SUBSYSTEM_DESCS: Record<TeardownSubsystem, string> = {
   subagent: 'RAII 派生守卫、权限交集、可卸载信箱、共享预算与多代理协作',
   'runtime-protocol': '多端双向 JSON-RPC、细粒度串行化、审批挂起与自进化 Skill',
   sandbox: 'macOS Seatbelt、Linux Bubblewrap/Seccomp、Windows 受限令牌与托管代理',
+  'evals-observability': '评分器、历史任务重评、执行轨迹与缺失事件核对',
   retrieval: 'LSP 符号级代码检索、整文件 BM25 + RRF 与图谱混合索引',
 };
-
-const TRACK_GROUPS: { key: string; label: string }[] = [
-  { key: 'harness', label: '全栈 Harness' },
-  { key: 'memory-context', label: '记忆与上下文库' },
-  { key: 'self-evolution', label: '自进化与 Skill' },
-  { key: 'multi-agent', label: '多 Agent 协作' },
-  { key: 'retrieval', label: '代码检索与 RAG' },
-];
 
 export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
   const totalTrackable =
@@ -52,11 +46,11 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
       {/* Hero */}
       <section className="hero">
         <div className="hero-eyebrow">
-          <Sparkles size={14} /> 一线源码拆解 · 实时演进雷达 · 从零手写教程
+          <Sparkles size={14} /> 一线源码拆解 · 前沿演进雷达 · 从零手写教程
         </div>
         <h1>Agent Harness 一线源码拆解与从零实战库</h1>
         <p className="hero-desc">
-          不吃过时二手博客的冷饭——直接拉取 <strong>openai/codex、opencode、OpenViking、TencentDB-Agent-Memory、DeerFlow、Hermes</strong> 等当下仍在高速迭代的前沿开源源码（钉死 Commit SHA），按子系统横切拆解；同时完整保留 <strong>Step 00–11 从零手写 Nano Harness 教程</strong>作为原理底座。
+          从 <strong>Step 00–11</strong> 手写一个能调用工具、等待审批和断点续跑的 Agent。再对照开源实现，看清实际项目如何处理失败、保存状态和评估结果。
         </p>
 
         <div className="hero-cta-row">
@@ -77,13 +71,13 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
         <div className="stats-grid">
           <div className="stat-box">
             <div className="stat-num" style={{ color: 'var(--accent)' }}>{ALL_TEARDOWNS.length} 篇</div>
-            <div className="stat-label">钉死 Commit 的深度源码拆解（覆盖 {totalSourceFiles} 个核心文件）</div>
+            <div className="stat-label">固定版本的源码拆解 · {totalSourceFiles} 条源码引用</div>
           </div>
           <div className="stat-box">
             <div className="stat-num" style={{ color: 'var(--ok-text)' }}>
               {hotReposCount} / {radarSnapshot.repos.length}
             </div>
-            <div className="stat-label">监控前沿仓库高频活跃（90 天硬淘汰制）</div>
+            <div className="stat-label">近 {radarSnapshot.hotMaxDays} 天核到源码变更的仓库</div>
           </div>
           <div className="stat-box">
             <div className="stat-num" style={{ color: 'var(--openai)' }}>
@@ -100,11 +94,11 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
         </div>
       </section>
 
-      {/* 6 Subsystems Cross-Cut */}
+      {/* Subsystems */}
       <div className="section-head">
         <div>
-          <h2>按 6 大核心子系统横切拆解</h2>
-          <p>同一工程难题横向对比多个一线仓库的真实源码实现，直看数据结构、状态机与边界坑点。</p>
+          <h2>按核心子系统阅读</h2>
+          <p>从想解决的问题出发，比较不同项目的实现与适用条件。</p>
         </div>
         <button className="btn-secondary" onClick={() => onNavigate({ page: 'teardowns' })}>
           全部拆解 <ArrowRight size={15} />
@@ -138,7 +132,7 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
       <div className="section-head">
         <div>
           <h2>最新上线源码拆解</h2>
-          <p>每篇均附真实 GitHub 固定 Commit 文件直链、SVG 状态机图、源码验证不变量与跨仓库取舍。</p>
+          <p>跟着文章里的例子，打开固定版本的源文件，核对关键分支和测试。</p>
         </div>
         <button className="btn-secondary" onClick={() => onNavigate({ page: 'teardowns' })}>
           进入源码拆解库 <ArrowRight size={15} />
@@ -176,9 +170,9 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
                 </span>
               </div>
               <h3 style={{ margin: '0 0 6px', fontSize: 16.5 }}>{item.title}</h3>
-              <p style={{ margin: '0 0 10px', fontSize: 13.5, color: 'var(--text-secondary)' }}>{item.oneLiner}</p>
+              <p style={{ margin: '0 0 10px', fontSize: 13.5, color: 'var(--text-secondary)' }}><InlineText text={item.oneLiner} /></p>
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                覆盖 {item.sourceFiles.length} 个核心文件 · {item.invariants.length} 条工程不变量
+                {item.sourceFiles.length} 条源码引用 · {item.invariants.length} 条工程不变量
               </div>
             </div>
           );
@@ -188,8 +182,8 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
       {/* Live Radar Teaser */}
       <div className="section-head">
         <div>
-          <h2>前沿开源雷达（实时验活：{radarSnapshot.generatedAt}）</h2>
-          <p>覆盖全栈 Harness、字节/腾讯记忆与上下文库、自进化、多 Agent 协作与语义检索 5 大赛道。</p>
+          <h2>前沿开源雷达 · {radarSnapshot.generatedAt} UTC</h2>
+          <p>查看各仓库的近期提交、已核对的源码路径和站内拆解。</p>
         </div>
         <button className="btn-secondary" onClick={() => onNavigate({ page: 'radar' })}>
           查看完整雷达与最新提交 <ArrowRight size={15} />
@@ -198,15 +192,15 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
 
       <div className="card" style={{ padding: '18px 22px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {TRACK_GROUPS.map((group) => {
-            const list = radarSnapshot.repos.filter((r) => r.track === group.key);
+          {Object.entries(TRACK_LABELS).map(([key, label]) => {
+            const list = radarSnapshot.repos.filter((r) => r.track === key);
             return (
               <div
-                key={group.key}
+                key={key}
                 style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}
               >
                 <span style={{ minWidth: 112, fontSize: 12.5, fontWeight: 700, color: 'var(--text-secondary)' }}>
-                  {group.label}
+                  {label}
                 </span>
                 {list.map((r) => (
                   <a

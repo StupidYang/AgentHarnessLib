@@ -220,7 +220,7 @@ for (const m of roadmapSrc.matchAll(/sublabel: 'Step (\d{2})[^']*',(?:(?!\n  \},
 
 // 8. Validate plugin-based Source Teardowns (src/data/teardowns/*.ts)
 const teardownsDir = path.join(root, 'src/data/teardowns');
-const validSubsystems = new Set(['compaction', 'memory', 'subagent', 'retrieval', 'runtime-protocol', 'sandbox']);
+const validSubsystems = new Set(['compaction', 'memory', 'subagent', 'retrieval', 'runtime-protocol', 'sandbox', 'evals-observability']);
 const teardownIds = new Set();
 if (fs.existsSync(teardownsDir)) {
   const files = fs
@@ -238,19 +238,33 @@ if (fs.existsSync(teardownsDir)) {
       teardownIds.add(id);
     }
 
-    const sha = src.match(/\n  commitSha: '([0-9a-f]{7,64})'/i)?.[1];
-    if (!sha) fail(`src/data/teardowns/${file}: missing valid hex commitSha (7-64 chars)`);
-
-    const repoUrl = src.match(/\n  repoUrl: '(https:\/\/github\.com\/[^']+)'/)?.[1];
-    if (!repoUrl) fail(`src/data/teardowns/${file}: repoUrl must be a valid https://github.com/... URL`);
-
-    const sub = src.match(/\n  subsystem: '([a-z-]+)'/)?.[1];
-    if (!sub || !validSubsystems.has(sub)) {
-      fail(`src/data/teardowns/${file}: invalid subsystem "${sub ?? 'missing'}"`);
+    const { default: article } = await import('../src/data/teardowns/' + file);
+    const fullSha = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
+    if (!fullSha.test(article.commitSha)) fail(file + ': use a full Git object ID');
+    if (!/^[\w.-]+\/[\w.-]+$/.test(article.repo) || article.repoUrl !== 'https://github.com/' + article.repo) {
+      fail(file + ': repoUrl must match repo');
     }
-
-    if (!src.includes('sourceFiles: [')) {
-      fail(`src/data/teardowns/${file}: missing sourceFiles array`);
+    if (!validSubsystems.has(article.subsystem)) fail(file + ': invalid subsystem');
+    if (!article.sourceFiles?.length) fail(file + ': missing sources');
+    const keys = new Set();
+    for (const source of article.sourceFiles ?? []) {
+      if (!source.path || /(^\/|\\|[?#]|(^|\/)\.\.(\/|$))/.test(source.path)) fail(file + ': invalid source path');
+      if (source.commitSha !== undefined && !fullSha.test(source.commitSha)) fail(file + ': invalid source version');
+      if (source.id || source.lines || source.commitSha) {
+        if (!source.id || keys.has(source.id) || !source.symbol?.trim()) fail(file + ': invalid evidence ' + source.id);
+        keys.add(source.id);
+        const [from, to] = source.lines ?? [];
+        if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || from > to) fail(file + ': invalid line range');
+      }
+    }
+    const used = new Set(article.sections.flatMap((section) => section.evidence ?? []));
+    for (const key of used) if (!keys.has(key)) fail(file + ': unknown evidence ' + key);
+    for (const key of keys) if (!used.has(key)) fail(file + ': unused evidence ' + key);
+    if (article.verification || keys.size) {
+      if (!keys.size) fail(file + ': link the reproduction to source evidence');
+      for (const key of ['input', 'assertion', 'result', 'limit']) {
+        if (!article.verification?.[key]?.trim()) fail(file + ': missing verification.' + key);
+      }
     }
 
     const svgMatch = src.match(/\n  diagramSvg: `([\s\S]*?)`,/);
@@ -276,6 +290,29 @@ if (fs.existsSync(teardownsDir)) {
   }
 }
 
+// Compare the checked-in snapshot with the monitoring configuration without making network requests.
+const watch = JSON.parse(read('watch/repos.json'));
+const snapshot = JSON.parse(read('src/data/radarSnapshot.json'));
+const watched = new Set();
+for (const repo of watch.repos) {
+  for (const name of [repo.repo, ...(repo.aliases ?? [])]) {
+    if (watched.has(name.toLowerCase())) fail('Duplicate repository or alias ' + name);
+    watched.add(name.toLowerCase());
+  }
+  const entry = snapshot.repos.find((r) => r.repo === repo.repo);
+  if (!entry || entry.track !== repo.track || entry.language !== repo.language
+      || JSON.stringify(entry.aliases) !== JSON.stringify(repo.aliases ?? [])
+      || JSON.stringify(entry.subsystems) !== JSON.stringify(repo.subsystems)) {
+    fail(repo.repo + ': missing or outdated snapshot, run npm run watch:repos');
+  }
+  if (!repo.pathPrefixes?.length || !repo.subsystems.every((s) => validSubsystems.has(s))) {
+    fail(repo.repo + ': missing path prefixes or invalid subsystem');
+  }
+}
+if (watch.repos.length !== snapshot.repos.length || !read('watch/radar-latest.md').startsWith('# 前沿雷达 · ' + snapshot.generatedAt)) {
+  fail('Radar files out of sync');
+}
+
 if (errors.length > 0) {
   console.error('❌ Knowledge base data validation FAILED:\n');
   for (const err of errors) console.error(`  - ${err}`);
@@ -283,6 +320,6 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `✅ Data check passed: ${teardownIds.size} teardowns, ${lessonSet.size} lessons, ${labSet.size} labs, ${articleSet.size} articles, ${diagramSet.size} SVG diagrams, ${graphNodeIds.size} graph nodes — 0 broken links.`
+  `✅ Data check passed: ${teardownIds.size} teardowns, ${lessonSet.size} lessons, ${labSet.size} labs, ${articleSet.size} articles, ${diagramSet.size} SVG diagrams, ${graphNodeIds.size} graph nodes — local references checked.`
 );
 void warn;

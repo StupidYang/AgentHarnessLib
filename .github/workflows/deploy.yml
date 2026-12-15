@@ -33,6 +33,9 @@ jobs:
       - name: Validate knowledge base data integrity
         run: npm run check:data
 
+      - name: Check radar selection rules
+        run: npm run test:radar
+
       - name: Run linter
         run: npm run lint
 

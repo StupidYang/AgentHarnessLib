@@ -7,6 +7,7 @@ export const SUBSYSTEM_LABELS: Record<TeardownSubsystem, string> = {
   retrieval: '代码检索与 RAG',
   'runtime-protocol': '执行循环与协议',
   sandbox: '沙箱与权限隔离',
+  'evals-observability': '评测与可观测性',
 };
 
 export const SUBSYSTEM_BADGE_CLASS: Record<TeardownSubsystem, string> = {
@@ -16,4 +17,5 @@ export const SUBSYSTEM_BADGE_CLASS: Record<TeardownSubsystem, string> = {
   retrieval: 'badge-openai',
   'runtime-protocol': 'badge-openai',
   sandbox: 'badge-anthropic',
+  'evals-observability': 'badge-core',
 };
