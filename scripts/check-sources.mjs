@@ -2,6 +2,24 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 
+async function loadRemote(url) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error('HTTP ' + response.status);
+      }
+      return await response.text();
+    } catch (error) {
+      if (attempt >= 3 || /^HTTP 4/.test(error.message)) {
+        throw new Error(error.cause?.code ?? error.message);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+    }
+  }
+}
+
 const args = process.argv.slice(2);
 const local = args[0] === '--local' ? args.splice(0, 2)[1] : undefined;
 if (!args.length || (local && args.length !== 1)) {
@@ -26,9 +44,7 @@ for (const id of args) {
             { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
         } else {
           const url = 'https://raw.githubusercontent.com/' + key.split('/').map(encodeURIComponent).join('/');
-          const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          text = await res.text();
+          text = await loadRemote(url);
         }
         files.set(key, text.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n'));
       }
