@@ -1,23 +1,38 @@
-# 多 AI 并行源码拆解任务看板（零冲突协作 SOP）
+# 源码拆解任务看板
 
-本仓库采用**插件式自动发现架构** + **90 天活跃度硬淘汰机制**：
-- 新增一篇源码拆解，**只需新建 1 个文件**：`src/data/teardowns/<id>.ts`（`export default teardown`）；
-- **无需修改** `index.ts`、`types.ts`、`DiagramRenderer.tsx` 或任何页面文件；
-- 多个 AI（Codex / Claude Code / Cursor / Antigravity）可各自在独立分支或 `git worktree` 中并行认领不同任务，合回 `main` **零文件冲突**；
-- **只拆当前仍在高速迭代的真·前沿项目**：所有入库仓库经 2026-12-03 实时验活；凡超过 **90 天无实质提交** 的项目一律由 `npm run watch:repos` 标红淘汰（例如 `letta-ai/letta` 已降级移出核心高频队列）。
+选题 AI 用[每日巡检提示词](./prompts/daily-radar.md)，写稿 AI 用[看板写稿提示词](./prompts/teardown-writer.md)。入口是本页的**当前队列**。下方历史批次保留原日期、当时的状态和已采用证据，不能凭旧标题重复领单。
 
----
+## 一、当前队列与交接方式
 
-## 一、给任意 AI 领单的通用指令（直接复制发送）
+- 每日巡检维护本页与雷达。文章作者以任务号建独立分支，核对未合并 PR，按目标文件排除冲突。作者交回任务号、检查结果、PR 和部署证据，由巡检或集成者回填状态。状态依次为待认领、在写、待合并、已合并待部署、已上线。实际未部署时不得提前标上线。
+- 每单只改对应的 `src/data/teardowns/<文件名>`。每篇的基准用 git rev-parse HEAD 读取完整对象 ID。第二个提交涉及的文件单独写 commitSha 和 lines，正文 evidence 指向该条 id。逐条核对实际分支、对照测试和读者能复查的输入，详见 [AGENTS.md](../AGENTS.md)。
+- 表中实验是验收设计，实际运行范围看文章的“复核这个例子”和交付记录。上游提交日期、本站核验日期和发布日期分开。用 `npm run watch:repos` 的样本定位线索，不能通过标题自动立项。
 
-把 `<TASK_ID>` 换成下表中的任务编号（如 `T-02`、`T-06`、`T-11`）即可发给任意 AI：
+### 2026-12-15 · 评测、轨迹和可靠性
 
-> 请阅读 `docs/TEARDOWN-TASK-BOARD.md` 与 `src/types.ts` 中的 `SourceTeardown` 类型定义，并参考标杆样板 `src/data/teardowns/codex-compaction.ts`。
-> 认领任务 **`<TASK_ID>`**：
-> 1. 将目标 GitHub 仓库浅克隆（`git clone --depth 1`）到本机临时目录（**切勿克隆到 `AgentHarnessLib` 仓库内部**），记录精确的 `HEAD` Commit SHA（40 位）。
-> 2. 逐行阅读目标子系统的真实源码，只写源码中实际存在的文件路径、函数/结构体名、数据结构与边界处理，严禁看 README 瞎编。
-> 3. **只新建 1 个文件**：`src/data/teardowns/<id>.ts`（`id` 必须与文件名一致），包含：钉死 `commitSha`、`sourceFiles`、`diagramSvg`（可选，使用 CSS 变量，严禁写死 `#fff`/`#000` 或 `<script>`）、结构化 `sections`、`invariants`、`crossRepoCompare` 与 `engineeringChecklist`。不要修改仓库中其他共享文件。
-> 4. 本地运行 `npm run check:data`、`npm run lint`、`npm run build`，全部 0 error / 0 warning 后汇报完成并给出可合并的 commit。
+| 任务 | 状态 / 优先级 | 项目 · 子系统 | 唯一目标文件 | 选题与最小验收 | 固定版本证据 |
+| --- | --- | --- | --- | --- | --- |
+| **T-32** | 本轮在写 · P0 | `harbor-framework/harbor` · evals-observability | `harbor-regrade-retry.ts` | **原任务超时了，重新评分拿到 0 分，还要再跑一遍吗？** 把原任务的错误、重评自己的异常、评分结果分开。站内已有评测方法，这里可以落到队列到底会重试几次。单步任务保留一次历史限流错误，让评分器正常给出 0 分。核对评分只执行一次，原错误仍在。再让重评环境首次启动超时，观察它多尝试一次。 | [实现 532f244](https://github.com/harbor-framework/harbor/blob/532f244b89d546fb4dd39448be09c4526c784661/src/harbor/trial/queue.py) · [测试](https://github.com/harbor-framework/harbor/blob/532f244b89d546fb4dd39448be09c4526c784661/tests/unit/test_regrade.py) |
+| **T-33** | 本轮在写 · P0 | `UKGovernmentBEIS/inspect_ai` · evals-observability | `inspect-ai-choice-scoring.ts` | **单选题正确答案是 A，模型答 A/B，为什么以前也能得分？** 接着美团的评测器校准写。固定模型输出，改解析器就能改变分数，读者可以自己判断是哪一层改进了。把 A、A/B、A 后跟解释分别交给单选解析器。再切换多选设置，看多个标签能否被完整提取。分开记录原文、解析结果和给分。 | [实现 8de4b92](https://github.com/UKGovernmentBEIS/inspect_ai/blob/8de4b925552b6d4bc92053d11ae78fe5f1d67dc1/src/inspect_ai/solver/_multiple_choice.py) · [测试](https://github.com/UKGovernmentBEIS/inspect_ai/blob/8de4b925552b6d4bc92053d11ae78fe5f1d67dc1/tests/solver/test_multiple_choice.py) |
+| **T-34** | 本轮在写 · P0 | `langchain-ai/langgraph` · runtime-protocol | `langgraph-async-save-failure.ts` | **第一步保存失败，为什么第二步可能已在跑，第三步却必须停？** 用三步流程讲异步持久化的代价。保存异常被执行循环观察到后，应阻止后续调度。已经发生的外部操作仍然需要单独处理。在节点 one 后令检查点写入失败。节点 two 等待失败信号，检查调用记录里没有 three，且调用方能收到原异常。无需调用模型。 | [实现 067c03a](https://github.com/langchain-ai/langgraph/blob/067c03a126a924fb376f5577e10f8e01462c292b/libs/langgraph/langgraph/pregel/_loop.py) · [测试](https://github.com/langchain-ai/langgraph/blob/067c03a126a924fb376f5577e10f8e01462c292b/libs/langgraph/tests/test_pregel.py) |
+| **T-35** | 本轮在写 · P1 | `OpenHands/software-agent-sdk` · evals-observability | `openhands-trajectory-journal.ts` | **任务完成了，上传一半的执行轨迹还能用来评测吗？** 对比一次写入短暂失败、提交结果不明、重试耗尽。给读者看从本地日志到上传端，各自如何识别重复和缺失。逐个制造写失败和上传中断。对照恢复前后的事件序号，核实重试保留原事件，最终无法写回时会留下缺口记录。 | [实现 861f347](https://github.com/OpenHands/software-agent-sdk/blob/861f3475886c2690c0e05b2d45f91276f0473b21/openhands-sdk/openhands/sdk/trajectory/journal.py) · [测试](https://github.com/OpenHands/software-agent-sdk/blob/861f3475886c2690c0e05b2d45f91276f0473b21/tests/sdk/trajectory/test_capture.py) |
+| **T-36** | 本轮在写 · P1 | `agentscope-ai/agentscope` · runtime-protocol | `agentscope-tool-argument-repair.ts` | **流式工具参数缺了几个字符，自动修复会不会悄悄改了值？** 已有 AgentTeams 偏团队调度。这里补单次工具执行前的解析与拒绝条件，可以直接关联基础课。对照缺少尾括号的数组、带引号的字符串和截断后吞掉分隔符的值。逐例比对原始文本、修复值和异常，避免把能解析当成值正确。 | [实现 082d600](https://github.com/agentscope-ai/agentscope/blob/082d6006161f543e26e06f962c16387cb8322151/src/agentscope/_utils/_common.py) · [测试](https://github.com/agentscope-ai/agentscope/blob/082d6006161f543e26e06f962c16387cb8322151/tests/tool_argument_repair_test.py) |
+| **T-37** | 待认领 · P1 | `agno-agi/agno` · runtime-protocol | `agno-mcp-url-elicitation.ts` | **用户点了继续，MCP 服务端为何还能再次要求打开链接？** 现有雷达里尚无独立拆解的项目。用一次外部确认讲清暂停、用户回答与工具确认的区别。分别模拟继续但没回答、明确拒绝、服务端再次要求确认。记录每一步待处理要求及实际工具调用次数。 | [实现 2158392](https://github.com/agno-agi/agno/blob/2158392b93261f4cd8e2b7e037ea0733c067bd52/libs/agno/agno/tools/mcp/pause.py) · [测试](https://github.com/agno-agi/agno/blob/2158392b93261f4cd8e2b7e037ea0733c067bd52/libs/agno/tests/unit/tools/test_mcp_pause.py) |
+| **T-38** | 待认领 · P2 | `langchain-ai/deepagents` · runtime-protocol | `deepagents-missing-mcp-tools.ts` | **MCP 服务恢复了，却少了一个历史工具，旧会话还能接着聊吗？** 拆服务连接失败与服务正常但工具已撤两种情况。工具搜索结果仍保留旧引用，下一次模型请求如何处理，值得单篇。在同一线程里先让工具被发现，再撤下它。检查下一次请求如何声明工具，以及何时撤下兼容声明。区分模型提供方。 | [实现 a034066](https://github.com/langchain-ai/deepagents/blob/a034066b1181c1a3d4998429e3f494422a7708a2/libs/code/deepagents_code/mcp_tool_changes.py) · [测试](https://github.com/langchain-ai/deepagents/blob/a034066b1181c1a3d4998429e3f494422a7708a2/libs/code/tests/unit_tests/test_mcp_tool_changes.py) |
+| **T-39** | 待认领 · P2 | `opensandbox-group/OpenSandbox` · sandbox | `opensandbox-create-cancellation.ts` | **用户取消创建环境时，远端可能刚创建成功，先等还是先清理？** 补已有本机沙箱文章没展开的远端资源生命周期。把取消请求、在途写入返回、回滚完成放在一条时间线上。让创建调用停在写入中途，再取消本地任务。核对写入结束和回滚的先后顺序，并区分远端写入失败和成功。 | [实现 d1f13ac](https://github.com/opensandbox-group/OpenSandbox/blob/d1f13ac9eaa1037c5274571e850d0af3ac1aa848/server/opensandbox_server/services/k8s/kubernetes_service.py) · [测试](https://github.com/opensandbox-group/OpenSandbox/blob/d1f13ac9eaa1037c5274571e850d0af3ac1aa848/server/tests/k8s/test_kubernetes_service.py) |
+| **T-23-E2** | 待认领 · P2 | `TelegramMessenger/Dictator` · sandbox | `telegram-dictator-host-vm.ts` | **文件草稿交给客户端，什么时候才能记作已发送？** 已有宿主与虚拟机拆解，12 月 15 日这次修复适合做短篇。客户端等待用户和实际发送回执可能相隔很久。令客户端返回待用户操作、拒绝或已发送。查看记录何时落盘，待处理与拒绝后的再次尝试是否仍可进入发送流程。 | [实现 e625d46](https://github.com/TelegramMessenger/Dictator/blob/e625d461e05da27cfc9bf5e1bccf80b2c70ebb73/Sources/HarnessCore/SentFiles.swift) · [测试](https://github.com/TelegramMessenger/Dictator/blob/e625d461e05da27cfc9bf5e1bccf80b2c70ebb73/Tests/HarnessCoreTests/SentFilesTests.swift) |
+
+### 同批旧稿复核
+
+| 任务 | 状态 | 唯一目标文件 | 复核重点 |
+| --- | --- | --- | --- |
+| T-31-E1 | 本轮在写 | `deerflow-redis-stream-leases.ts` | 对照 27cbb45 与 e231982，分离停止发布、远端释放和删除成功。 |
+| T-26-E1 | 本轮在写 | `deerflow-persistent-workers.ts` | 分开 cc33977 的唤醒与 34d5992 的引用编辑、模型装配。 |
+| T-28-E1 | 本轮在写 | `google-adk-memory-consistency.ts` | 以 a293753e 中实际使用的回滚函数、调用起点与正文 ID 为准。 |
+| T-29-E1 | 本轮在写 | `openclaw-compaction-receipts.ts` | 文件清单、前台收据、空闲预热各自指向正确版本，复核四分之一的文件段预算。 |
+| T-30-E1 | 本轮在写 | `lattice-campaign-recovery.ts` | 同一 Hub 的第一次写入成功、后一次失败，再进入恢复函数能否补齐。 |
+| T-24-E1 | 本轮在写 | `allen-durable-run-resume.ts` | 区分拒绝盲重试和保证外部动作恰好执行一次。 |
+| T-25-E2 | 本轮在写 | `cognee-code-graph-checkouts.ts` | 统一冷启动等待与暖查可能读旧索引的描述。 |
 
 ---
 
@@ -70,7 +85,7 @@
 
 只收有明确行为变化、能拿固定版本和测试讲清楚的题。认领与上线状态以下表为准，不改变上面 23 项的已上线状态；上游合入不等于对应版本已发布。编号 `-E1` 为原拆解的演进单，`T-21+` 为独立新拆解。首批优先 **T-03-E1、T-06B-E1、T-21**。**12 月 9 日补充**：新增 T-01-E1、T-12-E1、T-24。本批先派 **T-12-E1、T-01-E1**；T-06B-E1 和 T-10-E1 已认领则继续由原负责人处理新增验收点。
 
-- **演进单**：独立分支 `teardown/<任务号小写>`，只改该行指定的已有文件，追加 `evolutionLog`。围绕「以前怎样 → 为什么改 → 现在怎样 → 仍有哪些边界」写；旧版正文和原始 `commitSha` 不动，演进链接指向对应的上游证据。一个目标文件同一时间只安排一个认领者。
+- **演进单**：独立分支 `teardown/<任务号小写>`，只改该行指定的已有文件，追加 `evolutionLog`。围绕「以前怎样 → 为什么改 → 现在怎样 → 仍有哪些边界」写；历史基准和原始 `commitSha` 保留，发现错误时同步修正文和图，演进链接指向对应的上游证据。一个目标文件同一时间只安排一个认领者。
 - **新拆解**：按本看板原有 SOP，只新建指定文件。表中 PR、commit 或 release 是起点，不代替直读源码；核验选定提交上每个引用路径与符号，区分源码、发布和复现实测。两类任务都跑 `check:data`、`lint`、`build`，提 PR，不直接推 `main`。
 
 ### 已有拆解：补演进记录
@@ -181,11 +196,11 @@
 
 1. **一单一条独立分支**（或 `git worktree`）：`git checkout -b teardown/<id>`。新拆解只新增 `src/data/teardowns/<id>.ts`；演进单只改表内对应的已有文件。
 2. **源码真实性红线**：
-   - `commitSha` 必须是从真实克隆仓库 `git rev-parse HEAD` 获取的真实 SHA；
+   - `commitSha` 使用实际仓库的完整对象 ID，每个跨版本证据单独指定版本。
    - `sourceFiles` 中每条路径必须在对应 Commit 下真实存在；
    - `diagramSvg`（如有）必须使用 CSS 变量（`var(--bg-elevated)`、`var(--text)`、`var(--accent)` 等），禁止硬编码 `#fff` / `#000`。
 3. **自动门禁**：合并前必跑 `npm run check:data && npm run lint && npm run build`。
-4. **淘汰巡检**：定期运行 `npm run watch:repos` 刷新 `watch/radar-latest.md`，超过 90 天无提交标红 `STALE` 的仓库直接移出高频监控。
+4. **淘汰巡检**：定期运行 `npm run watch:repos` 刷新 `watch/radar-latest.md`，最新提交超过 90 天才标记 `STALE` 并复核降频。`UNKNOWN` 或 `ERROR` 不代表停更。
 
 ---
 

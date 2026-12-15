@@ -8,6 +8,8 @@
 
 | 入口 | 适合什么时候看 |
 | --- | --- |
+| [前沿雷达](https://stupidyang.github.io/AgentHarnessLib/#/radar) | 筛选项目与近期代码改动，查看同一提交里变动的测试文件。 |
+| [源码拆解](https://stupidyang.github.io/AgentHarnessLib/#/teardowns) | 按子系统读实际案例，从正文跳到固定版本的实现与回归测试。 |
 | [基础教程 Step 00–11](https://stupidyang.github.io/AgentHarnessLib/#/fundamentals/setup-env) | 想手写一套最小 Harness。从原生模型客户端开始，最后组装交互式 CLI。第一课有 Bash 和 PowerShell 两套起步命令。 |
 | [动手实战 Lab](https://stupidyang.github.io/AgentHarnessLib/#/labs/lab-s01-loop) | 想单独练一个机制，例如工具分派、Hooks、上下文编译或断点续跑。 |
 | [路线与知识图谱](https://stupidyang.github.io/AgentHarnessLib/#/roadmap) | 想按阶段学习，或从某个技术主题跳到对应课程和原文。打卡只保存在当前浏览器；网站导航和页脚可直接返回仓库。 |
@@ -43,10 +45,16 @@ npm run dev
 
 ```bash
 npm run check:data   # 检查课程、文章、图谱引用及授权文件
+npm run test:radar   # 离线回放雷达筛选用例
 npm run lint
 npm run build        # 构建产物位于 dist/
 npm run preview      # 预览构建产物
 ```
+
+## 两个 AI 的工作交接
+
+- [每日巡检提示词](docs/prompts/daily-radar.md) 用于发现新项目、核实代码改动和维护[任务看板](docs/TEARDOWN-TASK-BOARD.md)。运行 `npm run watch:repos` 生成 `watch/radar-latest.md` 和 `src/data/radarSnapshot.json`。网页展示上次扫描的 UTC 快照。提交样本有限，需要手动补查遗漏时段。读取失败时默认保留旧文件，`--allow-partial` 仅供明确接受缺口的临时诊断。
+- [看板写稿提示词](docs/prompts/teardown-writer.md) 用于按任务号写新稿、跟踪演进或纠错。用 `npm run check:sources -- <文章ID>` 在线核对，或用 `npm run check:sources -- --local <上游目录> <文章ID>` 读取本地 Git 对象。带 id 的来源会额外检查行段和符号文本。测试是否运行和结论是否成立需要单独确认。
 
 ## 内容维护与部署
 
