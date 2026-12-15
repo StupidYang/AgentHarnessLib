@@ -177,6 +177,17 @@ const teardown: SourceTeardown = {
           '定时静默门控判断的是“这一轮模型最终有没有产出实质回复”，不等同于外部 IM 通道的消息送达回执；v1.0.0 迁出的只是 ByteRover/RetainDB 等第三方插件的维护归属，Hermes 核心内置记忆与 Skill 自进化能力不受影响。',
       },
     },
+    {
+      heading: '5. 2026.12 演进（E2 / E3 / E4）：恢复查错不误投、专用存储池隔离与单次交接/父子 Trace 隔离',
+      body: [
+        '2026 年 12 月中旬 Hermes 网关与运行时连补了三组高并发边界（基于固定提交源码与单测静态核验）：',
+      ],
+      bullets: [
+        '**消息恢复时“查失败”不是“查不到”，旧路由归属停在被接管的父会话（`c492a88c` / `4eed4852`）**：`session_recovery.py` 遇到持久层读取异常直接抛错并保留待恢复 spool 文件，绝不把读取报错当成 `None`（确认无记录）而改投到别的会话；旧嵌套 Worker 完成回溯遇到用户 `/resume` 接管的父会话（`_chat_adopted`）时，复用与路由自愈相同的接管证明判定归属，不再误丢活父会话的结果（路由决定 ≠ 收件回执）。',
+        '**拆分专用 `store.aio` 存储线程池（`5bbe4386`）**：把 `attach` 历史准备、deferred-pick 落库（`runner=store.aio.call`）、`release_handed_off_receipts` 绑定写入与 `reserve_child` 迁到专用 `store.aio` 池（插件清单扫描与 `config.yaml` 留在默认 `asyncio.to_thread`）。它隔离的是**默认线程池排队饱和**，并**不等于消除 SQLite 写锁或事务争用**。',
+        '**单次路由交接 + 委派子 Agent 不抢父回合 Trace（`c54229f6` / `406fd0ba`）**：挂起的回合路由结果放在跨复制上下文共享引用的槽位对象里，任意一个符合条件的 Worker 取走后所有副本同时清空，绝不被第二个 Worker 重复消费；观测侧 `TurnTrace` 通过弱引用 `bind_turn_trace` 绑定到本回合首个调模型的 Agent，委派子 Agent 保留自己的 API 计时但绝不会抢写或吃掉父回合的 trace 日志行。',
+      ],
+    },
   ],
   invariants: [
     '会话运行期修改 `MEMORY.md` / `USER.md` 必须只写磁盘、绝不改动已发送的 System Prompt 快照，保证 Prompt Cache 命中率。',
@@ -209,6 +220,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/NousResearch/hermes-agent/commit/624927802491ea34470da4127f9f0de9e3b27e0b',
       change:
         '【T-15-E1 演进】`CronRunRetention` 对 `agent_context="cron"` 的静默/空回复/仅含兜底解释巡检在 `sync_turn`、`queue_prefetch`、`on_session_end` 三个交接点全量跳过（不影响有实质回复的 cron 与普通会话，判定依据为回复内容而非送达回执）；v1.0.0 将 ByteRover/RetainDB 移入 Labs 插件目录（已有用户自动迁移保配置与存量记忆，新用户按需安装，核心内置记忆未移除）。',
+    },
+    {
+      date: '2026.12.15',
+      ref: 'c492a88c / 4eed4852 / 5bbe4386 / c54229f6 / 406fd0ba',
+      url: 'https://github.com/NousResearch/hermes-agent/commit/c492a88c4dacad7cf9cb45fca593c68a866e4cae',
+      change:
+        '【T-15-E2/E3/E4 演进】恢复读库异常抛错保 spool 文件不误判 miss 改投，旧子路由回溯停在已接管父会话（c492a88c/4eed4852）；将 attach/pick/reserve_child 等存储写入迁入专用 `store.aio` 池隔离执行器排队（不消除 SQLite 写锁争用）（5bbe4386）；共享槽位确保回合路由结果只交一个 Worker 消费，弱引用 `bind_turn_trace` 防止委派子 Agent 抢写父回合 trace（c54229f6/406fd0ba）。',
     },
   ],
   engineeringChecklist: [

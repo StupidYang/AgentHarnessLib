@@ -146,6 +146,17 @@ const teardown: SourceTeardown = {
         '**过期后先验指纹再扩展重建**：缓存过期时，先核对旧前缀的指纹有没有变——没变才清理旧缓存并把前缀扩展到当前最大范围重建；变了就只保留指纹等下一轮，防止把动态变化的指令错误地锁进缓存链。',
       ],
     },
+    {
+      heading: '3. 2026.12 演进：工具调用、代码与媒体部分如何参与前缀门槛估算？（`#8234`）',
+      body: [
+        '旧版 `_estimate_request_tokens` 只统计 `part.text` 的字符数，把工具调用、工具返回、可执行代码与媒体内容全当成 `0`——导致两种相反的误判：前缀里全是超大工具结果时一直不开缓存；而前缀很小、只是末尾挂了一个超大工具结果或图片时，又放行去调 `caches.create` 撞 `400`。`#8234`（`b25c0aa` / `1bc699f`）引入 `_part_character_count()` 统一补齐：',
+      ],
+      bullets: [
+        '**工具与代码按文本/JSON 长度计入**：`function_call` 统计 `name + JSON(args)`，`function_response` 统计 `name + JSON(response)`，`executable_code` 与 `code_execution_result` 统计对应代码与输出长度。',
+        '**媒体按每项 258 Token 估算**：每个图片/PDF 页等媒体部分统一按 `_MEDIA_PART_CHARACTER_COUNT = 258 * 4` 计入字符估算，防止尾部大图撑大整请求却让极小前缀溜过门禁。',
+        '**三组对照与三口径分离**：① 前缀主要是大工具结果 → 顺利过门禁建缓存；② 仅尾部有大工具结果或媒体而前缀很小 → 拦住不调 `caches.create`；③ 整体小前缀 → 不建缓存。且始终区分**本地缓存准入估算**、**服务端缓存命中统计**与**供应商计费账单**，绝不混成一个数。',
+      ],
+    },
   ],
   invariants: [
     '显式缓存准入必须优先读取 `initial_prompt_token_count`（首跳输入大小），绝不直接拿多跳累计 `prompt_token_count` 替代。',
@@ -171,6 +182,13 @@ const teardown: SourceTeardown = {
       ref: '85662c9',
       url: 'https://github.com/google/adk-python/commit/4f9780792182156887ad2b3e6dbd4cac73d17073',
       change: '首次建立 Google ADK 显式上下文缓存源码拆解：覆盖首跳 `initial_prompt_token_count` 准入修正（commit `4f97807`）、前缀占比缩放与模型下限门禁。',
+    },
+    {
+      date: '2026.12.15',
+      ref: 'PR #8234 (b25c0aa / 1bc699f)',
+      url: 'https://github.com/google/adk-python/pull/8234',
+      change:
+        '【T-22-E1 演进】`_part_character_count()` 将 `function_call`/`function_response`（名称+JSON）、代码执行与媒体（按 258 tokens/项）纳入前缀占比估算：大工具结果在前缀内可过门槛建缓存，仅在尾部时拦住小前缀防 400；明确区分缓存准入估算、命中统计与供应商计费。',
     },
   ],
   engineeringChecklist: [

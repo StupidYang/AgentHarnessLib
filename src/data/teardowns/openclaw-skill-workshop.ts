@@ -150,6 +150,16 @@ const teardown: SourceTeardown = {
         '**畸形会话键宁可报错，绝不静默退回默认 Agent**：每个会话都用严格的 `agent:<id>:<rest>` 格式标识（同时保留外部平台区分大小写的不透明 Peer ID）。一旦碰到格式损坏的 `agent:...` 键（`malformed_agent`），系统直接抛异常拒收——绝不“好心”塞给默认 Agent 酿成串台事故。全局定时任务也会显式路由进 `"global"` 队列，不会误落进 `agent-main` 导致心跳器永远读不到。',
       ],
     },
+    {
+      heading: '3. 2026.12 演进：排队未开始时的 Stop 释锁、独立服务退防误唤醒与复用线程补齐工具结果',
+      body: [
+        '2026 年 12 月中旬 OpenClaw 补齐了两条运行时控制面边界（基于固定提交源码与单测静态核验）：',
+      ],
+      bullets: [
+        '**按 Stop 时还在排队未进执行，谁来释放会话队列？（`#219539` `6e4ab8a` + `#222437` `8c15194`）**：如果回复在进入执行前就卡在排队态（无已注册 fence、无执行清理、无挂载后端、且无原生回合如 ACP 借用 `withSessionTurn` 持有执行权），强制清理会直接退役该 owner、释放 mailbox 选中态，并经 abort signal 取消 writer admission 排队（绝不误释正在写的活跃 writer 或提前放行后继）。若子代理已停而独立后台服务稍后退出，退出等待按 owner 索引并跨重试与 Gateway 重启持久退役，防止已停子代理被误唤醒；但新请求仍可显式重新等待存活的服务。',
+        '**切回复用 Codex 线程时，怎么补齐漏看的工具调用与结果？（`#222655` `e46a200`）**：`selectCodexStaleBindingDelta()` 按调用出现次序追踪 `missedCallIds`，只把漏看调用对应的 `toolResult`（含位置偏移的晚到结果）随调用一起补传，已被游标覆盖的调用结果则绝不重复塞入；同时传入 `options: { toolResults: preserveToolPayloads }`，仅在会渲染工具正文的投影里选入结果，省略正文的投影不白占预算（此规则专用于 OpenClaw 线程复用增量投影，不与 DeerFlow 中间件规则混同）。',
+      ],
+    },
   ],
   invariants: [
     '`resolveManifestActivationPluginIds()` 在整个规划过程中绝不导入任何插件运行时代码，保证冷启动与受限策略过滤的纯静态安全性。',
@@ -175,6 +185,13 @@ const teardown: SourceTeardown = {
       ref: '3e13d0f',
       url: 'https://github.com/openclaw/openclaw/commit/3e13d0fb41f0aff87d98c6ca0752fea7ef736499',
       change: '首次建立 OpenClaw 多通道路由、会话键隔离与零导入插件激活规划面源码拆解。',
+    },
+    {
+      date: '2026.12.15',
+      ref: 'PR #219539 / #222437 / #222655',
+      url: 'https://github.com/openclaw/openclaw/pull/219539',
+      change:
+        '【T-16-E1/E2 演进】Stop 强制清理可退役尚未启动且无执行托管权的排队 owner 并释放 mailbox/writer admission，独立后台服务稍后退出不再误唤醒已停子代理且支持显式再等待存活服务（#219539/#222437）；切回复用线程时 `selectCodexStaleBindingDelta` 按调用次序补齐漏看工具结果（含晚到结果），仅在渲染工具正文的投影中选入且不重复覆盖已包含调用（#222655）。',
     },
   ],
   engineeringChecklist: [

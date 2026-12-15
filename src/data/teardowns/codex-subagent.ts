@@ -173,6 +173,7 @@ const teardown: SourceTeardown = {
       bullets: [
         '**三态环境授权**：派子代理时可明确选三种授权——默认继承父环境、只给单个指定环境、或者**显式给空（彻底不给环境访问权）**，而且再往下派孙任务也会继续遵守。被休眠的子代理如果被兄弟代理唤醒，系统会先清空唤醒者带来的环境配置，只还原这个子代理自己休眠前保存的原授权，绝不串权。',
         '**动态调低并发上限，必须把“正在启动中的名额”也算进去**：驻留管理器在同一把锁里同时记着“已加载的（含空闲）+ 正在启动预留中的”两类槽位。运行时想临时把并发上限调低，只要新上限小于这两者之和就会直接拒绝，避免把半路正在启动的子任务挤爆配额。',
+        '**委派/定时回合的“开场项”识别（`#67995` `29c1cba`）**：子代理委派（`<codex_delegation>`）或定时自动化（`automation_run` / `automation_update` / `<heartbeat>`）往往以一条工具输出作为开场；旧摘要只找第一条 `UserMessage`，会导致后续人类中途插话（steering）反客为主变成“开场提示”。现在 `TurnItemsView::Summary` 先跳过开头的压缩项，用 `is_delivered_prompt()` 识别合法委派/定时开场（否则回退第一条 `UserMessage`），且 `TurnCache` 在发布回合元数据前会核对存储历史中该 `prompt_id` 确实存在，确保实时与持久化摘要认同一个开场项，后续插话老实记为 steer。',
       ],
     },
   ],
@@ -212,6 +213,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/openai/codex/pull/66257',
       change:
         '【T-03-E1 演进】拆分环境授权（`spawn_environment_ids` 支持默认继承 / 单环境 / 显式空授权，冷恢复时从 `EvictedEnvironments` 还原而非借用唤醒方授权）与并发额度（`V2ResidencyState::check_limit` 强制下调上限不得低于 `residents.len() + pending.len()`，同时覆盖已加载空闲 Worker 与预留槽位）。',
+    },
+    {
+      date: '2026.12.15',
+      ref: 'PR #67995 (29c1cba)',
+      url: 'https://github.com/openai/codex/pull/67995',
+      change:
+        '【T-03-E2 演进】`TurnItemsView::Summary` 与 `TurnCache` 跳过开头压缩项后优先以 `is_delivered_prompt()` 识别委派/定时开场（否则回退首条 `UserMessage`），并在发布回合元数据前向存储历史确认该 `prompt_id` 存在，保证实时与存储摘要一致、后续用户插话准确记为 steer。',
     },
   ],
   engineeringChecklist: [

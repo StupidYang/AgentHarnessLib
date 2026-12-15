@@ -146,6 +146,15 @@ const teardown: SourceTeardown = {
         '**自动压缩只认最近一次成功的模型交换**：每次发请求前先清空旧记录，只有拿到成功响应才写入摘要；如果本地还有未关联到响应链的工具输出或审批响应，自动压缩必须推迟。',
       ],
     },
+    {
+      heading: '3. 2026.12 演进：暂停恢复后，shell / patch 工具必须重查当前权限规则（`#6692`）',
+      body: [
+        '当一个运行因人工审批暂停并在稍后恢复时，期间审批策略或工具规则可能已经变化。`#6692`（`3663006`）在 `run_steps.py`、`tool_actions.py`、`tool_planning.py` 与 `turn_resolution.py` 中将“之前存下的审批状态”和“恢复后的实时权限判断”彻底拆开：',
+      ],
+      bullets: [
+        '**三类对照核验**：恢复执行 shell 与 apply-patch 工具前重新核查当前规则——① 规则仍许可 → 正常执行；② 规则已变严 → 拒绝沿用旧放行，要求按新规则重新确认；③ 明确拒绝 → 立即阻断不执行。全套经 `test_native_tool_resume_binding.py` 替代工具夹具验证，不执行真实命令。',
+      ],
+    },
   ],
   invariants: [
     '取消请求不是事务回滚；流式首轮已执行的外部动作可能仍然存在，输入检查未通过时不得推进到下一轮模型或正式交接。',
@@ -178,6 +187,13 @@ const teardown: SourceTeardown = {
       ref: '#6524',
       url: 'https://github.com/openai/openai-agents-python/blob/2d094f436867dc060d15a02fc4ab1f5143ff73bb/src/agents/run_internal/run_loop.py#L2188-L2208',
       change: '同一上游版本的内容更正：取消不回滚已发生的外部动作；补上流式下一轮与正式交接的输入裁决门，以及三种合成验收用例。',
+    },
+    {
+      date: '2026.12.15',
+      ref: 'PR #6692 (3663006)',
+      url: 'https://github.com/openai/openai-agents-python/pull/6692',
+      change:
+        '【T-21-E1 演进】暂停恢复时对 shell 与 patch 工具重新校验当前权限规则（区分仍许可、规则改变与明确拒绝），将历史审批状态与恢复后的实际权限判断分开（基于源码与夹具单测静态核验）。',
     },
   ],
   engineeringChecklist: [

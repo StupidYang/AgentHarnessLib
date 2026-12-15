@@ -238,8 +238,8 @@ if (fs.existsSync(teardownsDir)) {
       teardownIds.add(id);
     }
 
-    const sha = src.match(/\n  commitSha: '([0-9a-f]{7,40})'/i)?.[1];
-    if (!sha) fail(`src/data/teardowns/${file}: missing valid hex commitSha (7-40 chars)`);
+    const sha = src.match(/\n  commitSha: '([0-9a-f]{7,64})'/i)?.[1];
+    if (!sha) fail(`src/data/teardowns/${file}: missing valid hex commitSha (7-64 chars)`);
 
     const repoUrl = src.match(/\n  repoUrl: '(https:\/\/github\.com\/[^']+)'/)?.[1];
     if (!repoUrl) fail(`src/data/teardowns/${file}: repoUrl must be a valid https://github.com/... URL`);

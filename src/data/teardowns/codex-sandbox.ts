@@ -169,6 +169,16 @@ const teardown: SourceTeardown = {
         '一旦命令在沙箱里撞墙失败，专门的检测模块（`violation.rs`）会判断这到底是“代码语法写错了”还是“被沙箱权限拦住了”——前者让模型自己改代码，后者才弹窗请人类确认要不要临时提权重试。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进：删掉旧 Landlock 文件限制代码后，Linux 隔离职责怎么分？',
+      body: [
+        '2026 年 12 月 Codex 合入 `#68058`（`880cc56`），移除了 `codex-rs/linux-sandbox` 中未再使用的 Landlock 文件系统限制实现与 `landlock` 依赖。这不是“取消了文件隔离”，而是把职责彻底厘清：',
+      ],
+      bullets: [
+        '**文件与命名空间隔离归 Bubblewrap，系统调用过滤归 seccomp**：凡是带文件系统限制的受限策略（如只读或仅工作区可写），本来就必须走 Bubblewrap 来隔离 app-server 的 Unix Socket，因此旧的 Landlock 文件规则早已不可达；`src/seccomp.rs` 现在专注 `PR_SET_NO_NEW_PRIVS` 与 seccomp 过滤。',
+        '**旧标志 `--use-legacy-landlock` 只留作“纯 seccomp 模式”，受限策略直接拒跑**：`linux_run_main.rs` 在启动端直接校验 `if use_legacy_landlock && !file_system_sandbox_policy.has_full_disk_write_access()` 就立刻 panic 拒绝运行（例如只读策略配合旧标志会在跑命令前被拦下），保证受限配置绝不会退化为无文件隔离。',
+      ],
+    },
   ],
   invariants: [
     'macOS 仅允许调用绝对路径 `/usr/bin/sandbox-exec`，拒绝从 `PATH` 解析沙箱包装器。',
@@ -199,6 +209,13 @@ const teardown: SourceTeardown = {
       ref: 'ec746e0',
       url: 'https://github.com/openai/codex/commit/ec746e0366ab26dae37f3a24d46fc081238e4c05',
       change: '基准拆解：记录三平台内核沙箱选型、Linux Bubblewrap 主路径切换、防 TOCTOU/PATH 劫持与托管网络代理联动。',
+    },
+    {
+      date: '2026.12.15',
+      ref: 'PR #68058 (880cc56)',
+      url: 'https://github.com/openai/codex/pull/68058',
+      change:
+        '【T-05-E1 演进】移除 `linux-sandbox` 中已不可达的 Landlock 文件系统实现与依赖：文件与命名空间隔离统一由 Bubblewrap 负责，seccomp 专注系统调用过滤；保留的 `--use-legacy-landlock` 仅作纯 seccomp 模式，启动端对非全盘写受限策略直接 panic 拒绝，不退化文件隔离（基于固定提交源码与集成测试核验，未在 Linux 实机运行）。',
     },
   ],
   engineeringChecklist: [

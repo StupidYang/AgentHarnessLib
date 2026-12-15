@@ -157,6 +157,15 @@ const teardown: SourceTeardown = {
           '上述隔离机制均从 `Sources/HarnessCore/` Swift 源码逐行核验；由于当前环境为 Windows，Apple Virtualization.framework 下 Linux VM 的真实网卡隔离与磁盘挂载表现尚未在 macOS 实机运行验证。',
       },
     },
+    {
+      heading: '3. 2026.12 演进：配对私聊身份与公开入口的授权边界（`7ec9d374` / `998c8f1f`）',
+      body: [
+        '通过 Telegram Bot 与宿主通信时，旧版记忆工具和命令审批只认账号直连会话，导致用户在“已配对 Bot 的私聊或其话题（topics）”里调用 `list_memory` 报错、发起需审批命令被直接拒绝。2026-12 两笔提交统一厘清了身份边界：',
+      ],
+      bullets: [
+        '**配对私聊及话题放行至所有者，公开入口继续硬拒绝**：`998c8f1f`（`#544`）让记忆工具识别已配对 Bot 的私聊与话题归属到所有者；`7ec9d374`（`#211`）让来自配对 Bot 私聊/话题的命令审批改为向配对所有者发出审批询问而非直接拒掉。**非配对用户、群聊、inline 与访客 Bot 会话仍一律拒绝**，绝不共用授权。注意：**把审批通知发给所有者 ≠ 命令已经获准**，仍需所有者显式批准。',
+      ],
+    },
   ],
   invariants: [
     '上游 LLM / ChatGPT 认证凭据与 `SecretVault.macOnly` 密钥必须驻留在 macOS 宿主机，严禁暴露给 Linux VM 内的 Agent 进程。',
@@ -182,6 +191,13 @@ const teardown: SourceTeardown = {
       ref: '9a2a580',
       url: 'https://github.com/TelegramMessenger/Dictator/tree/9a2a5804d6f39a389fe42498000cf7a55581baa7/Sources/HarnessCore',
       change: '首次建立 Telegram Dictator 宿主-VM 代理边界源码拆解：覆盖 `ProxyServer` 代鉴/限流/脱敏、`SecretVault` 分级审批与宿主/VM/Hermes 三层边界划分。',
+    },
+    {
+      date: '2026.12.15',
+      ref: '7ec9d374 / 998c8f1f (#211/#544)',
+      url: 'https://github.com/TelegramMessenger/Dictator/commit/7ec9d374cf0b20843220749f5ad7210a19525796',
+      change:
+        '【T-23-E1 演进】已配对 Bot 的私聊及话题可解析到所有者用于记忆访问与发起命令审批询问；非配对用户、群聊、inline 与访客入口继续拒绝，且审批通知送达所有者不等同于命令获准（基于 Swift 源码与单测静态核验）。',
     },
   ],
   engineeringChecklist: [

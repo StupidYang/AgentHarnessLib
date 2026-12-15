@@ -50,8 +50,8 @@ const teardown: SourceTeardown = {
       '编码 Agent 查代码图是**高频、低延迟**操作，绝不能卡住主循环；而且开发者经常在多个本地仓库或 git worktree 之间来回切。Cognee 宁可接受“保存文件后 1 秒多内查到旧图”的短暂最终一致，也要换取**多项目彻底隔离、切回零重建、查询零卡顿**。',
     solutionSteps: [
       '**按真实路径分池、首次访问才启动**：服务启动时不预拉任何进程；第一次查项目 A 时才懒启动专属 `enola serve --root A` 并建一次内存快照，切去 B 再回 A 直接复用原进程。',
-      '**保存文件后 1 秒防抖、后台异步重建**：收到刷新请求立刻返回，后台先等 1 秒把连击保存合并成一次，再跑 `generate_snapshot` 更新内存图。',
-      '**查询绝不排队等刷新**：`call_tool()` 在刷新进行期间直接读旧内存图返回，所以“刚写的函数暂时查不到”是刻意设计，刷新一完立刻能查到。',
+      '**保存文件后只保证“已受理刷新”，等 1 秒不等于索引已追平**：`POST /api/v1/enola/refresh` 立刻返回只表示“已请求刷新”；后台先等 1 秒防抖合并连击，再跑可能耗时远超 1 秒的 `generate_snapshot`（期间再有新改动会触发下一轮循环，重建失败则记告警并保留旧图）。',
+      '**查询绝不排队等刷新，未命中时请直接核对工作树**：`call_tool()` 在刷新途中直接读旧内存图返回；此外 Enola REST（按 checkout 隔离）与 Cognee MCP `code_search`（按 dataset 查询）是两条不同路径，MCP 数据集命中不能替代校验 Enola checkout 是否已追平。',
       '**诚实划清停服与非保证边界**：正常 `stop()` 会清掉所有子进程，但不做空闲回收、不做多租户隔离，进程被 `SIGKILL` 强杀时也不保证清理孤儿子进程。',
     ],
   },
@@ -117,10 +117,10 @@ const teardown: SourceTeardown = {
   <!-- Right: Refresh Window -->
   <rect x="550" y="56" width="236" height="134" rx="10" fill="var(--warn-bg)" stroke="var(--warn-border)" />
   <text x="668" y="78" text-anchor="middle" fill="var(--warn-text)" font-size="12" font-weight="800">为什么刚加的符号查不到？</text>
-  <text x="562" y="100" fill="var(--text-secondary)" font-size="10.5">1. refresh 立即返回，先防抖 1s</text>
-  <text x="562" y="118" fill="var(--text-secondary)" font-size="10.5">2. 后台跑 generate_snapshot 重建</text>
-  <text x="562" y="136" fill="var(--text-secondary)" font-size="10.5">3. 期间 call_tool 不排队，查旧图</text>
-  <text x="562" y="156" fill="var(--text-secondary)" font-size="10.5">4. 刷新完即可命中；未命中 ≠ 树中无</text>
+  <text x="562" y="100" fill="var(--text-secondary)" font-size="10.5">1. refresh 仅表示“已请求”，先防抖 1s</text>
+  <text x="562" y="118" fill="var(--text-secondary)" font-size="10.5">2. 后台重建可能远超 1s（失败留旧图）</text>
+  <text x="562" y="136" fill="var(--text-secondary)" font-size="10.5">3. 期间 call_tool 不排队，继续查旧图</text>
+  <text x="562" y="156" fill="var(--text-secondary)" font-size="10.5">4. 等 1s ≠ 已追平；未确认应核工作树</text>
   <text x="562" y="176" fill="var(--text-muted)" font-size="10">合并并发刷新：while refresh_requested</text>
 
   <!-- Bottom: Lifecycle & Non-guarantees -->
@@ -147,8 +147,8 @@ const teardown: SourceTeardown = {
         '很多开发者第一次用会疑惑：“我明明刚保存了新函数并调了刷新，怎么代码图查不到？”答案就在 `request_refresh()` 和 `call_tool()` 的异步解耦里：',
       ],
       bullets: [
-        '**1 秒防抖合并连击编辑，后台慢慢重建**：调 `POST /api/v1/enola/refresh` 会立刻返回，后台先 `sleep(1)` 把连续保存合并成一次，再去跑 `generate_snapshot` 重建内存索引；重建中途如果又有新改动，干完这一轮会自动再补一轮（如果是首次加载顺带触发的刷新，则会跳过多余的第二次建图）。',
-        '**刷新途中，查询直接读旧内存索引**：`call_tool()` 只等首次加载，**绝不排队等后台刷新**。所以在 `1 秒` 防抖或重建快照的窗口期里，新加的符号暂时查不到；等刷新一落定就能立刻命中。因此**图上查不到只说明快照还没追平，绝不等于工作树里没这个函数**。',
+        '**1 秒只是防抖等待，不是“刷新完成”承诺**：调 `POST /api/v1/enola/refresh` 立即返回，**只代表已登记刷新请求**。后台先 `sleep(1)` 合并连击编辑，之后才真正运行 `generate_snapshot`——大仓库重建很容易超过 1 秒；若重建失败只记 warning 日志并保留旧索引；若重建期间又有新请求进来，`while record.refresh_requested` 会自动再触发二次重建（仅当本次刷新刚好由冷启动首次建图顺带完成时，才跳过重复快照）。',
+        '**暖查、冷启与 MCP 数据集路径必须分开看**：冷启动时 `call_tool()` 会等首次建图完成；进入暖查后 `call_tool()` **绝不排队等后台刷新**，所以重建窗口期里仍读旧内存图，未确认时应直接核对本地工作树。另外，Cognee MCP 的 `code_search`（`cognee-mcp/src/server.py`）走的是按 `datasets` 查询的 `recall(search_type="CODE")`，与 Enola REST 按本地 checkout 隔离的进程池不是同一套索引，**不能拿 MCP 数据集命中替代验证 Enola REST 的 checkout 新符号**。',
       ],
       callout: {
         type: 'warning',
@@ -183,6 +183,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/topoteretes/cognee/releases/tag/v1.6.13',
       change:
         '首次建立 Cognee v1.6.13 分 checkout 代码图进程池源码拆解（T-25）：覆盖 `enola_serve.py` 进程隔离、`A → B → A` 复用、`1s` 防抖非阻塞刷新窗口（解释“刚加符号为何查不到”）、优雅停服清理以及非空闲回收/非多租户/崩溃孤儿进程等明确边界（基于源码与单测核验，未装 Enola 时测试跳过已明示）。',
+    },
+    {
+      date: '2026.12.15',
+      ref: 'v1.6.13 / 7b4d0345 (纠偏)',
+      url: 'https://github.com/topoteretes/cognee/blob/v1.6.13/cognee/tasks/code_graph/enola_serve.py#L223-L293',
+      change:
+        '【T-25-E1 纠偏】同步修正故事卡、正文与架构图：明确 `1s` 仅为防抖延迟、`refresh` 响应只代表“已请求”而不代表索引已追平（对照暖查、冷启、重建超 1s、失败留旧图与并发二次重建）；并区分 Enola REST（按 checkout）与 Cognee MCP `code_search`（按 dataset 的 `recall(search_type="CODE")`），MCP 命中不能替代验证 Enola checkout 新符号，未确认时直接核工作树。',
     },
   ],
   engineeringChecklist: [

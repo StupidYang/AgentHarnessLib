@@ -160,6 +160,17 @@ const teardown: SourceTeardown = {
         '**重启先续旧回合，再按门铃吃排队消息**：服务正常关机/重启时保留当前回合的运行占位，起来后先接续未完结的旧回合，绝不让排队的新消息抢跑；收尾瞬间才按门铃交接新输入，后台子任务则经事务 Outbox 原子回报，做到不丢、不重、无空回报。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进：游标缺失续号防撞、Job 代际防误唤醒与 `wait` 仅响应 steer',
+      body: [
+        '2026 年 12 月中旬 OpenCode 补齐了三处高并发边界（`#70879`、`#70870`、`#70517`，基于固定提交源码与单测核验）：',
+      ],
+      bullets: [
+        '**会话游标缺失或落后时，本地写绝不重用投影已占序号（`#70879` `eac7d31`）**：本地写入计算下一序号时，`latestSequence()` 在单条 SQL 里取 `EventSequenceTable.seq`、`EventTable.seq`、`SessionMessageTable.seq` 与 `SessionInboxTable.enqueued_seq` 四者最大值——即使事件留存关闭或游标表缺失/倒退，本地新事件（含批发布）也绝不覆盖已有消息或待消费 Inbox 序号；而**外部重放**仍严格按 `EventSequenceTable` 的真实游标校验。',
+        '**旧代等待者取消清理，绝不能误解新代同名任务的阻塞（`#70870` `17fdf61`）**：如果旧 Job 被取消、紧接着以相同 `id` 启动了替代 Job，`Job.removeBlock(input, generation)` 会比对 `job.scope === generation`——旧代 waiter 退出时的清理只作用于自己那一代，绝不会把新代替代任务的阻塞计数误减掉。',
+        '**`wait` 工具只被用户 `steer` 打断，普通排队输入老实等到空闲（`#70517` `72b4786`）**：旧版只要收件箱里有任意用户消息就立刻唤醒 `wait`，导致排在后面的普通新提问反复打断等待。现在 `wait.ts` 严格区分 `delivery === "steer"` 与 `"queue"`，并监听 `InboxDeliveryChanged`——普通排队提示留在队列里等空闲，只有显式 `steer` 或被提升为 `steer` 的消息才打断 `wait`。',
+      ],
+    },
   ],
   invariants: [
     '`SessionRunCoordinator` 对任意 `sessionID` 严格维持单活跃 Fiber 不变量；`draining` 快照显式排除 `stopping` 和 `owner === undefined` 的结算窗口期。',
@@ -192,6 +203,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/anomalyco/opencode/commit/0d0dd1997bf62a4b77427a44836e28f0811b8bb4',
       change:
         '【T-06D-E1 演进】厘清旧回合收尾、排队新输入与后台子任务回报的跨恢复时间线：shutdown 保留 claim/Job 供重启优先 `Continue` 恢复旧回合，`settle()` 按 `pendingWake` 门铃与 `SessionInbox.boundary` 隔离 steer/control 与 queued input，`subagentReport.prepare` + 事务 `publishTerminal` 保证回报不丢、不重、无空回报。',
+    },
+    {
+      date: '2026.12.15',
+      ref: 'PR #70879 / #70870 / #70517',
+      url: 'https://github.com/anomalyco/opencode/pull/70879',
+      change:
+        '【T-06D-E2/E3 演进】`latestSequence()` 联合查询游标/事件/消息/Inbox 四表最大值防游标缺失或落后时本地续号撞投影，外部重放仍按真实游标校验（#70879）；`Job.removeBlock` 按 `generation`（`job.scope`）隔离防旧代取消清理误解新代同名任务阻塞（#70870）；`WaitTool` 仅响应 `delivery === "steer"`（含动态提升）而不被普通 `queue` 输入反复打断（#70517）。',
     },
   ],
   engineeringChecklist: [
