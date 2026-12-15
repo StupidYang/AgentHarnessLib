@@ -9,164 +9,152 @@ const teardown: SourceTeardown = {
   commitSha: 'cc33977fe452a26b330a6eed5a938d0eeadac5e6',
   analyzedDate: '2026.12',
   sortOrder: 20261215,
-  title: 'Deer-Flow 常驻后台子 Agent：干完活怎么精准唤醒父会话，下一轮 @引用又怎么不指错人？',
-  subtitle: '拆解 bytedance/deer-flow #8957 / #8959：持久对话型 Worker 的状态账本、父会话防重唤醒与精确 span 锚定引用',
-  difficulty: '专家',
-  readMinutes: 10,
-  oneLiner:
-    '派一个后台子 Agent 去跑耗时研究时，你希望关掉页面重启后它还在、干完能自动拍醒主对话、下一轮还能直接 `@` 它接着追问。Deer-Flow 通过“持久协调账本 + 带 `wakeup_run_key` 的防冲突唤醒 + 精确 UTF-16 span 锚定引用”把后台状态、父会话消费和前端收据彻底解耦。',
+  title: 'Deer-Flow 的后台任务已完成，父会话就一定看到了吗？',
+  subtitle: '分别追踪后台任务的完成通知、父会话启动和用户编辑 @ 引用后的身份校验。',
+  difficulty: '进阶',
+  readMinutes: 7,
+  oneLiner: '你派了两个同名的“研究”任务，关掉页面再回来，看到第一个任务已经完成。主对话却没有下一条回复。此时要先确认通知走到了哪一步。要是你又删掉了一个同名引用，还得确认留下的是哪一个任务。',
   keyFindings: [
-    '**UI 收据、后台状态和父会话消费三层分离（`#8957`）**：`start_background_task()` 把后台任务和关联父线程持久化到协调账本（`persistence/coordination/sql.py`）；Worker 结束后经 `wakeup_run_key(task_id, event_key, attempt)` + `bind_admitted_wakeup` / `consume_wakeup_for_start` 投递唤醒，父会话正忙或已有更新的非唤醒回合时由 `_wakeup_conflict()` 裁决，避免重复完成通知打乱父会话。',
-    '**重启恢复与未启动唤醒重试**：后台任务与唤醒条目都落在持久化数据库，服务重启后可从 `coordination/workers.py` 恢复状态；若某次唤醒对应的父 run 从未真正启动（`_can_retry_unstarted_wakeup`），允许递增 `attempt` 安全重试，而已经启动或过时的暂停/唤醒会被 `_is_current_wakeup` 过滤。',
-    '**下一轮 `@` 引用绝不靠纯文本硬猜（`#8959`）**：用户在输入框 `@` 某个 Worker 或一键引用结果时，系统用 `WorkerMentionSpan` + `utf16_offsets()` 记录精确字符区间；即便用户后续编辑改写了消息，`resolve_edit_worker_references()` 也只保留唯一可确认的 span——遇到同名冲突、误删后残留纯文本、或邮箱/URL 里的巧合字样直接拒绝或丢弃，绝不把错误 Worker 的结果塞进模型请求。',
+    '工具返回的收据可以证明任务已登记。父会话是否关联、是否启动，要继续看唤醒记录。',
+    '关联到一次父运行后，启动环节还要检查任务、执行轮次和父线程是否仍匹配。',
+    '用户编辑的是可见的文字。任务身份保存在结构化引用里，遇到同名歧义时，系统需要更多信息。',
   ],
-  storyGuide: {
-    scenario:
-      '你在 **Deer-Flow** 里同时派了两个常驻后台子 Agent（比如“查竞品财报”和“跑全量回归”）。它们各自拥有独立的持久对话线程，你可能先去跟主对话聊别的，等它们干完后再在主对话里 `@` 其中一个继续追问。',
-    problem:
-      '把子 Agent 做成可长期对话的后台 Worker 后，很快会撞上四个棘手问题：服务重启后后台状态和父子关系断了；同一个 Worker 重复发完成通知把父会话唤醒两次；父会话正忙着回复用户新问题时被后台通知强行打断；下一轮用户编辑 `@引用` 文本或有两个同名 Worker 时，系统错把别的 Worker 结果塞给了模型。',
-    options: [
-      {
-        name: '方案 A：内存回调通知父会话 + 纯文本正则匹配 `@标题`',
-        how: '子任务放内存协程里，结束时直接调回调；下一轮靠正则扫 `@标题` 拼接结果。',
-        pros: '写起来最快。',
-        cons: '一重启状态全丢，重复通知和父会话繁忙极易冲突，同名或改写后的 `@标题` 经常指错人。',
-      },
-      {
-        name: '方案 B：全靠用户手动点刷新查看结果，不自动唤醒父会话',
-        how: '后台任务只更新数据库状态，完全不主动通知主对话。',
-        pros: '不会出现唤醒冲突。',
-        cons: '长程多任务失去“干完自动接力汇报”的异步协作体验。',
-      },
-      {
-        name: '方案 C：持久化协调账本 + 幂等冲突感知唤醒 + UTF-16 Span 精确引用',
-        how: '后台 Worker 状态与唤醒条目落数据库；按 `(task_id, event_key, attempt)` 绑定父 run 并检测父繁忙/更新回合；`@` 引用按精确 span 锚定，歧义直接报错不猜。',
-        pros: '重启可恢复、重复完成不双醒、父忙不乱插、同名或改写引用绝不指错人。',
-        cons: '需要把网关、协调持久化表、模型请求装配和前端编辑引用整套打通。',
-        chosen: true,
-      },
-    ],
-    whyThis:
-      '常驻后台 Worker 要做到真正可靠，必须把**前端看到的收据、数据库里的后台状态、父会话实际消费唤醒**三件事彻底拆开，并对用户的 `@引用` 坚持“宁可报歧义、绝不瞎猜”。',
-    solutionSteps: [
-      '**持久化工单与独立 Worker 线程**：`start_background_task` 用 `background_tool_submission_key` 防重并落入 `persistence/coordination/sql.py`，重启不丢父子关系。',
-      '**带冲突检查的幂等父会话唤醒**：用 `wakeup_run_key(task_id, event_key, attempt)` 绑定唤醒，先经 `_wakeup_conflict` 检查父会话是否繁忙或已有更新的非唤醒回合，再通过 `consume_wakeup_for_start` 确认实际消费。',
-      '**失败与未启动唤醒分流处理**：Worker 失败同样透传到父唤醒与引用视图；未真正启动的唤醒允许重试，已过期或重复的唤醒直接剔除。',
-      '**`@引用` 精确 Span 锚定与防歧义**：`assemble_worker_references_request` 校验 `WorkerMentionSpan`；编辑改写后若出现同名竞争或纯文本顶包，抛出 `AmbiguousWorkerMentions` 或跳过，绝不张冠李戴。',
-    ],
-  },
   sourceFiles: [
     {
-      path: 'backend/packages/harness/deerflow/persistence/coordination/workers.py',
-      symbol: 'wakeup_run_key / _wakeup_conflict / bind_admitted_wakeup / consume_wakeup_for_start / _can_retry_unstarted_wakeup',
-      role: '常驻 Worker 持久化账本与父会话唤醒仲裁：管理唤醒键、冲突检测、未启动重试与当前有效唤醒校验',
-    },
-    {
-      path: 'backend/app/gateway/coordination_workers.py',
-      symbol: 'get_worker_task_by_thread / resume_worker_task / list_worker_tasks',
-      role: '网关层后台 Worker 调度与父会话唤醒衔接',
-    },
-    {
+      id: 'create',
       path: 'backend/packages/harness/deerflow/tools/builtins/background_task_tool.py',
-      symbol: 'start_background_task / send_task_followup',
-      role: '主代理派发持久后台 Worker 与发送后续追问的内置工具',
+      symbol: 'start_background_task',
+      lines: [66, 114],
+      role: '工具提交后台任务，返回任务视图。',
     },
     {
-      path: 'backend/app/gateway/run_inputs.py',
-      symbol: 'WorkerMentionSpan / resolve_edit_worker_references / AmbiguousWorkerMentions / assemble_worker_references_request',
-      role: '下一轮 `@` 引用与编辑改写时的精确 Span 消歧及模型请求装配',
+      id: 'admit',
+      path: 'backend/packages/harness/deerflow/persistence/coordination/workers.py',
+      symbol: 'bind_admitted_wakeup',
+      lines: [114, 138],
+      role: '检查唤醒尝试，将事件绑定到获准的父运行。',
+    },
+    {
+      id: 'consume',
+      path: 'backend/packages/harness/deerflow/persistence/coordination/workers.py',
+      symbol: 'consume_wakeup_for_start',
+      lines: [139, 152],
+      role: '启动前确认运行归属，处理对应事件并返回本次校验结论。',
+    },
+    {
+      id: 'retry',
+      path: 'backend/packages/harness/deerflow/persistence/coordination/workers.py',
+      symbol: '_can_retry_unstarted_wakeup',
+      lines: [158, 172],
+      role: '检查前次运行的失败、关闭中断与用户取消。',
+    },
+    {
+      id: 'guard',
+      path: 'backend/packages/harness/deerflow/persistence/coordination/workers.py',
+      symbol: '_wakeup_conflict',
+      lines: [97, 112],
+      role: '核对事件、执行代次和父线程实例。',
+    },
+    {
+      id: 'edit',
+      path: 'backend/app/gateway/worker_reference_edits.py',
+      symbol: 'resolve_edit_worker_references',
+      lines: [114, 171],
+      role: '编辑后显式引用和隐式位置推断走不同分支。',
+      commitSha: '34d5992dd9d8b9c91c4224eb0e0b992748d92a04',
+    },
+    {
+      id: 'offset',
+      path: 'backend/packages/harness/deerflow/coordination_references.py',
+      symbol: 'utf16_offsets',
+      lines: [79, 112],
+      role: '转换偏移并筛除多人争用同一范围的内联标记。',
+      commitSha: '34d5992dd9d8b9c91c4224eb0e0b992748d92a04',
+    },
+    {
+      id: 'assemble',
+      path: 'backend/packages/harness/deerflow/coordination_references.py',
+      symbol: 'assemble_worker_references_request',
+      lines: [199, 265],
+      role: '在模型请求装配阶段核对用户消息与引用。',
+      commitSha: '34d5992dd9d8b9c91c4224eb0e0b992748d92a04',
+    },
+    {
+      id: 'example',
+      path: 'backend/tests/test_worker_references.py',
+      symbol: 'test_multipart_worker_mentions_use_authored_utf16_spans_and_verified_ids',
+      lines: [323, 359],
+      role: '验证多段消息中的引用和无效区间。',
+      commitSha: '34d5992dd9d8b9c91c4224eb0e0b992748d92a04',
     },
   ],
-  diagramTitle: 'bytedance/deer-flow · 常驻 Worker 账本、父会话唤醒与精确引用架构（#8957 / #8959）',
-  diagramCaption:
-    'UI 收据、后台 Worker 账本与父会话实际消费严格分离；唤醒按 (task_id, event_key, attempt) 幂等防冲突，下一轮 @引用经 UTF-16 span 消歧防指错。',
-  diagramSvg: `<svg viewBox="0 0 820 318" width="820" height="318" role="img" aria-label="DeerFlow 常驻后台 Worker 与父会话唤醒架构">
-  <defs>
-    <marker id="dfw-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
-    </marker>
-    <marker id="dfw-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ok-text)" />
-    </marker>
-  </defs>
-
-  <rect x="16" y="14" width="788" height="290" rx="14" fill="var(--bg-elevated)" stroke="var(--accent)" stroke-width="1.8" />
-  <text x="34" y="40" fill="var(--accent)" font-size="13.5" font-weight="800">bytedance/deer-flow · Persistent Background Workers + Parent Wakeup + Exact Mentions</text>
-
-  <rect x="34" y="58" width="222" height="120" rx="10" fill="var(--accent-soft)" stroke="var(--accent-border)" />
-  <text x="145" y="80" text-anchor="middle" fill="var(--accent)" font-size="12.5" font-weight="700">1. 持久 Worker 账本</text>
-  <text x="145" y="100" text-anchor="middle" fill="var(--text-secondary)" font-size="11">start_background_task 落库</text>
-  <text x="145" y="118" text-anchor="middle" fill="var(--text-secondary)" font-size="11">独立持久对话线程 + 状态表</text>
-  <text x="145" y="136" text-anchor="middle" fill="var(--text-secondary)" font-size="11">submission_key 幂等防重</text>
-  <text x="145" y="156" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">重启后状态可完整恢复</text>
-
-  <line x1="256" y1="118" x2="292" y2="118" stroke="var(--accent)" stroke-width="2" marker-end="url(#dfw-accent)" />
-
-  <rect x="298" y="58" width="234" height="120" rx="10" fill="var(--ok-bg)" stroke="var(--ok-border)" stroke-width="1.6" />
-  <text x="415" y="80" text-anchor="middle" fill="var(--ok-text)" font-size="12.5" font-weight="800">2. 父会话唤醒仲裁</text>
-  <text x="415" y="100" text-anchor="middle" fill="var(--text-secondary)" font-size="11">wakeup_run_key 幂等去重</text>
-  <text x="415" y="118" text-anchor="middle" fill="var(--text-secondary)" font-size="11">_wakeup_conflict 避让父繁忙</text>
-  <text x="415" y="136" text-anchor="middle" fill="var(--text-secondary)" font-size="11">consume_wakeup_for_start 确认</text>
-  <text x="415" y="156" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">未启动唤醒可递增 attempt 重试</text>
-
-  <line x1="532" y1="118" x2="568" y2="118" stroke="var(--ok-text)" stroke-width="2" marker-end="url(#dfw-ok)" />
-
-  <rect x="574" y="58" width="212" height="120" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
-  <text x="680" y="80" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="700">3. 下一轮 @引用消歧</text>
-  <text x="680" y="100" text-anchor="middle" fill="var(--text-secondary)" font-size="11">WorkerMentionSpan + UTF-16</text>
-  <text x="680" y="118" text-anchor="middle" fill="var(--text-secondary)" font-size="11">编辑改写仅保留可确认 span</text>
-  <text x="680" y="136" text-anchor="middle" fill="var(--text-secondary)" font-size="11">同名歧义抛 Ambiguous 绝不猜</text>
-  <text x="680" y="156" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">忽略邮件/URL/长词内巧合</text>
-
-  <rect x="34" y="198" width="752" height="86" rx="10" fill="var(--warn-bg)" stroke="var(--warn-border)" />
-  <text x="52" y="222" fill="var(--warn-text)" font-size="12.5" font-weight="700">三层边界绝不混为一谈（#8957 + #8959）</text>
-  <text x="52" y="244" fill="var(--text-secondary)" font-size="11.5">• UI 收据 ≠ 后台 Worker 终态 ≠ 父会话已实际消费唤醒：重复完成通知不双醒，父忙时先暂存不硬插</text>
-  <text x="52" y="264" fill="var(--text-secondary)" font-size="11.5">• 源码与单测静态核验（cc33977 / 34d5992）；未跑线上模型或真实浏览器联调</text>
+  diagramTitle: '从任务回执到父会话启动',
+  diagramCaption: '查记录时先看任务 ID，再看事件绑定的 run_id。启动检查的结果也要单独记录。',
+  diagramSvg: `<svg viewBox="0 0 820 214" width="820" height="214" role="img" aria-label="从任务回执到父会话启动">
+  <rect x="1" y="1" width="818" height="212" rx="14" fill="var(--bg-elevated)" stroke="var(--border)" />
+  <rect x="16" y="17" width="246" height="132" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+  <text x="139" y="46" font-size="14" font-weight="700" text-anchor="middle" fill="var(--accent)">任务已登记</text>
+  <text x="139" y="78" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">工具返回后台任务视图</text>
+  <text x="139" y="104" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">完成产生待处理事件</text>
+  <text x="139" y="130" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">记住父线程和执行代次</text>
+  <path d="M266 82h15m-5-5 5 5-5 5" fill="none" stroke="var(--accent)" stroke-width="2"/>
+  <rect x="287" y="17" width="246" height="132" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+  <text x="410" y="46" font-size="14" font-weight="700" text-anchor="middle" fill="var(--accent)">唤醒已绑定</text>
+  <text x="410" y="78" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">检查事件是否仍有效</text>
+  <text x="410" y="104" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">关联 run_id 与尝试号</text>
+  <text x="410" y="130" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">此时仍在等待启动</text>
+  <path d="M537 82h15m-5-5 5 5-5 5" fill="none" stroke="var(--accent)" stroke-width="2"/>
+  <rect x="558" y="17" width="246" height="132" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+  <text x="681" y="46" font-size="14" font-weight="700" text-anchor="middle" fill="var(--accent)">父运行尝试启动</text>
+  <text x="681" y="78" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">核对绑定及当前状态</text>
+  <text x="681" y="104" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">过时事件也会被移除</text>
+  <text x="681" y="130" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">检查返回值判断能否继续</text>
+  <rect x="16" y="162" width="788" height="36" rx="8" fill="var(--accent-soft)" />
+  <text x="410" y="185" text-anchor="middle" font-size="13" font-weight="600" fill="var(--text)">事件消失不能单独证明父会话处理了结果，更不能证明用户收到了回复。</text>
 </svg>`,
   sections: [
     {
-      heading: '1. 把“UI 收据、后台状态、父会话消费”劈成三本账',
+      heading: '有了回执，接下来查哪条记录',
       body: [
-        '如果后台 Worker 一结束就直接往父会话强塞一条消息，只要遇到“重复完成事件”“父会话正在回复人类新问题”或“服务刚重启”，主对话就会立刻乱套。`#8957`（`cc33977`）用持久化协调账本把这三层清晰拆开：',
+        '后台工具提交任务后，前端先拿到任务视图。等任务有了更新，协调仓库使用任务 ID、事件键和尝试号构造唤醒键。第一次没有重试后缀，后续尝试会带上编号。',
+        '`bind_admitted_wakeup` 在准入事务内把父运行 ID 写到这次事件上。它会在锁内核对任务的执行代次、父线程实例和事件是否仍然待处理。只看前端的完成状态，无法知道这笔绑定事务有没有成功。',
       ],
-      bullets: [
-        '**重启不丢的持久化账本**：`start_background_task()` 通过 `background_tool_submission_key(thread_id, thread_incarnation, assistant_message_id, tool_call_id)` 防止工具重放重复创建 Worker，并将 Worker 线程与父线程映射写入数据库（含迁移 `0068_coordination_parent_thread.py`）。',
-        '**父会话繁忙与新回合避让（`_wakeup_conflict`）**：当 Worker 完成或失败准备唤醒父会话时，先查是否已有活跃唤醒、父会话是否正忙、或是否已经出现了更新的非唤醒父回合（`_has_newer_non_wakeup_parent_run`）；重复完成通知经 `wakeup_run_key(task_id, event_key, attempt)` 去重，绝不双醒。',
-        '**只有真正进入执行才算“已消费”**：`bind_admitted_wakeup()` 先绑定准入的父 run，`consume_wakeup_for_start()` 在启动时才真正消费；若绑定的父 run 还没跑起来就失败，`_can_retry_unstarted_wakeup()` 允许递增 `attempt` 重试，而过期暂停/唤醒会被 `_is_current_wakeup()` 挡掉。',
-      ],
+      evidence: ['create', 'guard', 'admit'],
     },
     {
-      heading: '2. 下一轮 `@引用`：编辑改写、同名冲突怎么保证不指错 Worker？',
+      heading: '上一轮没启动就出错，该重试吗',
       body: [
-        '父会话里引用后台 Worker 的结果时，如果只靠纯文本搜索 `@标题`，用户只要改几个字、删掉引用重新打字、或者有两个同标题 Worker，模型就会拿到张冠李戴的上下文。`#8959`（`34d5992`）给出了一套严谨的 span 锚定机制：',
+        '假设事件已经绑给 `R1`。如果 R1 失败，或是因为 Worker 关停而中断，同时没有用户取消动作，才可能再次尝试。已有更新的普通父运行时，旧事件也不能借此重新插队。',
+        '启动 R1 时，先找它绑定的事件。记录缺失或绑定给了别的运行，直接返回 False。找到自己那条记录后，函数再次检查冲突，然后移除这条事件并返回检查结论。于是“没有待处理事件”既可能表示正常接手，也可能表示它已过时。',
       ],
-      bullets: [
-        '**基于 UTF-16 偏移的 `WorkerMentionSpan`**：前后端统一记录每个 `@` 引用的精确起止位置，装配模型请求（`assemble_worker_references_request`）只注入经过校验的选中 Worker 结果（失败的后台 Worker 也会如实透传失败态，而非静默消失）。',
-        '**编辑改写时宁拒不猜**：`resolve_edit_worker_references()` 在用户修改历史消息时计算未改动的稳定边界（`_stable_edges`），拒绝把删掉的 Worker 引用偷偷转移给普通纯文本、拒绝把两个同名 Worker 的模糊编辑硬猜成某一个（抛 `AmbiguousWorkerMentions`），并自动过滤掉邮箱、URL 或更长单词里巧合出现的标签。',
-      ],
+      evidence: ['retry', 'consume'],
       callout: {
-        type: 'warning',
-        title: '核验范围说明',
-        content:
-          '本文基于上游 PR `#8957`（`cc33977fe452`）与 `#8959`（`34d5992dd9d8`）的后端协调层、请求装配与测试代码静态核验；未在本地拉起全栈服务或调用真实模型实测。',
+        type: 'practice',
+        title: '排查父会话没有回复',
+        content: '按任务 ID、事件键、尝试号和 run_id 关联日志。先找准入结果，再找启动返回值，最后核对父运行的实际输出。',
       },
     },
+    {
+      heading: '编辑消息时，两个 @研究 只剩一个',
+      body: [
+        '第二项改动发生在另一版代码。用户原先选中的两个任务有不同 ID，但可见名称都是 `@研究`。如果编辑请求只带新文本，两个引用变成一个，后端无法判断删掉的是谁。这个分支会抛出 `AmbiguousWorkerMentions`。如果客户端显式给出了引用，则按提交的引用和位置做校验。',
+        '位置也有单位。把一个占两个 UTF-16 单元的字符和一个空格加到标签前面，标签会从 `[0, 3)` 移到 `[3, 6)`。同时还要跳过邮件地址里的同名片段。请求装配另有归属检查，不能用匹配到一段文字来证明任务身份。',
+      ],
+      evidence: ['edit', 'offset', 'assemble', 'example'],
+    },
   ],
-  invariants: [
-    '后台 Worker 的 UI 收据、数据库持久化状态与父会话唤醒消费必须分栏管理，不能用 UI 展示替代父会话消费确认。',
-    '父会话唤醒必须经 `wakeup_run_key(task_id, event_key, attempt)` 去重并校验 `_wakeup_conflict()`，重复完成通知绝不触发二次唤醒。',
-    '编辑包含 `@` 引用的消息时，遇到不可区分的同名 Worker 或纯文本顶包必须拒绝（`AmbiguousWorkerMentions`）而非猜测绑定。',
-  ],
+  verification: {
+    input: '给同名的两个任务不同 task_id，编辑时只留一个标签。另测在标签前插入一个非 BMP 字符和空格，以及把标签改成邮箱的一部分。',
+    assertion: '纯文本无法消歧时拒绝猜测。唯一引用的 UTF-16 区间正确平移，邮箱中的同名片段不会接管原引用。',
+    result: '本地提取 34d5992 的编辑与位置计算函数，使用合成引用跑过 3 个检查。唤醒部分按 cc33977 的事务分支静态核对。',
+    limit: '未启动数据库和完整服务，没有验证生产环境下的父会话重启、消息投递或模型回复。',
+  },
+  invariants: ['绑定和消费必须针对同一个事件、同一个父运行。', '有持久化用户取消时不自动重试该唤醒。', '编辑后无法确定引用归属时，不把新文本直接当成任务身份。'],
   crossRepoCompare: [
     {
-      repo: 'anomalyco/opencode',
-      approach: 'SQLite 事务 Outbox + `SessionInbox` 三级队列自动唤醒父会话',
-      tradeoff: 'OpenCode 的事务 Outbox 面向本地单机多端极简高效；Deer-Flow 额外补齐了跨重启的独立 Worker 对话线程、父繁忙冲突仲裁以及前端可编辑 `@` 引用精确 span 锚定。',
-    },
-    {
-      repo: 'openai/codex',
-      approach: 'Rust 内存 `Mailboxes` + `agent-graph-store` 休眠换出与懒恢复',
-      tradeoff: 'Codex 胜在单机高并发休眠换出；Deer-Flow 更偏向 Web 工作台里“多条持久后台对话 + 人类随时 `@引用` 接入”的交互范式。',
+      repo: 'actava-ai/lattice',
+      approach: '在新 Hub 上重放本地已有的产物。',
+      tradeoff: '恢复的是下游任务要读取的文件。Deer-Flow 还需判断具体哪次父运行能消费这次更新。',
     },
   ],
   evolutionLog: [
@@ -177,12 +165,14 @@ const teardown: SourceTeardown = {
       change:
         '【T-26 首次建立】拆解 Deer-Flow 常驻后台 Worker 协调账本、父会话冲突感知幂等唤醒与下一轮 `@` 引用精确 UTF-16 span 消歧机制。',
     },
+    {
+      date: '2026.12.15',
+      ref: '#8959 · 34d5992',
+      url: 'https://github.com/bytedance/deer-flow/commit/34d5992dd9d8b9c91c4224eb0e0b992748d92a04',
+      change: '把编辑消歧和模型请求组装分别链接到 worker_reference_edits.py 与 coordination_references.py。保留 #8957 的父会话唤醒基准。',
+    },
   ],
-  engineeringChecklist: [
-    '给后台子 Agent 设计持久状态表与独立唤醒键 `(task_id, event_key, attempt)`，防止重复完成回调把父会话唤醒两次。',
-    '区分“已登记唤醒”与“父会话真正开始消费”，父会话繁忙或已开启更新回合时做好避让，未启动的唤醒才允许重试。',
-    '把 UI 的 `@引用` 锚定到精确字符区间而非纯文本正则，用户改写消息出现同名歧义时明确报错绝不猜。',
-  ],
+  engineeringChecklist: ['把任务登记、唤醒绑定、启动结果和最终回复分开观察。', '按失败原因决定重试资格，并检查用户取消与更新的父会话活动。', '引用测试同时覆盖同名、文本编辑和 UTF-16 偏移。'],
   relatedLessonIds: ['multi-agent-and-harness2', 'background-tasks'],
   relatedArticleIds: ['anthropic-harness-long-running-apps', 'openai-harness-engineering'],
 };
