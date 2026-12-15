@@ -9,133 +9,147 @@ const teardown: SourceTeardown = {
   commitSha: 'ccb3f73b6a1b66f6cbccbd9b8c24188bfdf09a34',
   analyzedDate: '2026.12',
   sortOrder: 20261215,
-  title: 'OpenClaw 压缩检查点与用量收据：压完怎么留住改过的文件线索，记账又不双计、不干扰预热？',
-  subtitle: '拆解 openclaw/openclaw #222714 / #214648：合并文件操作清单进预算、前台摘要用量收据防重计，以及为何空闲预热暂不计入收据',
-  difficulty: '专家',
-  readMinutes: 9,
-  oneLiner:
-    '对话压缩完之后，两个很容易被忽略的麻烦接踵而至：一是模型写摘要时经常把前面读过、改过哪些文件路径漏写，多压两次就彻底失忆；二是压缩本身调了大模型，前台摘要（含失败重试、重写和 fork）怎么把用量收据准确记进会话总账还不重计？OpenClaw 在 `#222714` 和 `#214648` 里把这两本账都理顺了，并坦诚把“空闲预热摘要”留在当前收据覆盖范围之外。',
+  title: 'OpenClaw 压缩完会话，哪些文件路径还在？摘要的费用记几次？',
+  subtitle: '用两组独立测试检查文件清单和用量收据，并单独说明空闲预热的限制。',
+  difficulty: '进阶',
+  readMinutes: 7,
+  oneLiner: '连续两次压缩，模型都没写出改过的文件名。你还能找回第一轮的修改吗？再把这段会话分叉，原先生成摘要花掉的 Token 要不要重算？两个问题都要沿记录往回查，但依据不同。',
   keyFindings: [
-    '**文件操作清单由代码合并重放，不指望模型背路径（`#222714` `0c619f5`）**：`checkpoint.ts` 通过 `mergeSummaryFileOperations()` 将多轮检查点的 `readFiles` / `modifiedFiles` 合并在结构化 `details` 中，每次渲染摘要时代码确定性地重建 `## Recorded file operations` 段落（即便连续几次模型回复都漏提文件路径也不会丢），并在 `summaryTokenBudget` 内预留预算；若单段落超预算则不塞进文本、只保留结构化 `details` 防止撑爆摘要上限。',
-    '**前台压缩摘要用量收据：失败重试、重写、fork 都不重计（`#214648` `ccb3f73`）**：前台压缩请求（包括验证失败后的重试）都会将用量收据持久化进内部记账路径，支持 transcript 重写和会话 fork 后在 `usage refresh lock` 下重算而不双计；本地归集合计不等同于供应商账单。',
-    '**刻意不对“空闲预热摘要（keep-warm）”写外部收据**：`#214648` 明确撤回了给空闲预热摘要写外部收据的尝试——因为从 fork 外部往源 transcript 写收据会触发变更通知、覆盖掉更新的前台唤醒候选。因此当前只有**前台压缩**纳入收据统计，空闲预热摘要仍不在覆盖范围内。',
+    '摘要里没出现路径时，先查结构化的 `details`。清单进入文本还要满足单独的预算限制。',
+    '前台压缩按收到的模型用量写记录。重写与分叉测试检查已有收据能否只计一次。',
+    '空闲预热有单独的执行路径。没有这类收据，不能据此断定没有发生模型调用。',
   ],
-  storyGuide: {
-    scenario:
-      '你用 **OpenClaw** 连续改了一下午代码，触发了两次上下文压缩（checkpoint）。你希望压缩后 AI 依然清楚“前面读过哪些参考文档、改过哪几个源码文件”，同时会话用量面板能把压缩本身花掉的 Token 准确算进去。',
-    problem:
-      '这里有两个很现实的坑：第一，如果靠大模型自己把文件路径抄进摘要，压两次基本就抄丢了，而硬把超长文件列表全贴进去又可能撑爆摘要预算；第二，如果给后台空闲预热摘要也往主 transcript 里写用量收据，收据自己的写入事件反而会覆盖掉更新的前台唤醒任务。',
-    options: [
-      {
-        name: '方案 A：全靠模型写摘要时顺便列文件路径，压缩用量不记账',
-        how: '只在提示词里叮嘱模型“记住改过的文件”，压缩消耗忽略不计。',
-        pros: '实现最省事。',
-        cons: '多压几次文件路径必丢，用户看到的总用量账本与实际消耗严重脱节。',
-      },
-      {
-        name: '方案 B：所有文件无上限硬拼进摘要 + 前后台压缩全往主记录写收据',
-        how: '把全部历史文件原样拼到摘要末尾，同时让空闲预热也直接向源会话落收据。',
-        pros: '表面上看起来“全覆盖”。',
-        cons: '长路径列表撑爆摘要预算，空闲预热写收据会污染源 transcript 覆盖前台唤醒。',
-      },
-      {
-        name: '方案 C：结构化合并文件清单（受预算约束）+ 前台压缩收据防重计（预热暂留外）',
-        how: '代码侧合并 `readFiles`/`modifiedFiles` 进 `details` 并在 `summaryTokenBudget` 内重建段落；前台压缩收据覆盖重试/重写/fork 且不双计，空闲预热保持无外部写入。',
-        pros: '文件线索多轮不丢且不爆预算、前台用量账本准确防重计、绝不干扰前台唤醒。',
-        cons: '空闲 keep-warm 预热摘要的用量目前尚未纳入收据统计（留待支持收据感知的变更机制后补齐）。',
-        chosen: true,
-      },
-    ],
-    whyThis:
-      '文件清单是**确定性事实**，该由代码合并而不是让模型背诵；而记账系统绝不能为了覆盖边缘的空闲预热，反过来破坏主循环的唤醒正确性。',
-    solutionSteps: [
-      '**代码合并跨轮文件线索**：每次压缩通过 `mergeSummaryFileOperations` 把新旧 `readFiles` / `modifiedFiles` 合并进 `details`，哪怕模型回复里没提也能自动重放 `## Recorded file operations`。',
-      '**在 `summaryTokenBudget` 内优雅降级**：渲染前给文件操作段落预留空间；如果路径过长会撑爆摘要预算，则省略渲染段落但保留结构化 `details`。',
-      '**前台压缩走内部用量收据**：记录成功与失败重试的前台摘要用量，在 transcript 重写、fork 与锁内重算时做到不重计。',
-      '**明确划清预热与账单边界**：空闲 keep-warm 摘要暂不写收据以免污染源会话；所有收据统计仅代表本地会话归集，不等于服务商账单。',
-    ],
-  },
   sourceFiles: [
     {
+      id: 'budget',
       path: 'src/agents/sessions/compaction/checkpoint.ts',
-      symbol: 'runCheckpointCompaction / renderCheckpointSummary / readPreviousCheckpoint / FILE_OPERATIONS_HEADING',
-      role: '检查点压缩引擎：合并跨轮文件操作清单、在 `summaryTokenBudget` 内预留渲染预算并防重复段落',
+      symbol: 'includeFiles',
+      lines: [590, 631],
+      role: '文件段最多占可用内容预算的四分之一，结构化文件列表仍会写入结果。',
+      commitSha: '0c619f5b98d666460b4fba3b65d74b580f883eef',
     },
     {
+      id: 'fixture',
+      path: 'src/agents/sessions/compaction/checkpoint.test.ts',
+      symbol: 'mergeSummaryFileOperations',
+      lines: [71, 111],
+      role: '两次模型回复都省略路径，验证跨轮文件操作的合并与重建。',
+      commitSha: '0c619f5b98d666460b4fba3b65d74b580f883eef',
+    },
+    {
+      id: 'long',
+      path: 'src/agents/sessions/compaction/checkpoint.test.ts',
+      symbol: 'modifiedFiles',
+      lines: [114, 129],
+      role: '清单占用过多时，正文省略文件段，结构化信息还在。',
+      commitSha: '0c619f5b98d666460b4fba3b65d74b580f883eef',
+    },
+    {
+      id: 'billed',
       path: 'src/agents/sessions/agent-session-compaction.ts',
-      symbol: 'foreground compaction usage receipts',
-      role: '前台压缩摘要用量收据持久化与重试/重写/fork 归集接入',
+      symbol: 'recordUsage',
+      lines: [529, 542],
+      role: '收集前台摘要回合返回的用量。',
     },
     {
+      id: 'receipt',
+      path: 'src/agents/sessions/agent-session-compaction.ts',
+      symbol: 'runCompactionWork',
+      lines: [351, 364],
+      role: '在结束处理时尝试写入各次用量，写入失败有单独的告警。',
+    },
+    {
+      id: 'fork',
+      path: 'src/gateway/server-methods/usage.compaction-summary.integration.test.ts',
+      symbol: 'forkSessionFromParentTranscript',
+      lines: [117, 174],
+      role: '用两次重写、一次分叉和子会话的新用量核验汇总。',
+    },
+    {
+      id: 'recount',
+      path: 'src/gateway/server-methods/usage.compaction-summary.integration.test.ts',
+      symbol: 'prepareSessionCostUsageRefreshLock',
+      lines: [76, 100],
+      role: '在刷新锁内强制重新计数并断言总量。',
+    },
+    {
+      id: 'warm',
       path: 'src/agents/prompt-cache-keep-warm.ts',
-      symbol: 'keep-warm idle summary path (unmetered)',
-      role: '空闲预热摘要路径：显式不写外部收据，防止源 transcript 变更通知覆盖更新的前台唤醒',
+      symbol: 'runSessionFork',
+      lines: [777, 816],
+      role: '空闲预热从分叉结果读取用量，当前路径不向源会话补写同类收据。',
+      commitSha: '849741c1f69d006706136f07ce8b1ffe1ca3f6dd',
     },
   ],
-  diagramTitle: 'openclaw/openclaw · 检查点文件线索合并与前台压缩用量收据边界（#222714 / #214648）',
-  diagramCaption:
-    '代码侧合并跨轮文件操作并受摘要预算约束；前台压缩（含重试/重写/fork）持久记收据防双计，空闲预热摘要刻意留白不写外部收据。',
-  diagramSvg: `<svg viewBox="0 0 820 308" width="820" height="308" role="img" aria-label="OpenClaw 压缩检查点与用量收据架构">
-  <rect x="16" y="14" width="788" height="280" rx="14" fill="var(--bg-elevated)" stroke="var(--accent)" stroke-width="1.8" />
-  <text x="34" y="40" fill="var(--accent)" font-size="13.5" font-weight="800">openclaw/openclaw · Checkpoint File-Ops Continuity &amp; Foreground Compaction Receipts</text>
-
-  <rect x="34" y="58" width="366" height="140" rx="10" fill="var(--accent-soft)" stroke="var(--accent-border)" />
-  <text x="217" y="80" text-anchor="middle" fill="var(--accent)" font-size="12.5" font-weight="800">1. 检查点文件操作线索（#222714）</text>
-  <text x="50" y="102" fill="var(--text-secondary)" font-size="11">• mergeSummaryFileOperations 跨轮合并 read / modified</text>
-  <text x="50" y="122" fill="var(--text-secondary)" font-size="11">• 即使模型回复漏写路径，代码仍重建文件操作段落</text>
-  <text x="50" y="142" fill="var(--text-secondary)" font-size="11">• 在 summaryTokenBudget 内预留空间，不改超窗逻辑</text>
-  <text x="50" y="162" fill="var(--text-secondary)" font-size="11">• 超预算时省略正文段落，但保留结构化 details</text>
-  <text x="50" y="182" fill="var(--text-muted)" font-size="10">防多轮压缩后“忘了之前改过哪几个文件”</text>
-
-  <rect x="420" y="58" width="366" height="140" rx="10" fill="var(--ok-bg)" stroke="var(--ok-border)" />
-  <text x="603" y="80" text-anchor="middle" fill="var(--ok-text)" font-size="12.5" font-weight="800">2. 前台压缩用量收据（#214648）</text>
-  <text x="436" y="102" fill="var(--text-secondary)" font-size="11">• 前台摘要（含校验失败重试）均经内部路径落收据</text>
-  <text x="436" y="122" fill="var(--text-secondary)" font-size="11">• transcript 重写、fork 与锁内重算均不双计</text>
-  <text x="436" y="142" fill="var(--text-secondary)" font-size="11">• 失败/取消压缩不掩盖调用方应得的 reject 结果</text>
-  <text x="436" y="162" fill="var(--text-secondary)" font-size="11">• 空闲 keep-warm 预热摘要刻意不写外部收据</text>
-  <text x="436" y="182" fill="var(--text-muted)" font-size="10">避免外部写收据改写源会话、覆盖更新的前台唤醒</text>
-
-  <rect x="34" y="214" width="752" height="64" rx="10" fill="var(--warn-bg)" stroke="var(--warn-border)" />
-  <text x="52" y="238" fill="var(--warn-text)" font-size="12" font-weight="700">明确边界：本地收据归集 ≠ 供应商账单，且不包含空闲预热摘要</text>
-  <text x="52" y="258" fill="var(--text-secondary)" font-size="11">基于 #222714 (0c619f5) 与 #214648 (ccb3f73) 源码与单测静态核验</text>
+  diagramTitle: '两轮摘要都省略了路径',
+  diagramCaption: '文件清单示例取自 0c619f5b 的检查点测试。用量示例另见 ccb3f73b 的集成测试。',
+  diagramSvg: `<svg viewBox="0 0 820 214" width="820" height="214" role="img" aria-label="两轮摘要都省略了路径">
+  <rect x="1" y="1" width="818" height="212" rx="14" fill="var(--bg-elevated)" stroke="var(--border)" />
+  <rect x="16" y="17" width="246" height="132" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+  <text x="139" y="46" font-size="14" font-weight="700" text-anchor="middle" fill="var(--accent)">第一轮</text>
+  <text x="139" y="78" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">读 docs/reference.md</text>
+  <text x="139" y="104" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">改 src/first.ts</text>
+  <text x="139" y="130" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">模型只回复处理结果</text>
+  <path d="M266 82h15m-5-5 5 5-5 5" fill="none" stroke="var(--accent)" stroke-width="2"/>
+  <rect x="287" y="17" width="246" height="132" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+  <text x="410" y="46" font-size="14" font-weight="700" text-anchor="middle" fill="var(--accent)">第二轮</text>
+  <text x="410" y="78" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">带入上轮的文件记录</text>
+  <text x="410" y="104" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">又写了 src/second.ts</text>
+  <text x="410" y="130" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">重新计算文件段的长度</text>
+  <path d="M537 82h15m-5-5 5 5-5 5" fill="none" stroke="var(--accent)" stroke-width="2"/>
+  <rect x="558" y="17" width="246" height="132" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+  <text x="681" y="46" font-size="14" font-weight="700" text-anchor="middle" fill="var(--accent)">检查输出</text>
+  <text x="681" y="78" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">details 保存读写清单</text>
+  <text x="681" y="104" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">预算允许才渲染清单</text>
+  <text x="681" y="130" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">过长时省略文本段</text>
+  <rect x="16" y="162" width="788" height="36" rx="8" fill="var(--accent-soft)" />
+  <text x="410" y="185" text-anchor="middle" font-size="13" font-weight="600" fill="var(--text)">设置预算时，文件段不能超过扣除固定开销后可用空间的四分之一。</text>
 </svg>`,
   sections: [
     {
-      heading: '1. 检查点里的文件操作线索：代码合并 + 预算守门（`#222714`）',
+      heading: '先找文件，再看摘要有没有写下它',
       body: [
-        '在多轮长对话里，连续两次压缩如果全靠模型把之前读过、改过的文件抄一遍，第三轮基本就全丢了。`src/agents/sessions/compaction/checkpoint.ts` 把它做成了确定性逻辑：',
+        '上游的一组测试让模型连续两次只回答已经完成修改。第一轮读了一份文档、编辑了 `src/first.ts`，第二轮又写了 `src/second.ts`。测试先把第一轮 details 中的文件操作并入下一轮输入。渲染器直接从准备好的文件操作生成清单，无需模型背出文件名。',
+        '第二轮摘要应只出现一次文件段。下一轮给模型的指令也不应把旧段落原封不动地再送一遍，否则每压一次都可能多一份副本。',
       ],
-      bullets: [
-        '**跨轮结构化合并**：先用 `parseCompactionDetails` + `mergeSummaryFileOperations` 把上一轮检查点的 `readFiles` 与 `modifiedFiles` 合并进本轮，再由 `renderCheckpointSummary()` 统一拼出 `## Recorded file operations`（不会把上次渲染过的段落重复塞进下次提示词导致叠罗汉）。',
-        '**预算超限时优雅保 `details`**：为文件段落预留 `summaryTokenBudget` 空间；如果某次路径列表过长塞不下，正文省略渲染段落以确保总摘要不超预算，同时结构化 `details` 依然完整保留。',
-      ],
+      evidence: ['fixture'],
     },
     {
-      heading: '2. 前台摘要用量收据：防重计与刻意排除空闲预热（`#214648`）',
+      heading: '路径明明能放进去，为什么正文还是省略了',
       body: [
-        '压缩摘要本身也在花模型 Token。`#214648` 把前台压缩接入了内部用量收据体系，同时在工程上做了一个非常清醒的取舍：',
+        '有预算时，先扣掉渲染固定开销。只有文件段的估算大小不超过剩余空间的四分之一，`includeFiles` 才为真。假设剩余 400 个 Token，文件段估计为 100 就能放，101 就省略。未设该预算时，这个比例限制不生效。',
+        '另一个用例构造了很长的路径。它同时检查路径仍在 `details.modifiedFiles`、摘要里没有文件标题、整体用量未超过该用例的预算。只查摘要文本会把主动省略误报成数据丢失。',
       ],
-      bullets: [
-        '**覆盖失败重试、重写与 fork 且防双计**：前台压缩哪怕因为格式校验失败重试了两次，两次消耗都会如实入账；在 transcript 重写、会话 fork 或 `usage refresh lock` 下重算时不会重复计数，且收据结算绝不会掩盖取消压缩应返回的拒绝结果。',
-        '**空闲 keep-warm 预热摘要暂不计收据**：源码提交 `849741c` 明确说明，从 fork 外部往源 transcript 写空闲预热收据会触发变更通知、进而可能覆盖更新的前台唤醒候选，因此现阶段刻意不给空闲预热写收据。同时，所有本地收据汇总仅反映本地归集，不等同于服务商真实账单。',
+      evidence: ['budget', 'long'],
+    },
+    {
+      heading: '用 1,100 和 1,107 区分新消耗与旧记录',
+      body: [
+        '在另一版实现中，前台压缩把回调报告的用量收集起来，结束时在 finally 内逐条尝试写入。即使最终没采用某次摘要，已经报告的消耗也有机会入账。写入可能失败，代码会记录告警。',
+        '集成测试先写 100 个普通消息 Token，再加一笔 1,000 个 Token 的压缩记录。两次重写以及强制重算后，预期总量仍是 1,100。随后分出的子会话新增 7 个 Token，合计应到 1,107。原来的消耗留在原计费日。',
       ],
+      evidence: ['billed', 'receipt', 'recount', 'fork'],
+    },
+    {
+      heading: '空闲预热为什么另算',
+      body: [
+        '上游在 `849741c1` 撤回了从预热分支向源记录补写收据的做法。理由是这次写入自己会触发会话变更，恢复旧预热状态时又可能覆盖更新的前台唤醒。读取模型用量用于判断缓存是否仍有效，和把这笔消耗并入会话总账是两件事。',
+      ],
+      evidence: ['warm'],
     },
   ],
-  invariants: [
-    '检查点渲染后的总摘要压力必须保持在 `summaryTokenBudget` 以内；超预算时可省略文件操作文本段落，但必须保留结构化 `details`。',
-    '前台压缩的用量收据在 transcript 重写、fork 与锁内重算时不得双计，且不得吞掉取消压缩的异常结果。',
-    '空闲 keep-warm 预热摘要当前不写外部收据，避免污染源 transcript 变更流并覆盖更新的前台唤醒。',
-  ],
+  verification: {
+    input: '一组让模型连续两次不提文件名，再换成很长的路径。另一组用 100 个消息 Token、1,000 个摘要 Token 和子会话新增的 7 个 Token。',
+    assertion: '清单能从结构化记录重建。超出比例时省略文件段但保留 details。重写前后 1,100 不变，分叉后总量为 1,107。',
+    result: '静态核对三份提交的实现与测试断言。数字来自上游合成用例，400 与 100 是用于说明比例的算例。',
+    limit: '未运行 OpenClaw 集成套件或向供应商对账。不能把测试里的本地汇总推广成所有模型调用的账单。',
+  },
+  invariants: ['结构化文件列表独立于摘要中是否展示文件段。', '重写和重算已有摘要收据时，应保持原用量与计费日。', '空闲预热和前台压缩须分别核查记录路径。'],
   crossRepoCompare: [
     {
-      repo: 'bytedance/deer-flow',
-      approach: '`SubagentTokenCollector` 按 `source_run_id` 去重归集子任务调用至父 `RunJournal`，缺失用量记 `missing_usage_calls`',
-      tradeoff: 'Deer-Flow 侧重子任务向父账本归集与缺失用量诚实标注；OpenClaw 侧重压缩摘要自身消耗的收据持久化、fork 防重计以及不干扰 keep-warm 唤醒。',
-    },
-    {
-      repo: 'badlogic/pi-mono',
-      approach: '扩展通过 `pi.appendUsage()` 显式向会话总账补记子任务消耗',
-      tradeoff: 'Pi 走极简显式 API；OpenClaw 深度耦合会话重写、fork 与并发刷新锁，防重计和防竞态边界更严密。',
+      repo: 'deepseek-ai/deepseek-harness',
+      approach: '保留原事件，在模型可见视图替换指定区段。',
+      tradeoff: '这里单独考察文件元数据和摘要的用量归集，保存旧事件无法自动回答这两个问题。',
     },
   ],
   evolutionLog: [
@@ -146,12 +160,26 @@ const teardown: SourceTeardown = {
       change:
         '【T-29 首次建立】拆解 OpenClaw 检查点合并文件操作线索与摘要预算保护（#222714），以及前台压缩用量收据在重试/重写/fork 下的防重计与空闲预热暂留外边界（#214648）。',
     },
+    {
+      date: '2026.12.15',
+      ref: '文件段 · 0c619f5',
+      url: 'https://github.com/openclaw/openclaw/commit/0c619f5b98d666460b4fba3b65d74b580f883eef',
+      change: '文件清单及其测试固定到这个提交，补充四分之一预算限制。',
+    },
+    {
+      date: '2026.12.15',
+      ref: '前台收据 · ccb3f73',
+      url: 'https://github.com/openclaw/openclaw/commit/ccb3f73b6a1b66f6cbccbd9b8c24188bfdf09a34',
+      change: '按重写、重算和分叉的集成测试核对本地合计。',
+    },
+    {
+      date: '2026.12.15',
+      ref: '空闲预热 · 849741c',
+      url: 'https://github.com/openclaw/openclaw/commit/849741c1f69d006706136f07ce8b1ffe1ca3f6dd',
+      change: '保留上游撤回空闲收据的理由，区分预热路径与前台收费记录。',
+    },
   ],
-  engineeringChecklist: [
-    '把“读过/改过哪些文件”做成代码侧跨轮合并的结构化 `details`，不要指望大模型每次写摘要都能把路径背全。',
-    '给文件线索段落预留摘要预算，超限时降级省略正文渲染但保留结构化元数据。',
-    '给压缩摘要记用量收据时，务必验证重试、重写与 fork 场景不双计，并避免后台预热写入反向干扰前台唤醒。',
-  ],
+  engineeringChecklist: ['同时检查摘要正文和结构化记录，分别判断字段遗失与预算省略。', '强制重算时同时比较总量和归属日期。', '对无回执、收据写入失败和未覆盖的预热调用分别记录。'],
   relatedLessonIds: ['context-engineering', 'memory-and-long-running'],
   relatedArticleIds: ['anthropic-context-engineering', 'openai-harness-engineering'],
 };

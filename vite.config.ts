@@ -9,7 +9,15 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
-        codeSplitting: { groups: [{ name: 'vendor', test: /node_modules/ }] },
+        // Keep large data sets independent from the UI and the vendor bundle.
+        codeSplitting: {
+          groups: [
+            { name: 'vendor', test: /node_modules/ },
+            { name: 'teardowns', test: /[\\/]data[\\/]teardowns[\\/]/, maxSize: 350_000 },
+            { name: 'lessons', test: /[\\/]data[\\/](fundamentals|labs|roadmap)\.ts$/ },
+            { name: 'library', test: /[\\/]data[\\/]articles\w*\.ts$/ },
+          ],
+        },
       },
     },
   },

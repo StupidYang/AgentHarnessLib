@@ -9,141 +9,134 @@ const teardown: SourceTeardown = {
   commitSha: 'a293753e45e7a5b0bae2822e3701f737179cd15a',
   analyzedDate: '2026.12',
   sortOrder: 20261215,
-  title: 'Google ADK 记忆一致性与检索深拆：回滚怎么不复活撤销内容、同秒事件怎么不互相吞掉？',
-  subtitle: '拆解 google/adk-python #8141 / #8211 / a293753e：InMemory 不可检索回滚锚点、Vertex RAG 复合去重键与 Firestore 单次批查询',
+  title: 'Google ADK 回滚记忆时，为什么要保留一条没有正文的事件？',
+  subtitle: '沿一次撤销追踪内存记忆的边界，再看 Vertex RAG 和 Firestore 各自要解决的检索问题。',
   difficulty: '进阶',
-  readMinutes: 9,
-  oneLiner:
-    'Google ADK 为不同后端提供了多种记忆服务，但各自曾踩过隐蔽的数据一致性坑：内存版增量写入曾丢掉回滚标记导致“已撤销的旧事实复活”；Vertex RAG 曾按时间戳单字段去重把同一秒里的多条不同对话吞掉；Firestore 曾为每个关键词各发一次 RPC 还静默吞错。三组提交分别在对应存储实现里补齐了边界——且彼此架构独立，不能混成一个实现。',
+  readMinutes: 7,
+  oneLiner: '用户先说“周一去上海”，又改成“周二去杭州”。随后撤销了第二轮。若记忆库只存能被搜索到的句子，连撤销指令和第二轮的起点都过滤掉，旧答案就可能继续被搜到。',
   keyFindings: [
-    '**InMemory 记忆回滚不复活：用“不可检索的空内容锚点”钉住切点（`#8141` `1159745b`）**：`InMemoryMemoryService.add_events_to_memory()` 不再直接丢弃无内容事件和已删除载荷，而是把它们剥离 `content=None` 作为**不可检索的调用边界锚点**留存，并与既有事件一起走 `_apply_rewinds()`（与全量 `add_session_to_memory` 口径完全一致）；锚点不占 `event.id` 预留位，后续若补发同 ID 正文仍可正常入库。',
-    '**Vertex RAG 同秒不吞内容：按 `(timestamp, author, text)` 去重（`#8211` `0b7f1550`）**：`VertexAiRagMemoryService._merge_event_lists()` 在合并时间重叠的检索切片时，保留时间戳重叠分组和稳定排序，但去重键从纯 `timestamp` 改为 `(timestamp, author, text)`——既合并跨切片的真重复，又完整保留同一秒内不同作者或不同文本的独立事件。',
-    '**Firestore 检索从 N 次 RPC 收敛为单次批查询且不再吞错（`a293753e`）**：`FirestoreMemoryService.search_memory()` 按出现顺序最多抽取 `_MAX_QUERY_KEYWORDS = 30` 个去重非停用词（跳过超过 `1499` ASCII 字节的词防撞 Firestore 1500 字节索引上限），合并为单条 `array_contains_any` 查询；查询异常直接向上传播，不再静默返回空列表。',
+    '回滚需要知道一次调用从哪里开始。没有正文的记录也可能是有用的起点。',
+    '内存版把事件去重和保留调用起点分开，后补正文仍有机会使用同一个事件 ID。',
+    'Vertex RAG 用转录字段合并重叠片段，Firestore 限制关键词查询。这两种行为属于不同后端。',
   ],
-  storyGuide: {
-    scenario:
-      '在 **Google ADK** 里，Agent 可以按部署环境选三种不同的记忆后端：本地测试用的 `InMemoryMemoryService`、云端托管的 `VertexAiRagMemoryService`，以及文档库 `FirestoreMemoryService`。',
-    problem:
-      '这三种独立后端各自踩过一个非常隐蔽的数据一致性坑：内存版在增量写入事件流时直接把无文本的“回滚标记（rewind）”丢掉了，导致用户撤销掉的错误对话居然还能被搜出来；Vertex RAG 合并检索切片时只看时间戳，把同一秒内用户提问和模型回答吞掉一条；Firestore 遇到长查询时为每个关键词各发一条并发 RPC，既打爆连接又把查询报错静默吞成空结果。',
-    options: [
-      {
-        name: '方案 A：增量写入过滤掉所有无文本事件 + 单时间戳去重 + 逐词并发查',
-        how: '只存带文本的消息、按 `timestamp` 判重、每个关键词发一次查询并吞掉部分失败。',
-        pros: '代码直观简短。',
-        cons: '回滚标记丢失导致撤销内容复活、同秒多事件互相吞噬、长查询 RPC 爆炸且故障不可观测。',
-      },
-      {
-        name: '方案 B：每次回滚或检索都全量重扫整段会话重建索引',
-        how: '放弃增量写入，每次改动都把整段会话重新灌一遍。',
-        pros: '增量和全量口径自然一致。',
-        cons: '长会话写入开销大，且仍解决不了 RAG 切片同秒去重和 Firestore 逐词扇出问题。',
-      },
-      {
-        name: '方案 C：按后端各自治本（不可检索锚点 / 复合身份键 / 单次 30 词批查）',
-        how: 'InMemory 留不可检索边界锚点走 `_apply_rewinds`；Vertex RAG 用 `(timestamp, author, text)` 去重；Firestore 收敛为单次 `array_contains_any` 并透传异常。',
-        pros: '增量与全量回滚完全对齐、同秒不同内容零丢失、Firestore 单次查询可控且报错透明。',
-        cons: '三种存储实现相互独立，迁移后端时需清楚各自查询语义差异。',
-        chosen: true,
-      },
-    ],
-    whyThis:
-      '不同记忆后端的底层存储模型（内存列表 vs RAG 切片 vs Firestore 倒排数组）完全不同，**不能一锅烩**，必须针对各自的数据结构精准修补一致性边界。',
-    solutionSteps: [
-      '**InMemory 留“无内容锚点”对齐回滚**：`add_events_to_memory` 把无文本事件和已删事件剥离内容（`content=None`）作为不可检索边界锚点，再统一走 `_apply_rewinds()`，让增量写入和全量 `add_session_to_memory` 结果一致。',
-      '**锚点不抢占 `event.id`**：即便首条事件已被删除，其锚点仍能定位后续回滚切点，且若后续以同 ID 送来正文载荷仍允许正常写入。',
-      '**Vertex RAG 用三元组去重保同秒事件**：`_merge_event_lists` 改用 `(timestamp, author, text)` 判断重复，保留同秒内不同作者/文本，去掉跨切片真重复。',
-      '**Firestore 限 30 词单次批查并传播异常**：过滤掉超 1499 字节长词后只发 1 次 `array_contains_any` 查询，出错直接抛出由上层决定兜底。',
-    ],
-  },
   sourceFiles: [
     {
+      id: 'ingest',
       path: 'src/google/adk/memory/in_memory_memory_service.py',
-      symbol: 'InMemoryMemoryService.add_events_to_memory / _apply_rewinds',
-      role: '内存记忆增量写入：以剥离内容的不可检索边界锚点支撑 rewind delta，与全量会话入库保持一致',
+      symbol: 'add_events_to_memory',
+      lines: [149, 169],
+      role: '按用户及会话合并原记录与新事件。',
     },
     {
+      id: 'merge',
+      path: 'src/google/adk/memory/in_memory_memory_service.py',
+      symbol: '_merge_events',
+      lines: [73, 109],
+      role: '区分有正文的事件 ID 和已经保留起点的调用 ID。',
+    },
+    {
+      id: 'active',
+      path: 'src/google/adk/events/_rewind_events.py',
+      symbol: 'get_active_events',
+      lines: [26, 67],
+      role: '反向遍历事件，删除撤销标记及被撤销的历史。',
+    },
+    {
+      id: 'minimal',
+      path: 'tests/unittests/memory/test_in_memory_memory_service.py',
+      symbol: 'test_add_events_to_memory_keeps_minimal_anchors',
+      lines: [1295, 1315],
+      role: '空事件不占用后续正文的 ID。',
+    },
+    {
+      id: 'delta',
+      path: 'tests/unittests/memory/test_in_memory_memory_service.py',
+      symbol: 'test_add_events_to_memory_rewind_delta_removes_rewound_turns',
+      lines: [1246, 1292],
+      role: '用增量撤销检查可检索范围和会话隔离。',
+    },
+    {
+      id: 'vertex',
       path: 'src/google/adk/memory/vertex_ai_rag_memory_service.py',
       symbol: '_merge_event_lists',
-      role: 'Vertex RAG 检索切片合并：按时间戳重叠分组、按 `(timestamp, author, text)` 去重保留同秒不同事件',
+      lines: [408, 445],
+      role: '时间戳交集用来决定合并的范围，三元组用来判断跨片段重复。',
     },
     {
+      id: 'query',
       path: 'src/google/adk/integrations/firestore/firestore_memory_service.py',
-      symbol: 'FirestoreMemoryService._extract_query_keywords / search_memory',
-      role: 'Firestore 记忆检索：上限 30 词与 1499 字节过滤的单次 `array_contains_any` 查询及异常直接传播',
+      symbol: '_extract_query_keywords',
+      lines: [228, 261],
+      role: '取有序关键词并构造一次过滤查询。',
     },
   ],
-  diagramTitle: 'google/adk-python · 三种独立记忆后端的一致性与检索修正（#8141 / #8211 / a293753e）',
-  diagramCaption:
-    '三个存储后端相互独立：InMemory 靠不可检索锚点支持增量回滚，Vertex RAG 靠三元组去重保同秒事件，Firestore 靠单次 30 词批查控 RPC 并透传异常。',
-  diagramSvg: `<svg viewBox="0 0 820 310" width="820" height="310" role="img" aria-label="Google ADK 三种记忆服务一致性与检索机制">
-  <rect x="16" y="14" width="788" height="282" rx="14" fill="var(--bg-elevated)" stroke="var(--google)" stroke-width="1.8" />
-  <text x="34" y="40" fill="var(--google)" font-size="13.5" font-weight="800">google/adk-python · Three Distinct Memory Backends: Rewind, RAG Merge, Firestore Batch</text>
-
-  <rect x="34" y="58" width="238" height="142" rx="10" fill="var(--google-soft)" stroke="var(--google-border)" />
-  <text x="153" y="80" text-anchor="middle" fill="var(--google)" font-size="12.5" font-weight="800">InMemory (#8141)</text>
-  <text x="48" y="102" fill="var(--text-secondary)" font-size="11">• 增量入库保留 rewind 标记</text>
-  <text x="48" y="122" fill="var(--text-secondary)" font-size="11">• 无文本/已删事件留空内容锚点</text>
-  <text x="48" y="142" fill="var(--text-secondary)" font-size="11">• 锚点不可检索且不占 event.id</text>
-  <text x="48" y="162" fill="var(--text-secondary)" font-size="11">• 统一走 _apply_rewinds 对齐全量</text>
-  <text x="48" y="184" fill="var(--text-muted)" font-size="10">防已撤销事实在检索中复活</text>
-
-  <rect x="291" y="58" width="238" height="142" rx="10" fill="var(--ok-bg)" stroke="var(--ok-border)" />
-  <text x="410" y="80" text-anchor="middle" fill="var(--ok-text)" font-size="12.5" font-weight="800">Vertex AI RAG (#8211)</text>
-  <text x="305" y="102" fill="var(--text-secondary)" font-size="11">• 按重叠 timestamp 归并切片</text>
-  <text x="305" y="122" fill="var(--text-secondary)" font-size="11">• 去重键 (timestamp, author, text)</text>
-  <text x="305" y="142" fill="var(--text-secondary)" font-size="11">• 保留同秒不同作者或不同文本</text>
-  <text x="305" y="162" fill="var(--text-secondary)" font-size="11">• 剔除跨切片完全相同的重复项</text>
-  <text x="305" y="184" fill="var(--text-muted)" font-size="10">防同秒对话被时间戳单键吞掉</text>
-
-  <rect x="548" y="58" width="238" height="142" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
-  <text x="667" y="80" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="800">Firestore (a293753e)</text>
-  <text x="562" y="102" fill="var(--text-secondary)" font-size="11">• 按序取最多 30 个非停用词</text>
-  <text x="562" y="122" fill="var(--text-secondary)" font-size="11">• 跳过 &gt;1499 字节长词防拒查</text>
-  <text x="562" y="142" fill="var(--text-secondary)" font-size="11">• 单次 array_contains_any 批查</text>
-  <text x="562" y="162" fill="var(--text-secondary)" font-size="11">• 查询异常直接抛出不再吞错</text>
-  <text x="562" y="184" fill="var(--text-muted)" font-size="10">写入仍照常索引全部关键词</text>
-
-  <rect x="34" y="216" width="752" height="64" rx="10" fill="var(--warn-bg)" stroke="var(--warn-border)" />
-  <text x="52" y="240" fill="var(--warn-text)" font-size="12" font-weight="700">架构边界：以上为三个完全独立的 MemoryService 实现，不可混为一谈</text>
-  <text x="52" y="260" fill="var(--text-secondary)" font-size="11">基于 #8141 (1159745b)、#8211 (0b7f1550) 与 a293753e 源码及单测静态核验，未连线上 GCP 服务实跑</text>
+  diagramTitle: '内存服务里的两种身份',
+  diagramCaption: '例子中 B 的第一个事件没有正文。后到的正文使用同一个 ID，撤销 B 时两条都被移出活动历史。',
+  diagramSvg: `<svg viewBox="0 0 820 214" width="820" height="214" role="img" aria-label="内存服务里的两种身份">
+  <rect x="1" y="1" width="818" height="212" rx="14" fill="var(--bg-elevated)" stroke="var(--border)" />
+  <rect x="16" y="17" width="246" height="132" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+  <text x="139" y="46" font-size="14" font-weight="700" text-anchor="middle" fill="var(--accent)">第一次增量</text>
+  <text x="139" y="78" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">A 有正文，B 只有边界</text>
+  <text x="139" y="104" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">B 只保留 id 和调用号</text>
+  <text x="139" y="130" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">搜索跳过空内容</text>
+  <path d="M266 82h15m-5-5 5 5-5 5" fill="none" stroke="var(--accent)" stroke-width="2"/>
+  <rect x="287" y="17" width="246" height="132" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+  <text x="410" y="46" font-size="14" font-weight="700" text-anchor="middle" fill="var(--accent)">同 ID 正文到达</text>
+  <text x="410" y="78" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">调用号 B 已有起点</text>
+  <text x="410" y="104" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">事件 ID 还没有正文</text>
+  <text x="410" y="130" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">允许保存 B 的正文</text>
+  <path d="M537 82h15m-5-5 5 5-5 5" fill="none" stroke="var(--accent)" stroke-width="2"/>
+  <rect x="558" y="17" width="246" height="132" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+  <text x="681" y="46" font-size="14" font-weight="700" text-anchor="middle" fill="var(--accent)">撤销到 B 之前</text>
+  <text x="681" y="78" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">从 B 的首条事件开始移除</text>
+  <text x="681" y="104" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">撤销标记也不进入结果</text>
+  <text x="681" y="130" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">A 仍可检索</text>
+  <rect x="16" y="162" width="788" height="36" rx="8" fill="var(--accent-soft)" />
+  <text x="410" y="185" text-anchor="middle" font-size="13" font-weight="600" fill="var(--text)">图中只描述 InMemoryMemoryService。向量片段合并和云端关键词查询是独立实现。</text>
 </svg>`,
   sections: [
     {
-      heading: '1. 主线：`InMemoryMemoryService` 如何靠“不可检索锚点”堵死回滚复活？（`#8141`）',
+      heading: '撤销的是一段历史，入口却只收到一个事件',
       body: [
-        '以前 `add_events_to_memory()` 在入口处直接过滤掉了无内容事件，结果 `Runner.rewind_async()` 发出的回滚标记被扔掉，已被撤销的旧回合依然能被搜出来。`#8141`（`1159745b`）把增量路径与全量 `add_session_to_memory()` 对齐：',
+        '把每一轮看成一次 invocation。已有会话中先后保存 A 和 B，此时增量接口只收到“回到 B 开始之前”的标记。如果仅过滤这次送来的列表，就找不到 B 的起点。',
+        '`add_events_to_memory` 先找到应用、用户和会话对应的记录。`_merge_events` 把新旧事件拼在一起交给 `get_active_events`。后者从尾部往前走，遇到有效撤销时跳到目标调用第一次出现的位置，再继续往前。目标调用、它之后直到撤销标记的事件和标记本身都不进入结果。',
       ],
-      bullets: [
-        '**无文本事件与已删除事件保留为边界锚点**：不再丢弃无内容事件或命中 `deleted_ids` 的载荷，而是拷贝一份把 `content` 置 `None` 存入历史，保证它们**不可被搜索命中**，但后续回滚 delta 仍能靠它们的顺序与 `invocation_id` 准确找到切点（哪怕首条事件已被删除也不影响回滚）。',
-        '**锚点不抢占 `event.id` 预留**：通过分离 `payload_ids` 与 `anchor_ids`，如果稍后同一个 `event.id` 补送来真实正文，依然可以正常入库；最后统一经 `_apply_rewinds(staged_events)` 结算，且回滚仅作用于当前 `session_id` 桶。',
-      ],
+      evidence: ['ingest', 'active', 'delta'],
     },
     {
-      heading: '2. 独立后端对照：Vertex AI RAG 切片合并（`#8211`）与 Firestore 单次查询（`a293753e`）',
+      heading: '同一个 ID 出现两次，为什么不算重复',
       body: [
-        '除内存版外，ADK 的两个云端记忆后端也在各自的数据模型里修补了检索一致性（注意三者为不同存储实现，切勿混写）：',
+        '如果某轮的首个事件没有内容，或该事件的正文已被删除，合并时可以只记下事件 ID 与调用号，用来保住起点。同一调用后面的空事件不需要逐条保留，入库时也不会为没有调用号的空事件补一个起点。',
+        '这里用了两组记录。`payload_ids` 只记录已经有正文的事件，`invocation_ids` 表示哪些调用已出现。因此边界和后补的正文可以共用一个 ID。搜索时再跳过无内容记录，用户不会搜出一个空答案。',
       ],
-      bullets: [
-        '**Vertex AI RAG（`#8211` `0b7f1550`）**：`_merge_event_lists()` 仍按时间戳交集把相邻切片归并成连续片段并保持稳定排序，但去重条件改为 `(event.timestamp, event.author, text)`——同一秒内“用户提问 + 模型回答”或“同一用户连续两条不同文本”全部保留，只有三元组完全一致的跨切片重叠才去重。',
-        '**Firestore（`a293753e`）**：`search_memory()` 废弃原先每词一次 `array_contains` 的 `asyncio.gather` 扇出，改用 `_extract_query_keywords()` 按出现顺序抽取最多 `30` 个去重非停用词并跳过超 `1499` ASCII 字节的词，只发**一次** `array_contains_any` 查询；且去掉静默吞错，直接向上传播查询异常（写入侧 `add_session_to_memory` / `add_events_to_memory` 仍照常索引全部关键词）。',
+      evidence: ['merge', 'minimal'],
+      callout: {
+        type: 'warning',
+        title: '确认读到的是哪一版',
+        content: '早期 1159745b 使用 anchor_ids 和 _apply_rewinds。本文基准 a293753e 已经改为 _merge_events 调用 get_active_events。旧名称不能用来定位当前实现。',
+      },
+    },
+    {
+      heading: '两种云端检索各自保留了什么',
+      body: [
+        'Vertex RAG 收到多个片段，先看时间戳集合是否有交集，再用时间戳、作者和首个 part 的文本识别另一片段中已经见过的记录。同一时间戳的提问和回答能一起留下。三个字段恰好都相同时，单靠这个键无法区分两条独立消息。',
+        'Firestore 的关键词路径只匹配英文字母，按出现顺序转小写，去重并过滤停用词和长度超过 1499 的词，最多保留 30 个。没有合格词时直接返回空结果，否则发起一次 array_contains_any 查询。请求失败会向上抛出。纯中文查询和服务故障需要分别排查。',
       ],
+      evidence: ['vertex', 'query'],
     },
   ],
-  invariants: [
-    '`InMemoryMemoryService` 的边界锚点必须将 `content` 置为 `None` 以保持不可检索，且不得因 `anchor_ids` 阻塞后续同 ID 正文载荷入库。',
-    '`VertexAiRagMemoryService._merge_event_lists()` 必须使用 `(timestamp, author, text)` 作为去重键，绝不能仅凭 `timestamp` 丢弃同秒不同事件。',
-    '`FirestoreMemoryService.search_memory()` 单次查询关键词不得超过 `30` 个且单关键词长度不得超过 `1499` ASCII 字节，查询错误必须直接传播。',
-  ],
+  verification: {
+    input: 'A 有正文，B 首条为空，接着补入相同 ID 的正文，再撤销 B。第二组把 B 的首条正文标成已删除后重复撤销。',
+    assertion: '同一调用不重复建立空起点。空起点不能占用正文 ID，两组在撤销后都只保留 A。',
+    result: '从 a293753e 提取 _anchor、_merge_events、get_active_events 原函数，使用合成事件跑过 5 个检查。另读上游增量测试和两个云端后端的实现。',
+    limit: '没有启动完整的 Runner，也未连接 Vertex 或 Firestore。内存测试不能代替云端服务验收。',
+  },
+  invariants: ['按会话合并旧事件与增量后再应用撤销。', '起点可以没有正文，检索结果不能把空起点当答案。', '片段是否重叠和事件是否重复需要不同判断。'],
   crossRepoCompare: [
     {
       repo: 'getzep/graphiti',
-      approach: '图数据库双时间轴边（`valid_at`/`invalid_at` + `created_at`/`expired_at`）处理事实变更与历史回溯',
-      tradeoff: 'Graphiti 侧重语义事实随时间演进；ADK `InMemoryMemoryService` 解决的是会话级 `rewind` 撤销操作在增量事件流下不复活已撤回合。',
-    },
-    {
-      repo: 'ultracontext/ultracontext',
-      approach: '写时复制双层链表按版本 HEAD 做时间旅行与分叉',
-      tradeoff: 'UltraContext 把每次改写留成独立版本链；ADK 在线性事件历史里通过不可检索锚点 + `_apply_rewinds` 维持增量与全量一致。',
+      approach: '按事实有效时间和记录时间保留事实演进。',
+      tradeoff: 'ADK 的这个问题是撤销一次调用。事实何时生效与何时被系统记录属于另一种查询需求。',
     },
   ],
   evolutionLog: [
@@ -154,12 +147,14 @@ const teardown: SourceTeardown = {
       change:
         '【T-28 首次建立】拆解 Google ADK 三个独立记忆后端的一致性与检索机制：InMemory 不可检索回滚锚点（#8141）、Vertex RAG `(timestamp, author, text)` 同秒保留去重（#8211）与 Firestore 30 词单次 `array_contains_any` 查询及异常传播（a293753e）。',
     },
+    {
+      date: '2026.12.15',
+      ref: 'a293753e · 核对三个后端',
+      url: 'https://github.com/google/adk-python/commit/a293753e45e7a5b0bae2822e3701f737179cd15a',
+      change: '按所引版本修正内存服务的函数和去重集合，补上回滚遍历、最小锚点测试与查询限制。',
+    },
   ],
-  engineeringChecklist: [
-    '增量事件流支持会话回滚（rewind）时，不要把无文本或已删除事件直接丢弃：留成不可检索的边界锚点才能保证后续回滚找得到切点。',
-    '合并 RAG 重叠切片时不要只按 `timestamp` 去重，至少结合 `(timestamp, author, text)` 避免吞掉同一秒内的不同消息。',
-    '云端文档库关键词检索要按后端限制（如 Firestore 30 值与 1500 字节）合并成单次查询，并把查询异常显式抛给调用方而不是静默返回空列表。',
-  ],
+  engineeringChecklist: ['在同一会话里比较完整重建和多批增量后的搜索结果。', '补测首条事件无内容、首条被删、同 ID 正文补到和另一个会话的同名调用。', '分别记录无有效关键词、检索结果为空和请求失败。'],
   relatedLessonIds: ['memory-and-long-running', 'context-engineering'],
   relatedArticleIds: ['google-adk-context-architecture', 'anthropic-agent-memory'],
 };

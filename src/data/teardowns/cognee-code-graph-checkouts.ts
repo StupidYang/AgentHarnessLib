@@ -14,52 +14,25 @@ const teardown: SourceTeardown = {
   difficulty: '进阶',
   readMinutes: 9,
   oneLiner:
-    'Cognee 是一个给 AI Agent 提供知识图谱与代码图检索的引擎。面对“多项目来回切换”和“边改代码边查图”两个高频痛点，它在 v1.6.13 里选了一条务实路线：每个本地代码库独享一个常驻图进程，刷新索引放后台异步跑、查询绝不排队等它。',
+    '在代码库里加了一个函数，提交刷新后立刻搜索，图里还找不到。先判断这是第一次建图，还是已有索引上的后台刷新。两条路径的等待条件不同。',
   keyFindings: [
-    '**一个代码库一个常驻进程，A → B → A 来回切也不重启不重扫**：进程池按规范化真实路径隔离，首次访问才懒加载启动 `enola serve` 并建一次内存快照（多个并发首问经 `asyncio.shield` 共享同一次建图）；切去 B 再回 A 时直接复用原进程，既不串路径也不浪费算力。',
-    '**刚加的符号查不到？因为查询绝不排队等后台刷新**：保存文件触发刷新后，接口立刻返回，后台先等 `1 秒` 防抖合并连续编辑再重建快照。在这期间，所有查询依然直接读 Enola 的旧内存索引——等刷新完就能立刻命中，所以**图上查不到 ≠ 工作树里没有**。',
-    '**把能保证的和不保证的写得清清楚楚**：正常优雅停服（`stop()`）会取消后台任务并杀掉所有子进程；但它**不做空闲自动回收**（超时 8760 小时）、**不做多租户隔离**（同服子进程共享同一 token），而且服务被强杀（`SIGKILL`）或崩溃时**不保证自动清理孤儿子进程**。',
+    '每个规范化的 checkout 路径有自己的进程记录。第一次需要建图，后续查询可以复用仍在工作的进程。',
+    '刷新请求先登记，后台等待 1 秒合并连续请求，再尝试重建。已有索引时，查询可以先使用旧快照。',
+    '一次检索未命中不能证明文件里没有这个函数。先核对工作树路径、建图结果和调用入口。',
   ],
-  storyGuide: {
-    scenario:
-      '**Cognee** 是一个帮 AI Agent 理解代码库和知识关系的检索工具；它底层用 **Enola** 把你的代码解析成一张“代码关系图”（谁调用了谁、函数定义在哪）。当你用 IDE 插件同时开着两个本地代码库（比如项目 A 和项目 B），AI 每次读写文件前都会发一次请求去查这张代码图。',
-    problem:
-      '这里有两个很要命的矛盾：第一，代码库动辄几千个文件，如果每次查图都重新解析一遍太慢了；第二，你一边写代码保存文件、AI 一边查图，如果查询必须死等全仓重新建图，编辑器和 Agent 就会卡到没法用。',
-    options: [
-      {
-        name: '方案 A：每次查询现扫仓库',
-        how: '不留后台进程，每次 AI 查图时临时扫描并解析代码库。',
-        pros: '永远读到最新代码，没有僵尸进程和内存占用。',
-        cons: '大仓库每次查都要等几秒到十几秒，高频调用直接卡死。',
-      },
-      {
-        name: '方案 B：所有项目共用一个大索引进程',
-        how: '只起一个常驻图进程，把你打开的所有代码库全塞进同一份内存图里。',
-        pros: '进程数量少，管理简单。',
-        cons: '不同项目的同名文件/符号容易串台，单个项目重载会拖累其他项目。',
-      },
-      {
-        name: '方案 C：每个代码库一个独立常驻进程 + 后台异步刷新',
-        how: '按本地路径（checkout）拆开，每个项目懒启动一个独立 `enola serve` 进程；改文件后后台防抖重建，查询不排队。',
-        pros: '项目间零串台，A → B → A 来回切换直接复用不重扫，编辑和查询互不阻塞。',
-        cons: '刷新窗口期会短暂读到旧图；且需要关注多进程内存与异常崩溃时的孤儿进程。',
-        chosen: true,
-      },
-    ],
-    whyThis:
-      '编码 Agent 查代码图是**高频、低延迟**操作，绝不能卡住主循环；而且开发者经常在多个本地仓库或 git worktree 之间来回切。Cognee 宁可接受“保存文件后 1 秒多内查到旧图”的短暂最终一致，也要换取**多项目彻底隔离、切回零重建、查询零卡顿**。',
-    solutionSteps: [
-      '**按真实路径分池、首次访问才启动**：服务启动时不预拉任何进程；第一次查项目 A 时才懒启动专属 `enola serve --root A` 并建一次内存快照，切去 B 再回 A 直接复用原进程。',
-      '**保存文件后只保证“已受理刷新”，等 1 秒不等于索引已追平**：`POST /api/v1/enola/refresh` 立刻返回只表示“已请求刷新”；后台先等 1 秒防抖合并连击，再跑可能耗时远超 1 秒的 `generate_snapshot`（期间再有新改动会触发下一轮循环，重建失败则记告警并保留旧图）。',
-      '**查询绝不排队等刷新，未命中时请直接核对工作树**：`call_tool()` 在刷新途中直接读旧内存图返回；此外 Enola REST（按 checkout 隔离）与 Cognee MCP `code_search`（按 dataset 查询）是两条不同路径，MCP 数据集命中不能替代校验 Enola checkout 是否已追平。',
-      '**诚实划清停服与非保证边界**：正常 `stop()` 会清掉所有子进程，但不做空闲回收、不做多租户隔离，进程被 `SIGKILL` 强杀时也不保证清理孤儿子进程。',
-    ],
-  },
   sourceFiles: [
     {
+      id: 'cold', lines: [223, 235],
       path: 'cognee/tasks/code_graph/enola_serve.py',
-      symbol: 'call_tool / request_refresh / _ensure_checkout_loaded / _refresh_index / stop',
-      role: '按 checkout 路径管理常驻 `enola serve` MCP 子进程池、共享懒加载、`1s` 防抖后台刷新与优雅停服清理',
+      symbol: '_ensure_checkout_loaded',
+      role: '首次加载、异常后的重建和并发首问共享等待。',
+    },
+    {
+      id: 'refresh',
+      path: 'cognee/tasks/code_graph/enola_serve.py',
+      symbol: '_refresh_index',
+      lines: [255, 293],
+      role: '查询和刷新分别等待首次加载、登记后台刷新请求及合并连续修改。',
     },
     {
       path: 'cognee/api/v1/enola/routers/get_enola_router.py',
@@ -67,14 +40,22 @@ const teardown: SourceTeardown = {
       role: '对外暴露 `POST /api/v1/enola/call` 与 `/refresh`，路径不可用时以 HTTP 200 返回 `{available: false}`',
     },
     {
+      id: 'repeat', lines: [94, 119],
       path: 'cognee/tests/unit/tasks/code_graph/test_enola_serve.py',
       symbol: 'test_second_checkout_gets_its_own_process_and_the_first_is_not_loaded_again',
-      role: 'v1.6.13 发布版验收单测：验证双 checkout 进程隔离、共享文件不重截断与进程崩溃后重建（未安装 `enola` 二进制时整套跳过）',
+      role: '第二个 checkout 使用自己的进程，返回原项目时可复用原进程。',
+    },
+    {
+      id: 'warm-test',
+      path: 'cognee/tests/unit/tasks/code_graph/test_enola_serve.py',
+      symbol: 'test_question_is_answered_from_the_old_index_while_a_refresh_runs',
+      lines: [277, 297],
+      role: '让重建停在半途，对照新符号在刷新完成前后的检索结果。',
     },
   ],
   diagramTitle: 'Cognee v1.6.13 · 分 Checkout 的 Enola 进程池与非阻塞刷新窗口（tag v1.6.13 / e05a87be）',
   diagramCaption:
-    '每个 checkout 独占一个 enola serve 进程；刷新经 1s 防抖在后台跑 generate_snapshot，期间 call_tool 不阻塞等待，继续读旧内存索引。',
+    '冷启动查询等待首次加载。已有索引时，后台重建期间的查询仍可以读旧图。1 秒是防抖时间，没有限制整个重建所需的时间。',
   diagramSvg: `<svg viewBox="0 0 820 316" width="820" height="316" role="img" aria-label="Cognee v1.6.13 分 Checkout Enola 进程池与刷新窗口架构图">
   <defs>
     <marker id="cg-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -119,7 +100,7 @@ const teardown: SourceTeardown = {
   <text x="668" y="78" text-anchor="middle" fill="var(--warn-text)" font-size="12" font-weight="800">为什么刚加的符号查不到？</text>
   <text x="562" y="100" fill="var(--text-secondary)" font-size="10.5">1. refresh 仅表示“已请求”，先防抖 1s</text>
   <text x="562" y="118" fill="var(--text-secondary)" font-size="10.5">2. 后台重建可能远超 1s（失败留旧图）</text>
-  <text x="562" y="136" fill="var(--text-secondary)" font-size="10.5">3. 期间 call_tool 不排队，继续查旧图</text>
+  <text x="562" y="136" fill="var(--text-secondary)" font-size="10.5">3. 暖查仍可使用旧图，首问等建图</text>
   <text x="562" y="156" fill="var(--text-secondary)" font-size="10.5">4. 等 1s ≠ 已追平；未确认应核工作树</text>
   <text x="562" y="176" fill="var(--text-muted)" font-size="10">合并并发刷新：while refresh_requested</text>
 
@@ -131,49 +112,57 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '1. 为什么给每个代码库开一个独立图进程？A → B → A 来回切还不重扫',
+      heading: '切去仓库 B，再回到 A，需要重新等多久？',
+      evidence: ['cold', 'repeat'],
       body: [
-        '如果 Agent 钩子每次读写文件都要查全仓代码图，每次现扫仓库太慢；但把多个项目塞进同一个索引进程，又容易路径串台。Cognee v1.6.13 在 `enola_serve.py` 里选了个很干净的方案：**一个本地 checkout 配一个常驻的 `enola serve` 子进程**。',
+        'Cognee 按本地 checkout 路径管理独立的 enola serve 子进程。第一次查询明确等待加载任务。多个首问共享同一次建图，单个调用者取消等待不会取消共享任务。',
       ],
       bullets: [
-        '**绝不往你的代码库里拉垃圾文件**：校验路径合法后，子进程把所有运行期文件和配置都落在 `<system_root>/enola_serve/` 里，工作树一尘不染；而且每个 Enola 进程自带 `--root <path>` 护栏，拒绝回答本仓库之外的任何路径。',
-        '**首次访问才懒启动，切去 B 再回 A 直接复用原进程**：服务启动时不预拉进程；第一次查 A 时拉起进程并跑一次 `generate_snapshot` 建内存索引（并发到达的多个首问经 `asyncio.shield` 共享这同一次建图，单个请求取消不会打断它）。切去查 B 时为 B 开第二个进程；再切回 A 时，A 的进程还活着，直接复用，既不重启也不重扫。',
+        '先检查路径。进程用根目录限定检索范围，运行文件放在系统的 enola_serve 目录中。进程分开并不自动提供租户隔离。',
+        '由 A 切换到 B 时，服务为另一个 checkout 单独加载。回到 A 以后，如果原进程还在、首次建图已成功，就能复用。进程退出或上次加载失败，下次仍要重新加载。',
         '**写共享文件前先比对内容，防并发启动互相读到空文件**：多个 checkout 共享 `token` 和 `mcp-arch.yaml`；`_write_shared_file()` 发现文件内容没变就跳过写入，避免新进程启动时瞬间清空文件害得旁边正在启动的进程读到空 token。',
       ],
     },
     {
-      heading: '2. 刚写的函数为什么查不到？因为“查询绝不排队等后台刷新”',
+      heading: '在重建最慢的那一刻查一次',
+      evidence: ['refresh', 'warm-test'],
       body: [
-        '很多开发者第一次用会疑惑：“我明明刚保存了新函数并调了刷新，怎么代码图查不到？”答案就在 `request_refresh()` 和 `call_tool()` 的异步解耦里：',
+        '上游用例先查一次 place_order，再向文件追加一个叫 added 的函数。测试让刷新任务进入重建后停住，此时再查 added。请求得到了回答，但图里没有这个符号。接着又发一次刷新，放行重建并等任务结束，查询才能看到新函数。',
       ],
       bullets: [
-        '**1 秒只是防抖等待，不是“刷新完成”承诺**：调 `POST /api/v1/enola/refresh` 立即返回，**只代表已登记刷新请求**。后台先 `sleep(1)` 合并连击编辑，之后才真正运行 `generate_snapshot`——大仓库重建很容易超过 1 秒；若重建失败只记 warning 日志并保留旧索引；若重建期间又有新请求进来，`while record.refresh_requested` 会自动再触发二次重建（仅当本次刷新刚好由冷启动首次建图顺带完成时，才跳过重复快照）。',
-        '**暖查、冷启与 MCP 数据集路径必须分开看**：冷启动时 `call_tool()` 会等首次建图完成；进入暖查后 `call_tool()` **绝不排队等后台刷新**，所以重建窗口期里仍读旧内存图，未确认时应直接核对本地工作树。另外，Cognee MCP 的 `code_search`（`cognee-mcp/src/server.py`）走的是按 `datasets` 查询的 `recall(search_type="CODE")`，与 Enola REST 按本地 checkout 隔离的进程池不是同一套索引，**不能拿 MCP 数据集命中替代验证 Enola REST 的 checkout 新符号**。',
+        '这组用例总共触发三次快照，分别是首次加载、第一次刷新和重建期间新登记的另一次刷新。两次修改如果都发生在最初的 1 秒防抖内，则可能合并到一次快照里。',
+        '刷新接口返回说明请求已登记，失败时只记告警。需要确认实际代码时，核对同一 checkout 下的文件和新符号。MCP 的 code_search 按数据集查询，不能代替这个 Enola REST 检查。',
       ],
       callout: {
         type: 'warning',
-        title: '生命周期边界与单测说明（不夸大保证）',
+        title: '进程复用的代价',
         content:
-          '① **能保证 vs 不保证**：优雅停服时 `stop()` 会取消后台任务并杀掉所有子进程；但源码头部明确写着——**不提供空闲自动回收（超时设为 `8760h`）、同服子进程共享同一 `_TOKEN`（非多租户隔离），且服务被强杀（`SIGKILL`）或崩溃时不保证自动清理孤儿 Enola 进程**。② **单测跳过说明**：发布版单测 `test_enola_serve.py` 在未安装 `enola` 二进制时会整套跳过；本文结论基于 `v1.6.13`（`e05a87be`）源码与单测静态核验，未在本机安装 `enola` 实跑。',
+          '等待首次加载和等待后台刷新有不同语义。正常停服会清理进程，但进程池没有空闲回收机制，服务被强制结束后也不能假设子进程都已退出。',
       },
     },
   ],
+  verification: {
+    input: '先在已有索引里新增 added，重建期间立即发起查询，再与首次查询一个新项目比较。',
+    assertion: '冷启动要等首次建图。暖查可读到旧图，只有重建成功且查到新符号时才能确认这条编辑已进入该索引。',
+    result: '静态核对固定版本的加载、刷新逻辑及测试。上游测试依赖 enola 二进制，未在本机执行。',
+    limit: '无法从 1 秒防抖推出查询耗时或索引追平时限。后台任务失败或再次编辑都可能延长窗口。',
+  },
   invariants: [
     '每个规范化后的本地 checkout 路径在 `_checkouts` 中最多对应一个活跃 `_Checkout` 记录与独立 `enola serve --root <path>` 进程，不同 checkout 互不串根路径。',
     '首次建图任务 `load_task` 必须通过 `asyncio.shield()` 等待，防止单个请求取消打断所有并发首问共享的索引加载；加载失败或进程意外退出后，下一次请求自动重建。',
-    '查询 `call_tool()` 永不排队等待后台 `_refresh_index()`，因此刷新窗口内图上未命中不能被当作“工作树不存在该符号”的权威结论。',
+    '暖查不等待后台刷新。首次加载尚未完成时，查询仍须等待。',
     '`_write_shared_file()` 在内容未变时不得覆写共享 `token` 与 `mcp-arch.yaml`，防止多 checkout 并发启动时出现短暂空文件读竞态。',
   ],
   crossRepoCompare: [
     {
       repo: 'oraios/serena',
       approach: '按语言启动常驻 SolidLSP 服务器 + `LSPFileBuffer` 增量 `didChange` 同步磁盘修改',
-      tradeoff: 'Serena 具备精确语言类型解析与编辑后即时诊断；Cognee 的 Enola 进程池则面向全仓代码图快照与插件钩子低延迟问答，以“非阻塞异步刷新 + 短暂读旧图”换取编辑期不卡顿。',
+      tradeoff: 'Serena 侧重语言服务器里的符号和诊断。Cognee 以常驻代码图提供查询，编辑后可能暂时看到旧图。',
     },
     {
       repo: 'volcengine/OpenViking',
       approach: '无常驻子进程，按需静态 AST 骨架提取生成 L1 `.overview.md` 层次视图',
-      tradeoff: 'OpenViking 零后台进程运维负担、无崩溃孤儿子进程问题；Cognee 借常驻 Enola 内存图支持更丰富的跨文件调用流与符号关系查询。',
+      tradeoff: '静态概览和常驻代码图各有更新时机。需要判断最新符号时，都要确认来源版本。',
     },
   ],
   evolutionLog: [
@@ -190,6 +179,12 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/topoteretes/cognee/blob/v1.6.13/cognee/tasks/code_graph/enola_serve.py#L223-L293',
       change:
         '【T-25-E1 纠偏】同步修正故事卡、正文与架构图：明确 `1s` 仅为防抖延迟、`refresh` 响应只代表“已请求”而不代表索引已追平（对照暖查、冷启、重建超 1s、失败留旧图与并发二次重建）；并区分 Enola REST（按 checkout）与 Cognee MCP `code_search`（按 dataset 的 `recall(search_type="CODE")`），MCP 命中不能替代验证 Enola checkout 新符号，未确认时直接核工作树。',
+    },
+    {
+      date: '2026.12.15',
+      ref: 'e05a87be · 暖查对照',
+      url: 'https://github.com/topoteretes/cognee/blob/e05a87be0430fbc98876605a33943716f58edb21/cognee/tests/unit/tasks/code_graph/test_enola_serve.py#L277-L297',
+      change: '补充刷新中查询 added 的断言，删除关于等待时长与必定命中的过度承诺。',
     },
   ],
   engineeringChecklist: [

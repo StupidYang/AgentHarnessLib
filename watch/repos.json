@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-03",
+  "updatedAt": "2026-12-15",
   "livenessPolicy": {
     "hotMaxDays": 14,
     "staleAfterDays": 90,
-    "rule": "超过 90 天无实质提交的仓库自动标记为 STALE 并从高频拆解优先级中淘汰"
+    "maxDiffs": 9
   },
   "repos": [
     {
@@ -11,42 +11,36 @@
       "track": "harness",
       "language": "Rust",
       "subsystems": ["compaction", "memory", "subagent", "runtime-protocol", "sandbox"],
-      "pathPrefixes": [
-        "codex-rs/core/src/compact",
-        "codex-rs/memories",
-        "codex-rs/rollout",
-        "codex-rs/app-server",
-        "codex-rs/core/src/agent",
-        "codex-rs/core/src/spawn"
-      ]
+      "pathPrefixes": ["codex-rs/core/src", "codex-rs/memories", "codex-rs/rollout", "codex-rs/app-server", "codex-rs/sandboxing"]
     },
     {
       "repo": "anomalyco/opencode",
       "track": "harness",
       "language": "TypeScript",
       "subsystems": ["subagent", "runtime-protocol", "compaction", "sandbox"],
-      "pathPrefixes": ["packages/opencode/src/session", "packages/opencode/src/agent", "packages/opencode/src/tool", "packages/opencode/src/permission"]
+      "pathPrefixes": ["packages/core/src", "packages/server/src", "packages/process-daemon/src"]
     },
     {
       "repo": "deepseek-ai/deepseek-harness",
       "track": "harness",
       "language": "TypeScript",
       "subsystems": ["compaction", "runtime-protocol", "sandbox"],
-      "pathPrefixes": ["docs/subsystems", "packages"]
+      "pathPrefixes": ["packages/core", "packages/compaction", "packages/tools", "packages/harness"]
     },
     {
       "repo": "google-gemini/gemini-cli",
       "track": "harness",
       "language": "TypeScript",
       "subsystems": ["compaction", "runtime-protocol", "sandbox"],
-      "pathPrefixes": ["packages/core/src/core", "packages/core/src/tools", "packages/core/src/mcp"]
+      "pathPrefixes": ["packages/core/src/context", "packages/core/src/core", "packages/core/src/tools", "packages/core/src/mcp"]
     },
     {
-      "repo": "badlogic/pi-mono",
+      "repo": "earendil-works/pi",
       "track": "harness",
       "language": "TypeScript",
       "subsystems": ["runtime-protocol"],
-      "pathPrefixes": ["packages/agent", "packages/coding-agent"]
+      "pathPrefixes": ["packages/agent", "packages/coding-agent"],
+      "aliases": ["badlogic/pi-mono"]
     },
     {
       "repo": "volcengine/OpenViking",
@@ -58,9 +52,9 @@
     {
       "repo": "TencentCloud/TencentDB-Agent-Memory",
       "track": "memory-context",
-      "language": "Python",
+      "language": "TypeScript",
       "subsystems": ["memory", "retrieval"],
-      "pathPrefixes": ["src", "proxy", "memory", "code_graph"]
+      "pathPrefixes": ["MemoryCore/src", "MemoryProxy/src", "MemoryExtractor/src"]
     },
     {
       "repo": "getzep/graphiti",
@@ -88,7 +82,7 @@
       "track": "self-evolution",
       "language": "Python",
       "subsystems": ["memory", "runtime-protocol"],
-      "pathPrefixes": ["memory", "skills", "trajectories"]
+      "pathPrefixes": ["tools/memory_tool.py", "tools/skill_manager_tool.py", "tools/skill_ledger.py", "skills", "agent", "trajectory"]
     },
     {
       "repo": "openclaw/openclaw",
@@ -109,21 +103,21 @@
       "track": "multi-agent",
       "language": "Python",
       "subsystems": ["subagent", "memory", "sandbox"],
-      "pathPrefixes": ["src/agents", "src/memory", "src/sandbox", "src/graph"]
+      "pathPrefixes": ["backend/packages/harness/deerflow", "backend/app/gateway", "backend/packages/extensions"]
     },
     {
       "repo": "agentscope-ai/AgentTeams",
       "track": "multi-agent",
-      "language": "Python",
+      "language": "Go",
       "subsystems": ["subagent", "runtime-protocol"],
-      "pathPrefixes": ["src", "agentteams"]
+      "pathPrefixes": ["agentteams-controller", "agentteams-server", "agentteams-worker", "internal"]
     },
     {
       "repo": "google/adk-python",
       "track": "multi-agent",
       "language": "Python",
       "subsystems": ["compaction", "subagent", "memory", "runtime-protocol"],
-      "pathPrefixes": ["src/google/adk/flows", "src/google/adk/sessions", "src/google/adk/memory", "src/google/adk/artifacts"]
+      "pathPrefixes": ["src/google/adk/flows", "src/google/adk/sessions", "src/google/adk/memory", "src/google/adk/artifacts", "src/google/adk/runners.py", "src/google/adk/utils", "src/google/adk/integrations"]
     },
     {
       "repo": "openai/openai-agents-python",
@@ -151,14 +145,84 @@
       "track": "retrieval",
       "language": "Python",
       "subsystems": ["retrieval"],
-      "pathPrefixes": ["src/serena/tools", "src/solidlsp"]
+      "pathPrefixes": ["src/serena/tools", "src/solidlsp", "src/serena/agent.py"]
     },
     {
       "repo": "topoteretes/cognee",
       "track": "retrieval",
       "language": "Python",
       "subsystems": ["retrieval", "memory"],
-      "pathPrefixes": ["cognee/modules/retrieval", "cognee/tasks"]
+      "pathPrefixes": ["cognee/modules/retrieval", "cognee/tasks", "cognee/api/v1/enola", "cognee-mcp/src"]
+    },
+    {
+      "repo": "National-Compute/allen",
+      "track": "harness",
+      "language": "Rust",
+      "subsystems": ["runtime-protocol"],
+      "pathPrefixes": ["crates/allen-runtime/src", "crates/allen-model/src", "crates/allen-agent/src"]
+    },
+    {
+      "repo": "TelegramMessenger/Dictator",
+      "track": "harness",
+      "language": "Swift",
+      "subsystems": ["sandbox", "runtime-protocol"],
+      "pathPrefixes": ["Sources/HarnessCore", "Packages/LocalAgent/Sources"]
+    },
+    {
+      "repo": "actava-ai/lattice",
+      "track": "multi-agent",
+      "language": "Go",
+      "subsystems": ["subagent", "runtime-protocol"],
+      "pathPrefixes": ["cmd/lattice", "internal/campaign", "internal/pool"]
+    },
+    {
+      "repo": "harbor-framework/harbor",
+      "track": "evals-observability",
+      "language": "Python",
+      "subsystems": ["evals-observability", "sandbox"],
+      "pathPrefixes": ["src/harbor/trial", "src/harbor/verifier", "src/harbor/job.py", "src/harbor/agents", "src/harbor/environments", "src/harbor/models"]
+    },
+    {
+      "repo": "UKGovernmentBEIS/inspect_ai",
+      "track": "evals-observability",
+      "language": "Python",
+      "subsystems": ["evals-observability"],
+      "pathPrefixes": ["src/inspect_ai/scorer", "src/inspect_ai/solver", "src/inspect_ai/_eval", "src/inspect_ai/analysis", "src/inspect_ai/log"]
+    },
+    {
+      "repo": "langchain-ai/langgraph",
+      "track": "harness",
+      "language": "Python",
+      "subsystems": ["runtime-protocol", "subagent"],
+      "pathPrefixes": ["libs/langgraph/langgraph/pregel", "libs/langgraph/langgraph/channels", "libs/checkpoint", "libs/checkpoint-postgres", "libs/checkpoint-sqlite"]
+    },
+    {
+      "repo": "OpenHands/software-agent-sdk",
+      "track": "evals-observability",
+      "language": "Python",
+      "subsystems": ["evals-observability", "runtime-protocol"],
+      "pathPrefixes": ["openhands-sdk/openhands/sdk/trajectory", "openhands-sdk/openhands/sdk/conversation", "openhands-sdk/openhands/sdk/llm", "openhands-agent-server/openhands/agent_server"]
+    },
+    {
+      "repo": "agentscope-ai/agentscope",
+      "track": "multi-agent",
+      "language": "Python",
+      "subsystems": ["runtime-protocol", "subagent"],
+      "pathPrefixes": ["src/agentscope/_utils", "src/agentscope/mcp", "src/agentscope/tool", "src/agentscope/agent", "src/agentscope/formatter"]
+    },
+    {
+      "repo": "langchain-ai/deepagents",
+      "track": "harness",
+      "language": "Python",
+      "subsystems": ["compaction", "runtime-protocol", "subagent"],
+      "pathPrefixes": ["libs/deepagents/deepagents", "libs/code/deepagents_code"]
+    },
+    {
+      "repo": "opensandbox-group/OpenSandbox",
+      "track": "harness",
+      "language": "Python / Go",
+      "subsystems": ["sandbox"],
+      "pathPrefixes": ["server/opensandbox_server", "kubernetes/pkg", "kubernetes/internal", "sdks/sandbox"]
     }
   ]
 }

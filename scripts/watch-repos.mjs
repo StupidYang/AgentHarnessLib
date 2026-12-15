@@ -1,150 +1,106 @@
 import fs from 'node:fs';
-import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { inspectRepo, parseFeed } from './radar.mjs';
 
-/**
- * Zero-dependency GitHub evolution radar & liveness auditor (Node 20+).
- * - Uses GitHub Atom feeds (commits.atom) by default so it never hits the 60 req/hr unauthenticated API limit.
- * - Flags any repo with >90 days since last commit as STALE (candidate for eviction).
- * - Writes watch/radar-latest.md for picking fresh high-signal teardown tasks.
- *
- * Usage:
- *   npm run watch:repos
- */
+const config = JSON.parse(fs.readFileSync('watch/repos.json', 'utf8'));
+const { hotMaxDays, staleAfterDays } = config.livenessPolicy;
+// Store scanner and commit dates in UTC so results are independent of the host timezone.
+const generatedAt = new Date().toISOString().slice(0, 10);
+const cacheDir = 'node_modules/.cache/agent-harness-radar';
+fs.mkdirSync(cacheDir, { recursive: true });
 
-const root = process.cwd();
-const config = JSON.parse(fs.readFileSync(path.join(root, 'watch/repos.json'), 'utf8'));
-const hotMaxDays = config.livenessPolicy?.hotMaxDays ?? 14;
-const staleAfterDays = config.livenessPolicy?.staleAfterDays ?? 90;
-
-const NOISE_RE = /^(chore(\(deps\))?|build\(deps\)|bump|docs?:|typo|style:|ci:|merge pull request|revert)/i;
-const SIGNAL_RE = /\b(compact|compaction|context|memory|memories|dream|wiki|skill|evolv|subagent|worker|team|leader|swarm|agent|sandbox|approval|hook|mcp|cache|kv|rollout|session|retrieval|rag|lsp|graph|handoff|protocol|gateway|secret|knowledge)\b/i;
-
-function decodeXml(s) {
-  return s
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
-}
-
-function parseAtomEntries(xml) {
-  const entries = [];
-  for (const m of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
-    const block = m[1];
-    const id = block.match(/<id>([^<]+)<\/id>/)?.[1] ?? '';
-    const sha = id.split('/').pop() ?? '';
-    const updated = block.match(/<updated>([^<]+)<\/updated>/)?.[1] ?? '';
-    const titleRaw = block.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '';
-    const link = block.match(/<link[^>]+href="([^"]+)"/)?.[1] ?? '';
-    const title = decodeXml(titleRaw.trim().replace(/\s+/g, ' '));
-    entries.push({
-      sha: sha.slice(0, 7),
-      fullSha: sha,
-      date: updated.slice(0, 10),
-      updatedAt: updated,
-      title,
-      url: link,
-    });
-  }
-  return entries;
-}
-
-const nowMs = Date.now();
-const nowDate = new Date(nowMs).toISOString().slice(0, 10);
-
-const results = await Promise.all(
-  config.repos.map(async (entry) => {
+async function getText(url) {
+  for (let attempt = 0; ; attempt++) {
     try {
-      const res = await fetch(`https://github.com/${entry.repo}/commits.atom`, {
-        headers: { 'User-Agent': 'AgentHarnessLib-Radar/2.0' },
-        signal: AbortSignal.timeout(15_000),
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'AgentHarnessLib-Radar/3.0' },
+        signal: AbortSignal.timeout(20000),
       });
-      if (!res.ok) return { ...entry, error: `HTTP ${res.status}`, entries: [] };
-      const xml = await res.text();
-      const entries = parseAtomEntries(xml);
-      const latest = entries[0];
-      const daysAgo = latest?.updatedAt
-        ? Math.max(0, Math.floor((nowMs - Date.parse(latest.updatedAt)) / 86400000))
-        : 9999;
-      const status =
-        daysAgo > staleAfterDays ? 'STALE' : daysAgo <= hotMaxDays ? 'HOT' : 'WATCH';
-      const notable = entries
-        .filter((c) => c.title && !NOISE_RE.test(c.title) && SIGNAL_RE.test(c.title))
-        .slice(0, 5);
-      return { ...entry, latest, daysAgo, status, notable };
-    } catch (err) {
-      return { ...entry, error: err.message, entries: [] };
+      if (!res.ok) {
+        await res.body?.cancel();
+        throw new Error('HTTP ' + res.status);
+      }
+      return await res.text();
+    } catch (error) {
+      if (attempt || /HTTP 4/.test(error.message)) throw error;
+      await delay(1200);
     }
-  })
-);
-
-const hotCount = results.filter((r) => r.status === 'HOT').length;
-const staleRepos = results.filter((r) => r.status === 'STALE');
-
-const lines = [
-  `# GitHub 演进雷达与活跃度验活简报（${nowDate}）`,
-  '',
-  `- 扫描仓库：**${results.length}** 个 | 🔥 高频活跃（≤${hotMaxDays}天）：**${hotCount}** | 🗑️ 建议淘汰（>${staleAfterDays}天无提交）：**${staleRepos.length}**`,
-  '- 数据源：GitHub `commits.atom`（免 Token 不限流，按最近提交日期实时验活）。',
-  '',
-  '| 仓库 | 赛道 | 活跃度 | 最近提交 | 最新 HEAD |',
-  '| --- | --- | --- | --- | --- |',
-];
-
-for (const r of results) {
-  if (r.error) {
-    lines.push(`| \`${r.repo}\` | ${r.track} | ⚠️ ${r.error} | — | — |`);
-  } else {
-    const badge = r.status === 'HOT' ? `🔥 HOT (${r.daysAgo}d)` : r.status === 'WATCH' ? `🟡 WATCH (${r.daysAgo}d)` : `🗑️ STALE (${r.daysAgo}d)`;
-    const head = r.latest ? `[\`${r.latest.sha}\`](${r.latest.url})` : '—';
-    lines.push(`| \`${r.repo}\` | ${r.track} | ${badge} | ${r.latest?.date ?? '—'} | ${head} |`);
   }
 }
 
-lines.push('', '---', '', '## 近期命中核心子系统关键词的高价值提交', '');
-
-for (const r of results) {
-  if (r.error || !r.notable?.length) continue;
-  lines.push(`### ${r.repo}（${r.track}）`);
-  for (const c of r.notable) {
-    lines.push(`- [\`${c.sha}\`](${c.url}) (${c.date}) ${c.title}`);
+async function readDiff(commit) {
+  // The commit is immutable. Store only its file headers, never source or credentials.
+  const key = commit.url.split('/').pop();
+  const file = cacheDir + '/' + key + '.txt';
+  if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
+  let headers;
+  try {
+    const diff = await getText(commit.url + '.diff');
+    headers = diff.split('\n').filter((line) => line.startsWith('diff --git ')).join('\n');
+  } catch (error) {
+    // Large diffs can fail even when GitHub still exposes the file list.
+    if (!/HTTP (403|406|502|503)/.test(error.message)) throw error;
+    const url = commit.url.replace('github.com/', 'api.github.com/repos/').replace('/commit/', '/commits/');
+    const info = JSON.parse(await getText(url));
+    if (info.sha !== key || !info.files?.length || info.files.length >= 300) throw error;
+    headers = info.files.map(({ filename }) => 'diff --git a/' + filename + ' b/' + filename).join('\n');
   }
-  lines.push('');
+  if (headers) fs.writeFileSync(file, headers, 'utf8');
+  return headers;
 }
 
-fs.writeFileSync(path.join(root, 'watch/radar-latest.md'), lines.join('\n'), 'utf8');
+const repos = new Array(config.repos.length);
+const pending = config.repos.entries();
+async function scan() {
+  for (const [i, entry] of pending) {
+    const { repo, track, language, subsystems } = entry;
+    try {
+      const feed = await getText('https://github.com/' + repo + '/commits.atom');
+      const entries = parseFeed(feed, repo);
+      repos[i] = await inspectRepo(entry, entries, readDiff, generatedAt, config.livenessPolicy);
+    } catch (error) {
+      console.error(repo, error.message);
+      repos[i] = { repo, track, language, subsystems, status: 'ERROR', daysAgo: null,
+        latest: null, code: null, inspected: 0, failed: 0, notable: [] };
+    }
+    repos[i].aliases = entry.aliases ?? [];
+    console.log(repo, repos[i].status, repos[i].inspected, 'diffs,', repos[i].failed, 'unavailable');
+  }
+}
+await Promise.all(Array.from({ length: 4 }, scan));
 
-const snapshot = {
-  generatedAt: nowDate,
-  hotMaxDays,
-  staleAfterDays,
-  repos: results.map((r) => ({
-    repo: r.repo,
-    track: r.track,
-    language: r.language,
-    subsystems: r.subsystems,
-    status: r.error ? 'ERROR' : r.status,
-    daysAgo: r.daysAgo ?? null,
-    latestDate: r.latest?.date ?? null,
-    latestSha: r.latest?.sha ?? null,
-    latestUrl: r.latest?.url ?? null,
-    latestTitle: r.latest?.title ?? null,
-    notable: (r.notable ?? []).slice(0, 3).map((c) => ({
-      sha: c.sha,
-      date: c.date,
-      title: c.title,
-      url: c.url,
-    })),
-  })),
-};
-
-fs.writeFileSync(
-  path.join(root, 'src/data/radarSnapshot.json'),
-  JSON.stringify(snapshot, null, 2) + '\n',
-  'utf8'
-);
-
-console.log(
-  `✅ Radar complete: ${results.length} repos scanned (${hotCount} HOT, ${staleRepos.length} STALE) -> watch/radar-latest.md & src/data/radarSnapshot.json`
-);
+const missed = repos.filter((r) => r.status === 'ERROR' || r.failed > 0);
+if (missed.length && !process.argv.includes('--allow-partial')) {
+  console.error('不覆盖已有快照。请重试或明确选择 --allow-partial。未完整扫描的项目', missed.map((r) => r.repo));
+  process.exitCode = 1;
+} else {
+  const esc = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    .replace(/([\\|[\]*_`])/g, '\\$1');
+  const codePath = (s) => s.replaceAll('`', '&#96;');
+  const link = (c) => c ? '[' + c.date + ' · ' + c.sha + '](' + c.url + ')' : '—';
+  const lines = [
+    '# 前沿雷达 · ' + generatedAt + ' UTC', '',
+    '共 ' + repos.length + ' 个仓库。查看默认分支的近期 Atom 样本，每仓最多核对 ' +
+      config.livenessPolicy.maxDiffs + ' 个提交的文件差异。最近代码指样本内可确认的非测试源码改动，日期采用 UTC。',
+    '', 'HOT ≤ ' + hotMaxDays + ' 天，WATCH ≤ ' + staleAfterDays +
+      ' 天。只有最新提交超过观察期才判 STALE。UNKNOWN 表示证据不足，ERROR 表示未读到提交。候选仍需人工读实现与测试。', '',
+    '| 仓库 | 赛道 | 状态 | 最近提交 | 最近代码 | 已查差异 / 失败 |',
+    '| --- | --- | --- | --- | --- | --- |',
+    ...repos.map((r) => '| ' + [r.repo, r.track, r.status, link(r.latest), link(r.code),
+      r.inspected + ' / ' + r.failed].join(' | ') + ' |'),
+    '', '## 待复核的提交', '',
+  ];
+  for (const r of repos) {
+    if (!r.notable.length) continue;
+    lines.push('### ' + r.repo, '');
+    for (const c of r.notable) {
+      lines.push('- ' + link(c) + ' ' + esc(c.title),
+        '  - ' + (c.match === 'path' ? '关注路径' : '标题命中，另核源码') + ' `' + codePath(c.path) + '`' +
+        (c.testPath ? '，同提交测试 `' + codePath(c.testPath) + '`' : ''));
+    }
+    lines.push('');
+  }
+  fs.writeFileSync('watch/radar-latest.md', lines.join('\n'));
+  fs.writeFileSync('src/data/radarSnapshot.json', JSON.stringify({ generatedAt, hotMaxDays, staleAfterDays, repos }, null, 2) + '\n');
+  console.log('已写入雷达快照，候选 ' + repos.reduce((sum, r) => sum + r.notable.length, 0) + ' 条。');
+}

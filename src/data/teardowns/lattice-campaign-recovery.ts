@@ -9,138 +9,120 @@ const teardown: SourceTeardown = {
   commitSha: '6269e151068e3168faa882d9924366dbeed3455bb1a0a307f87e177c7dc78fcd',
   analyzedDate: '2026.12',
   sortOrder: 20261215,
-  title: 'Lattice 大规模并行任务恢复：云端 Hub 超时重建后，哪些结果该重放、哪些任务直接继续？',
-  subtitle: '拆解 actava-ai/lattice (6269e151)：无共享卷云沙箱断电续跑时，如何把已回传的单元产物和发现流幂等铺回新 Hub',
+  title: 'Lattice 恢复到一半失败了，第二次能补齐吗？',
+  subtitle: '把单元文件和发现记录拆开看，复现一个目录已经存在、第二批数据却没传完的场景。',
   difficulty: '进阶',
-  readMinutes: 8,
-  oneLiner:
-    '用云沙箱（如 E2B Hobby 1 小时限额）跑几十个并行单元的 Campaign 时，一旦时间到重新拉起一个新的 Hub，云端磁盘是全空的——后面依赖前面产物的单元就会抓不到文件。Lattice 的 Go 控制面用极简的 `restoreOnHub()` 划清了“重放”与“继续”的界线：先把本地已回传的单元产物和发现记录打包幂等铺回新 Hub，再让剩余未完成单元接着跑。',
+  readMinutes: 7,
+  oneLiner: '一批任务在临时云环境里运行。执行节点回收后，控制机还保留着前面单元的产物。新 Hub 需要这些文件才能继续后面的任务。第一次上传成功，第二次失败，此时再点一次恢复，会从哪里开始？',
   keyFindings: [
-    '**严格区分“单元产物”与“本机报告”**：`unitFiles(results)` 遍历本地 `ResultsDir(home, id)`，只挑选落在单元子目录下的常规文件（`strings.Contains(rel, "/")`，如 `fit-001/summary.md`、`fit-002/out/data.csv`），刻意排除放在根目录的本机产物（如 `REPORT.md`），防止把控制机私有报告误灌进云端 Hub。',
-    '**先查 `HasDir` 做幂等门禁，避免重复铺盘**：`restoreOnHub()` 先检查本地是否有已回传文件，再调 `h.HasDir(ctx, dir)` 询问目标 Hub 是否已有该 Campaign 目录——如果 Hub 已经存有（例如正常未重建的 Hub 或再次恢复），或本地啥也没回传过，立刻返回 `0` 零上传；只有新空 Hub 才打包 `tar.gz` 调 `PutTreeNew()` 铺盘。',
-    '**产物树与发现流（Discovery Feed）分开恢复**：先通过 `tgzFiles(results, units)` 把单元产物树恢复到 `pool.UnitDir` 父目录，再经 `feedTgz(id, campaign.KeptFeed(home, id))` 把每条已保留的 `pool.Discovery` 序列化成 `feed/<id>/<d.ID>.json` 恢复到 `pool.Root`，让后续单元既能读文件也能接上已有发现流。',
+    '恢复函数从本机结果目录取单元文件，根目录的报告不会被上传。',
+    '单元文件和发现记录分两批写。入口只检查单元目录是否存在。',
+    '如果第一批已落到同一台 Hub，第二次调用有可能直接返回 0。这个返回值不能用于判断发现记录已经恢复。',
   ],
-  storyGuide: {
-    scenario:
-      '**Lattice** 是一个用 Go 写的并行 Agent 任务编排控制面（Campaign）。你在云沙箱（比如没有持久化共享卷、1 小时自动回收的 E2B 环境）里并发跑一批有依赖关系的任务单元（`fit-001`、`fit-002`…），已完成的结果会回传到你的本地控制机。',
-    problem:
-      '1 小时到了，云端 Hub 被回收重建成了一台空机器。如果你直接让剩下的任务继续跑，依赖 `fit-001` 产物的后续单元在新 Hub 上根本找不到文件；如果把已经跑完的 `fit-001` 全部重跑一遍，又白白浪费算力和时间。',
-    options: [
-      {
-        name: '方案 A：云端 Hub 丢了就整个 Campaign 从头重跑',
-        how: '放弃前面已经回传到本地的所有单元结果，全部重新执行。',
-        pros: '不需要写任何恢复逻辑。',
-        cons: '大批量任务每次撞沙箱时长上限都前功尽弃。',
-      },
-      {
-        name: '方案 B：强依赖外部持久化共享网络文件系统',
-        how: '要求所有云沙箱必须挂载共享 NFS/S3 卷。',
-        pros: '新 Hub 挂载即可见旧文件。',
-        cons: '很多轻量云沙箱（如 E2B Hobby）根本不提供共享卷，直接没法用。',
-      },
-      {
-        name: '方案 C：本地留底 + 恢复时幂等重放产物与发现流到新 Hub + 剩余单元继续',
-        how: '用 `restoreOnHub` 判断新 Hub 为空时，把本地已回传的单元子目录文件和 `KeptFeed` 发现记录打包上传，已有则跳过，随后只续跑未完成单元。',
-        pros: '零外部共享卷依赖、幂等防重复上传、不混入本机 `REPORT.md`、剩余单元直接续接。',
-        cons: '仅恢复已回传到控制机的状态，不保证未回传的远端外部副作用恰好执行一次。',
-        chosen: true,
-      },
-    ],
-    whyThis:
-      '把“已落盘回传的结果/发现**重放**回新 Hub”与“未完成单元**继续**执行”清晰分开，用 100 行极其干净的 Go 代码就让无共享卷云沙箱具备了跨小时断点续跑能力。',
-    solutionSteps: [
-      '**只收集单元子目录产物（排除本机根目录文件）**：`unitFiles()` 只取 `fit-001/summary.md` 这类带子目录路径的常规文件，跳过 `REPORT.md`。',
-      '**幂等检查 `HasDir`**：本地无文件或 Hub 已存在该 Campaign 目录时直接返回 `0`，支持安全二次恢复。',
-      '**分别打包铺回单元产物与发现流**：先用 `PutTreeNew` 恢复单元产物树，再把 `KeptFeed` 每条 `Discovery` 按稳定 `d.ID + ".json"` 铺回 `pool.Root` 下的 `feed/<id>/`。',
-      '**明确边界**：只重放已落盘结果与发现，剩余单元据此继续；不承诺未回传的外部副作用恰好执行一次。',
-    ],
-  },
   sourceFiles: [
     {
+      id: 'restore',
       path: 'cmd/lattice/campaign_restore.go',
-      symbol: 'hubStore / restoreOnHub / unitFiles / feedTgz',
-      role: 'Go 控制面 Campaign 恢复核心：筛选单元产物、`HasDir` 幂等判断、产物树与发现流 `tar.gz` 打包上传至新 Hub',
+      symbol: 'restoreOnHub',
+      lines: [32, 58],
+      role: '检查本地清单和目标目录，随后进行两次独立写入。',
     },
     {
+      id: 'units',
+      path: 'cmd/lattice/campaign_restore.go',
+      symbol: 'unitFiles',
+      lines: [60, 84],
+      role: '只收集位于子目录中的常规文件。',
+    },
+    {
+      id: 'feed',
+      path: 'internal/campaign/retry.go',
+      symbol: 'KeptFeed',
+      lines: [32, 49],
+      role: '从本地保留的发现记录构建输入，读取失败或格式有误时返回空。',
+    },
+    {
+      id: 'dir',
+      path: 'internal/poolctl/workers.go',
+      symbol: 'HasDir',
+      lines: [444, 454],
+      role: '远端只核对目录是否存在，不核对其所有文件和发现记录。',
+    },
+    {
+      id: 'test',
       path: 'cmd/lattice/campaign_restore_test.go',
-      symbol: 'storeHub / TestRestoreOnHub',
-      role: '基于本地临时目录与假 `storeHub` 的三场景单测（新空 Hub 恢复、Hub 已有跳过、无回传跳过）',
+      symbol: 'TestRestoreOnHub',
+      lines: [50, 103],
+      role: '上游用新 Hub、目录已存在和无回传三种情形验证恢复。',
     },
   ],
-  diagramTitle: 'actava-ai/lattice · 无共享卷云沙箱的 Campaign 幂等重放与续跑（commit 6269e151）',
-  diagramCaption:
-    '新 Hub 为空时，restoreOnHub 将本地已回传的单元产物与 KeptFeed 发现流打包铺回，排除本机 REPORT.md；Hub 已有或无回传时幂等返回 0。',
-  diagramSvg: `<svg viewBox="0 0 820 302" width="820" height="302" role="img" aria-label="Lattice Campaign 恢复重放与续跑架构">
-  <defs>
-    <marker id="lt-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
-    </marker>
-    <marker id="lt-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ok-text)" />
-    </marker>
-  </defs>
-
-  <rect x="16" y="14" width="788" height="274" rx="14" fill="var(--bg-elevated)" stroke="var(--accent)" stroke-width="1.8" />
-  <text x="34" y="40" fill="var(--accent)" font-size="13.5" font-weight="800">actava-ai/lattice · Idempotent Hub Replay (Results + Feed) vs Remaining Unit Resume</text>
-
-  <rect x="34" y="58" width="224" height="114" rx="10" fill="var(--accent-soft)" stroke="var(--accent-border)" />
-  <text x="146" y="80" text-anchor="middle" fill="var(--accent)" font-size="12.5" font-weight="700">1. 本地已回传筛选</text>
-  <text x="146" y="100" text-anchor="middle" fill="var(--text-secondary)" font-size="11">扫描 ResultsDir(home, id)</text>
-  <text x="146" y="118" text-anchor="middle" fill="var(--text-secondary)" font-size="11">仅选单元子目录常规文件</text>
-  <text x="146" y="136" text-anchor="middle" fill="var(--text-secondary)" font-size="11">排除本机根目录 REPORT.md</text>
-  <text x="146" y="156" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">无回传文件直接返回 0</text>
-
-  <line x1="258" y1="115" x2="294" y2="115" stroke="var(--accent)" stroke-width="2" marker-end="url(#lt-accent)" />
-
-  <rect x="300" y="58" width="224" height="114" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
-  <text x="412" y="80" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="700">2. 幂等检查 &amp; 打包重放</text>
-  <text x="412" y="100" text-anchor="middle" fill="var(--text-secondary)" font-size="11">h.HasDir 已存在 → 跳过返回 0</text>
-  <text x="412" y="118" text-anchor="middle" fill="var(--text-secondary)" font-size="11">tgzFiles → PutTreeNew(units)</text>
-  <text x="412" y="136" text-anchor="middle" fill="var(--text-secondary)" font-size="11">feedTgz → feed/id/&lt;ID&gt;.json</text>
-  <text x="412" y="156" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">再次恢复不会重复铺盘</text>
-
-  <line x1="524" y1="115" x2="560" y2="115" stroke="var(--ok-text)" stroke-width="2" marker-end="url(#lt-ok)" />
-
-  <rect x="566" y="58" width="220" height="114" rx="10" fill="var(--ok-bg)" stroke="var(--ok-border)" stroke-width="1.6" />
-  <text x="676" y="80" text-anchor="middle" fill="var(--ok-text)" font-size="12.5" font-weight="800">3. 剩余单元无缝继续</text>
-  <text x="676" y="100" text-anchor="middle" fill="var(--text-secondary)" font-size="11">依赖前置单元的新任务</text>
-  <text x="676" y="118" text-anchor="middle" fill="var(--text-secondary)" font-size="11">直接在新 Hub 读到已恢复产物</text>
-  <text x="676" y="136" text-anchor="middle" fill="var(--text-secondary)" font-size="11">并读取已恢复的发现流记录</text>
-  <text x="676" y="156" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">已完成单元无需重复执行</text>
-
-  <rect x="34" y="190" width="752" height="78" rx="10" fill="var(--warn-bg)" stroke="var(--warn-border)" />
-  <text x="52" y="214" fill="var(--warn-text)" font-size="12" font-weight="700">验证与边界说明（commit 6269e151）</text>
-  <text x="52" y="234" fill="var(--text-secondary)" font-size="11">• 基于 Go 原创控制面源码与 storeHub 假实现单测静态核验，未跑真实模型或云沙箱</text>
-  <text x="52" y="254" fill="var(--text-secondary)" font-size="11">• 只重放已落盘回传的产物与发现流，不承诺远端未回传外部副作用恰好执行一次</text>
+  diagramTitle: '一次上传失败后，在同一台 Hub 再试',
+  diagramCaption: '本地假存储让第一次 PutTreeNew 成功，第二次返回错误，并让单元目录一直存在。',
+  diagramSvg: `<svg viewBox="0 0 820 214" width="820" height="214" role="img" aria-label="一次上传失败后，在同一台 Hub 再试">
+  <rect x="1" y="1" width="818" height="212" rx="14" fill="var(--bg-elevated)" stroke="var(--border)" />
+  <rect x="16" y="17" width="246" height="132" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+  <text x="139" y="46" font-size="14" font-weight="700" text-anchor="middle" fill="var(--accent)">单元文件上传成功</text>
+  <text x="139" y="78" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">有 1 个 summary.md</text>
+  <text x="139" y="104" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">单元目录已经存在</text>
+  <text x="139" y="130" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">上传次数累计 1</text>
+  <path d="M266 82h15m-5-5 5 5-5 5" fill="none" stroke="var(--accent)" stroke-width="2"/>
+  <rect x="287" y="17" width="246" height="132" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+  <text x="410" y="46" font-size="14" font-weight="700" text-anchor="middle" fill="var(--accent)">发现记录上传失败</text>
+  <text x="410" y="78" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">返回已写文件数 1 和错误</text>
+  <text x="410" y="104" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">发现记录未落到远端</text>
+  <text x="410" y="130" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">上传次数累计 2</text>
+  <path d="M537 82h15m-5-5 5 5-5 5" fill="none" stroke="var(--accent)" stroke-width="2"/>
+  <rect x="558" y="17" width="246" height="132" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+  <text x="681" y="46" font-size="14" font-weight="700" text-anchor="middle" fill="var(--accent)">同一 Hub 再试</text>
+  <text x="681" y="78" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">HasDir 返回 true</text>
+  <text x="681" y="104" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">函数返回 0 和空错误</text>
+  <text x="681" y="130" font-size="12" font-weight="450" text-anchor="middle" fill="var(--text-secondary)">上传次数仍是 2</text>
+  <rect x="16" y="162" width="788" height="36" rx="8" fill="var(--accent-soft)" />
+  <text x="410" y="185" text-anchor="middle" font-size="13" font-weight="600" fill="var(--text)">这里只验证 restoreOnHub 的一次重入。换一台空 Hub 或调用方另行补偿，结果可能不同。</text>
 </svg>`,
   sections: [
     {
-      heading: '1. 重放 vs 继续：`restoreOnHub()` 怎么做最小而幂等的恢复？',
+      heading: '恢复的是哪些东西',
       body: [
-        '在 `cmd/lattice/campaign_restore.go`（`6269e151`）中，Lattice 没有引入沉重的分布式文件系统，而是把“把已知状态铺回新 Hub”写成了一个仅依赖 `hubStore` 两方法接口（`HasDir` / `PutTreeNew`）的纯函数流程：',
+        '控制机的结果目录里既有本地生成的报告，也有下游单元需要的文件。`unitFiles` 只保留子目录里的常规文件。例如 `fit-001/summary.md` 会入选，根目录的 `REPORT.md` 不会。如果没有入选的单元文件，函数到这里就返回了。哪怕还留着一份发现记录，它也不会单独上传。',
+        '目标没有对应单元目录时，代码先打包单元文件，随后读取 `KeptFeed`，将每条发现按稳定 ID 打包到另一棵目录。只有已回传到控制机的信息才有机会重放。',
       ],
-      bullets: [
-        '**筛选边界**：`unitFiles()` 只收集 `results` 下至少包含一层子目录（`strings.Contains(filepath.ToSlash(rel), "/")`）的常规文件，自动跳过根目录里属于本地控制机的 `REPORT.md` 等汇总文件；如果本地目录不存在或为空，直接返回 `0`。',
-        '**幂等与再次恢复**：调用 `h.HasDir(ctx, dir)` 确认新 Hub 确实缺少该 Campaign 目录后，才先打包上传单元产物树，再把 `campaign.KeptFeed(home, id)` 里的发现记录按稳定 ID（`d.ID + ".json"`）打包恢复到 `pool.Root`；若 Hub 上已经存在（或重复调用恢复），直接返回 `0` 什么都不写。',
-        '**注意“只落盘发现、没有单元文件”的边界**：由于 `restoreOnHub()` 在 `len(units) == 0` 时即提前返回，只有落盘了单元产物后才会顺带恢复 `KeptFeed` 发现流；且整个恢复只针对已回传到本地的结果，绝不承诺云端未回传的外部副作用恰好执行一次。',
+      evidence: ['units', 'feed', 'restore'],
+    },
+    {
+      heading: '目录存在能挡住重复上传，也能挡住一次补传',
+      body: [
+        '我给本地假 Hub 增加了一个故障条件。单元产物写入时创建目录，发现记录写入时返回错误。用 1 个单元文件和 1 条发现记录运行，第一次得到文件数 1 和上传失败的错误。',
+        '保持这台 Hub 不变，再调用同一个函数。本地文件仍在，`HasDir` 返回真，函数在准备第二批数据之前就结束，返回 0 且没有新错误。累计调用数停在 2。假设外围只检查第二次调用是否报错，就可能把部分恢复当成完整恢复。',
       ],
+      evidence: ['dir', 'restore'],
+      callout: {
+        type: 'practice',
+        title: '如果你的下游需要两种数据',
+        content: '分别记录产物和发现记录是否就绪，或者在两批都成功后写入完成标志。它们是本站的设计建议，当前函数没有提供这一层确认。',
+      },
+    },
+    {
+      heading: '为什么还要检查测试自己的路径',
+      body: [
+        '上游模拟测试用系统文件路径函数算期望目录，实际恢复用的是远端斜杠路径。Windows 下，两边的字符串不同。本地观察到实际写入的键是 `/lattice/runs/c1/units`，用系统分隔符构造的期望键却读不到它。',
+        '这和上面的半途失败是两件事。一个涉及期望路径的构造，另一个涉及函数提前返回。把两个现象拆成独立测试后，就不会把找错键解释为传输失败。',
+      ],
+      evidence: ['test'],
     },
   ],
-  invariants: [
-    '`unitFiles()` 必须只收集单元子目录下的常规文件，绝不把控制机根目录的 `REPORT.md` 混入 Hub 恢复包。',
-    '`restoreOnHub()` 必须在 `HasDir` 为 `true` 或无已回传单元文件时幂等返回 `0`，支持安全二次恢复。',
-    '每条恢复的 `pool.Discovery` 必须按其稳定 `d.ID + ".json"` 写入 `feed/<campaignId>/`，保证跨 Hub 恢复标识一致。',
-  ],
+  verification: {
+    input: '控制机只保留发现记录，再增加一个单元文件。假 Hub 接受第一批上传，拒绝第二批并保留第一批目录，最后在同一 Hub 重新调用。',
+    assertion: '仅有发现记录时不上传。部分成功返回 1 和错误，同一 Hub 重试返回 0 且不增加上传次数。',
+    result: 'Windows、Go 1.26.10 下用文件级测试和临时 overlay 运行原恢复函数。补充的部分恢复与路径对照两项通过。隔离执行上游三组用例时两组通过，新 Hub 一组因路径分隔符不一致失败。',
+    limit: '完整 cmd/lattice 包测试在 Windows 上因其他测试引用缺失的符号和 Unix 系统调用无法编译。未连接云沙箱，也未验证调度器后续补偿或外部操作恰好执行一次。',
+  },
+  invariants: ['入口的提前返回由单元文件和目标目录决定。', '两批上传有独立的返回值和错误，第一批成功不会证明第二批完成。', '文件重放无法替代核对外部操作的回执。'],
   crossRepoCompare: [
     {
       repo: 'National-Compute/allen',
-      approach: '持久化租约 + 外部效应表（`Unknown`/`Claimed` 停机）+ 四路径分支尾部恢复',
-      tradeoff: 'Allen 面向单会话内精细工具步骤与外部副作用安全；Lattice 面向大规模并行单元 Campaign 在无共享卷云沙箱重建时的产物/发现重放与续跑。',
-    },
-    {
-      repo: 'bytedance/deer-flow',
-      approach: 'SQLite 持久化 DAG 批任务 + 关停退租与共享沙箱视图 pin',
-      tradeoff: 'Deer-Flow 依托持久化数据库与统一沙箱服务；Lattice 用极轻的本地落盘 + `tar.gz` 幂等铺回适配无共享卷的短生命周期云沙箱。',
+      approach: '接管执行前检查尚未对账的外部操作。',
+      tradeoff: '适用于判断是否可以继续执行工具。这里首先要回答下游的输入是否已经回到目标环境。',
     },
   ],
   evolutionLog: [
@@ -151,12 +133,14 @@ const teardown: SourceTeardown = {
       change:
         '【T-30 首次建立】拆解 Lattice Go 控制面 `restoreOnHub`：区分已回传单元产物与本机文件、`HasDir` 幂等重放、发现流 `feedTgz` 恢复及非外部副作用恰好一次边界。',
     },
+    {
+      date: '2026.12.15',
+      ref: '6269e151 · 补充反例',
+      url: 'https://github.com/actava-ai/lattice/blob/6269e151068e3168faa882d9924366dbeed3455bb1a0a307f87e177c7dc78fcd/cmd/lattice/campaign_restore.go#L32-L58',
+      change: '加入第一批已写、第二批失败后的重入实验，收紧对重复恢复的表述。另列 Windows 路径对照的实际结果。',
+    },
   ],
-  engineeringChecklist: [
-    '在无共享卷的短生命周期云沙箱上跑并行批任务时，把“重放已回传产物”与“继续未完成单元”拆成两步，并给重放加 `HasDir` 幂等门禁。',
-    '恢复产物树时严格区分“任务单元子目录文件”与“控制机私有汇总文件”，防止污染远端工作区。',
-    '用最小接口（如 `HasDir` + `PutTreeNew`）抽象远端存储，配合本地临时目录和假实现即可完整覆盖恢复单测，无需依赖真实云沙箱。',
-  ],
+  engineeringChecklist: ['列出需要重放的数据集合，对每组确认完成条件。', '在相邻两批写入之间注入失败，在同一目标上重试。', '断言实际目标路径和写入次数，单独检查空返回。'],
   relatedLessonIds: ['multi-agent-and-harness2', 'background-tasks'],
   relatedArticleIds: ['anthropic-harness-long-running-apps', 'openai-harness-engineering'],
 };

@@ -5,6 +5,10 @@
 
 ---
 
+**两个协作入口**　[每日发现与看板维护](docs/prompts/daily-radar.md) · [按看板领单写稿](docs/prompts/teardown-writer.md)
+
+源码拆解和雷达按第四节及[当前队列](docs/TEARDOWN-TASK-BOARD.md)执行，第二节只适用于文献导读。
+
 ## 一、仓库结构地图
 
 ```text
@@ -13,6 +17,8 @@ src/
   styles/theme.css              # 浅色/深色主题 CSS 变量与全局样式
   data/
     meta.ts                     # 三家对比、文献来源与主题标签
+    teardowns/                  # 源码文章自动发现，meta.ts 保存分类
+    radar.ts / radarSnapshot.json # 雷达展示类型与生成数据
     fundamentals.ts             # Nano Harness 基础教程（Step 00–11）
     labs.ts                     # 从 0 到 1 手写 Nano Harness 实战（s01–s08）
     articlesOpenAI.ts           # OpenAI 一手文献中文精讲
@@ -32,7 +38,9 @@ public/
   licenses/                    # 随站点发布的许可文本
   sources/                     # 经核实允许发布的一手资料副本
 scripts/
-  check-data.mjs                # 自动化数据完整性与防跨厂商配图校验脚本
+  check-data.mjs                # 本地结构和引用校验，不证明上游行为
+  check-sources.mjs             # 按固定提交检查路径、行号、符号
+  radar.mjs / watch-repos.mjs   # 选题规则和 GitHub 快照生成
 .github/workflows/
   deploy.yml                    # push main 自动校验、构建并部署 GitHub Pages
 ```
@@ -104,10 +112,11 @@ git push origin main
 
 ---
 
-## 四、新增一篇「一线源码拆解（Source Teardown）」的多 AI 零冲突 SOP
+## 四、源码拆解与前沿雷达
 
-1. 查看 `docs/TEARDOWN-TASK-BOARD.md` 认领任务，在独立分支（或 `git worktree`）中开展工作；
-2. 将目标开源仓库浅克隆到**本机临时目录**（严禁放入本仓库），记录精确 `commitSha` 并直读目标子系统源码；
-3. **只新建 1 个文件**：`src/data/teardowns/<id>.ts`（`export default teardown;`，`id` 必须与文件名一致），系统通过 `import.meta.glob` 自动发现并渲染，**不要改动 `index.ts`、`types.ts` 或 `DiagramRenderer.tsx`**；
-4. 可选自带 `diagramSvg`（须使用 CSS 变量，严禁 `<script>` 或事件属性）；
-5. 运行 `npm run check:data && npm run lint && npm run build` 确认 0 Error / 0 Warning 后提交合并。
+1. 日报 AI 只维护 `watch/repos.json`、生成的两份快照和任务看板。写稿 AI 只改认领的文章。看板由巡检或集成者按实际进度更新，避免并发覆盖。现有主题不够时另提维护变更，不在文章分支修改页面、类型、元数据或图表注册表。
+2. 先核对 [当前任务](docs/TEARDOWN-TASK-BOARD.md)、PR 和基线。一单一条 `teardown/<小写任务号>` 独立分支，同文件串行。新稿只新增 `src/data/teardowns/<id>.ts` 并默认导出，演进或纠错只改对应文件。保留旧 id、基准版本和演进历史。
+3. 在仓库外的临时目录浅克隆上游，核对 `git rev-parse HEAD` 和实际调用链。分清合并、发布、启用与实测。基准 commitSha 使用完整 SHA-1 或 SHA-256。跨版本结论在每条 sourceFiles 上指定实际 commitSha。新增证据填写唯一 id、path、实际符号 symbol、闭区间 lines 和 role，并在相应 sections.evidence 引用 id。不得把不同提交或不同后端拼成同一行为。
+4. 从具体输入或故障讲起，解释关键代码、可观察结果、反例和局限。比较方案只在确有取舍时使用，storyGuide 可省略。配图按需要，用主题变量和静态 SVG。修正文案也核对标题、导读、图、检查单与演进记录。verification 必须区分输入、断言、实际核验、未覆盖边界，可附复跑命令。未运行要如实写明。
+5. 用 Node.js 24 运行 `npm run check:sources -- --local <上游仓库> <文章ID>` 或 `npm run check:sources -- <文章ID>`。此命令验证固定版本路径，并核对带 id 的行段和符号文本。它不判断逻辑对错，必须另读实现和回归测试。
+6. 每单提交前运行 `npm run check:data`、`npm run test:radar`、`npm run lint`、`npm run build`、`git diff --check`。核对页面、目标文件及差异。走 PR，按用户实际授权合并，不直接推 main。批量集成可汇总已独立验收的提交，保留一单一文件的历史。发布后检查对应 SHA 的 Pages 部署阶段和网站内容，再交回状态。

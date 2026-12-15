@@ -184,6 +184,7 @@ export type TeardownSubsystem =
   | 'subagent'
   | 'retrieval'
   | 'runtime-protocol'
+  | 'evals-observability'
   | 'sandbox';
 
 export interface SourceTeardown {
@@ -192,7 +193,7 @@ export interface SourceTeardown {
   repoUrl: string; // e.g. 'https://github.com/openai/codex'
   language: string; // e.g. 'Rust' | 'TypeScript' | 'Python'
   subsystem: TeardownSubsystem;
-  commitSha: string; // Pinned commit SHA (7-40 hex chars)
+  commitSha: string; // Full Git object ID (SHA-1 or SHA-256)
   analyzedDate: string; // e.g. '2026.12'
   sortOrder: number; // YYYYMM or YYYYMMDD for chronological sorting
   title: string;
@@ -201,7 +202,7 @@ export interface SourceTeardown {
   readMinutes: number;
   oneLiner: string;
   keyFindings: string[];
-  /** 五段式故事导读：场景 → 问题 → 有几个方案 → 为什么选这个方案 → 怎么解决 */
+  /** 仅在有实际选型取舍时使用。故障复盘可直接从用例和证据讲起。 */
   storyGuide?: {
     /** 01 场景：先介绍项目是干嘛的，以及你在什么真实场景里会碰到这件事 */
     scenario: string;
@@ -221,6 +222,11 @@ export interface SourceTeardown {
     solutionSteps: string[];
   };
   sourceFiles: {
+    /** Article-local key for inline evidence links. */
+    id?: string;
+    /** Falls back to the article revision unless this row documents another change. */
+    commitSha?: string;
+    lines?: [number, number];
     path: string;
     symbol?: string;
     role: string;
@@ -229,7 +235,15 @@ export interface SourceTeardown {
   diagramSvg?: string;
   diagramTitle?: string;
   diagramCaption?: string;
-  sections: ArticleSection[];
+  sections: (ArticleSection & { evidence?: string[] })[];
+  /** Separate expected behavior from what was run. */
+  verification?: {
+    input: string;
+    assertion: string;
+    result: string;
+    limit: string;
+    command?: string;
+  };
   /** Key engineering invariants & edge-case guarantees verified in source */
   invariants: string[];
   codeExcerpts?: CodeBlockData[];

@@ -22,7 +22,13 @@ import { getArticleById } from '../data/articles';
 import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
 import { ALL_TEARDOWNS, getTeardownById } from '../data/teardowns';
 import { SUBSYSTEM_BADGE_CLASS, SUBSYSTEM_LABELS } from '../data/teardowns/meta';
-import type { PageRoute, TeardownSubsystem } from '../types';
+import type { PageRoute, SourceTeardown, TeardownSubsystem } from '../types';
+
+function sourceUrl(article: SourceTeardown, file: SourceTeardown['sourceFiles'][number]) {
+  const ref = file.commitSha ?? article.commitSha;
+  const anchor = file.lines ? `#L${file.lines[0]}-L${file.lines[1]}` : '';
+  return `${article.repoUrl}/blob/${ref}/${file.path.split('/').map(encodeURIComponent).join('/')}${anchor}`;
+}
 
 interface Props {
   teardownId?: string;
@@ -168,7 +174,7 @@ export const TeardownsPage: React.FC<Props> = ({
       if (subsystem !== 'all' && t.subsystem !== subsystem) return false;
       if (repo !== 'all' && t.repo !== repo) return false;
       if (q) {
-        const hay = `${t.repo} ${t.language} ${t.title} ${t.subtitle} ${t.oneLiner} ${t.sourceFiles.map((f) => `${f.path} ${f.symbol ?? ''}`).join(' ')} ${t.keyFindings.join(' ')}`.toLowerCase();
+        const hay = `${t.repo} ${t.language} ${SUBSYSTEM_LABELS[t.subsystem]} ${t.title} ${t.subtitle} ${t.oneLiner} ${t.sourceFiles.map((f) => `${f.path} ${f.symbol ?? ''}`).join(' ')} ${t.keyFindings.join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -179,6 +185,8 @@ export const TeardownsPage: React.FC<Props> = ({
     const completionKey = `teardown:${selected.id}`;
     const isDone = completedIds.has(completionKey);
     const shortSha = selected.commitSha.slice(0, 7);
+    const multipleRevisions = selected.sourceFiles.some((f) => f.commitSha && f.commitSha !== selected.commitSha);
+    const verification = selected.verification;
     const commitUrl = `${selected.repoUrl.replace(/\/$/, '')}/tree/${selected.commitSha}`;
 
     return (
@@ -239,7 +247,7 @@ export const TeardownsPage: React.FC<Props> = ({
                 rel="noopener noreferrer"
                 style={{ fontFamily: 'var(--font-mono)' }}
               >
-                <GitCommitHorizontal size={14} /> 钉死 Commit: {shortSha} <ExternalLink size={13} />
+                <GitCommitHorizontal size={14} /> {multipleRevisions ? '基准版本' : '源码版本'} {shortSha} <ExternalLink size={13} />
               </a>
             </div>
           </header>
@@ -321,7 +329,7 @@ export const TeardownsPage: React.FC<Props> = ({
           ) : (
             <div className="callout callout-insight" style={{ marginTop: 18 }}>
               <div className="callout-title" style={{ color: 'var(--accent)' }}>
-                <Sparkles size={15} /> 30 秒抓核心（先说人话）
+                <Sparkles size={15} /> 关键发现
               </div>
               <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
                 {selected.keyFindings.map((item, idx) => (
@@ -368,6 +376,23 @@ export const TeardownsPage: React.FC<Props> = ({
                   ))}
                 </ul>
               )}
+              {sec.evidence && (
+                <div className="evidence-links">
+                  {sec.evidence.map((id) => {
+                    const file = selected.sourceFiles.find((f) => f.id === id);
+                    if (!file) return null;
+                    return (
+                      <a key={id} href={sourceUrl(selected, file)} target="_blank" rel="noopener noreferrer"
+                        title={file.role}>
+                        <GitCommitHorizontal size={14} />
+                        <span>{file.symbol ?? file.path} · {(file.commitSha ?? selected.commitSha).slice(0, 8)}
+                          {file.lines && ' L' + file.lines.join('–')}</span>
+                        <ExternalLink size={11} />
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
               {sec.callout && (
                 <div className={`callout callout-${sec.callout.type}`}>
                   <div className="callout-title">
@@ -388,10 +413,32 @@ export const TeardownsPage: React.FC<Props> = ({
             </section>
           ))}
 
+          {verification && (
+            <section className="teardown-section">
+              <h3>复核这个例子</h3>
+              <dl className="verification-list">
+                {[
+                  ['输入', verification.input],
+                  ['判定条件', verification.assertion],
+                  ['核验记录', verification.result],
+                  ['适用边界', verification.limit],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd><InlineText text={value} /></dd>
+                  </div>
+                ))}
+              </dl>
+              {verification.command && (
+                <CodeBlock block={{ title: '在对应上游版本运行', lang: 'shell', code: verification.command }} />
+              )}
+            </section>
+          )}
+
           {/* Engineering Checklist (Takeaways right after main narrative) */}
           <div className="callout callout-practice" style={{ marginTop: 24 }}>
             <div className="callout-title" style={{ color: 'var(--ok-text)' }}>
-              <CheckCircle2 size={15} /> 自己做 Agent 时怎么抄作业？
+              <CheckCircle2 size={15} /> 工程自查
             </div>
             <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>
               {selected.engineeringChecklist.map((item, idx) => (
@@ -448,7 +495,7 @@ export const TeardownsPage: React.FC<Props> = ({
                 letterSpacing: '0.02em',
               }}
             >
-              源码考据与演进附录（默认折叠，想抠代码细节随时展开）
+              源码、测试与版本演进
             </div>
 
             {/* Source File Map Drawer */}
@@ -473,7 +520,7 @@ export const TeardownsPage: React.FC<Props> = ({
                 }}
               >
                 <FileCode2 size={16} color="var(--accent)" />
-                核心源码地图（{selected.sourceFiles.length} 个文件 · 固定 Commit {shortSha}）
+                源码地图（{selected.sourceFiles.length} 条引用 · {multipleRevisions ? '各行分别标注版本' : shortSha}）
               </summary>
               <div className="table-wrap" style={{ marginTop: 12 }}>
                 <table>
@@ -486,12 +533,16 @@ export const TeardownsPage: React.FC<Props> = ({
                   </thead>
                   <tbody>
                     {selected.sourceFiles.map((f) => {
-                      const fileUrl = `${selected.repoUrl.replace(/\/$/, '')}/blob/${selected.commitSha}/${f.path.replace(/^\/+/, '')}`;
+                      const fileUrl = sourceUrl(selected, f);
                       return (
-                        <tr key={`${f.path}:${f.symbol ?? ''}`}>
+                        <tr key={f.id ?? fileUrl + (f.symbol ?? '')}>
                           <td style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5 }}>
                             <a href={fileUrl} target="_blank" rel="noopener noreferrer">
                               {f.path} <ExternalLink size={11} style={{ verticalAlign: 'middle' }} />
+                              <small style={{ display: 'block' }}>
+                                {(f.commitSha ?? selected.commitSha).slice(0, 8)}
+                                {f.lines && ' · L' + f.lines.join('–')}
+                              </small>
                             </a>
                           </td>
                           <td style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5, color: 'var(--text)' }}>
@@ -564,7 +615,7 @@ export const TeardownsPage: React.FC<Props> = ({
                   }}
                 >
                   <FileCode2 size={16} color="var(--accent)" />
-                  关键源码摘录（{selected.codeExcerpts.length} 段）
+                  关键代码与示例（{selected.codeExcerpts.length} 段）
                 </summary>
                 <div style={{ marginTop: 12 }}>
                   {selected.codeExcerpts.map((block, idx) => (
@@ -667,7 +718,7 @@ export const TeardownsPage: React.FC<Props> = ({
         <div>
           <h2>一线开源项目源码拆解（共 {ALL_TEARDOWNS.length} 篇）</h2>
           <p>
-            按子系统横切面直读一线 Agent Harness、Memory、代码检索与多 Agent 开源仓库源码；每篇钉死 Commit SHA、列出核心文件与工程不变量，并支持多 AI 并行认领持续增量更新。
+            按问题、仓库或子系统筛选。通过固定版本的文件和测试核对实现，演进记录保留不同时间的行为差异。
           </p>
         </div>
       </div>
@@ -777,11 +828,11 @@ export const TeardownsPage: React.FC<Props> = ({
 
                 <h3 style={{ margin: '0 0 6px', fontSize: 17 }}>{item.title}</h3>
                 <p style={{ margin: '0 0 12px', fontSize: 13.5, color: 'var(--text-secondary)' }}>
-                  {item.oneLiner}
+                  <InlineText text={item.oneLiner} />
                 </p>
 
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 12, color: 'var(--text-muted)' }}>
-                  <span>覆盖 {item.sourceFiles.length} 个核心源码文件</span>
+                  <span>{item.sourceFiles.length} 条源码引用</span>
                   {item.crossRepoCompare && item.crossRepoCompare.length > 0 && (
                     <span>· 含 {item.crossRepoCompare.length} 仓库横向对比</span>
                   )}
