@@ -1,11 +1,18 @@
 {
-  "updatedAt": "2026-12-15",
+  "updatedAt": "2026-12-16",
   "livenessPolicy": {
     "hotMaxDays": 14,
     "staleAfterDays": 90,
     "maxDiffs": 9
   },
   "repos": [
+    {
+      "repo": "1jehuang/jcode",
+      "track": "harness",
+      "language": "Rust",
+      "subsystems": ["runtime-protocol"],
+      "pathPrefixes": ["crates/jcode-base/src", "sdk/typescript/src"]
+    },
     {
       "repo": "openai/codex",
       "track": "harness",
