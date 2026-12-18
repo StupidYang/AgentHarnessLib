@@ -92,6 +92,22 @@ const teardown: SourceTeardown = {
       lines: [176, 238],
       role: '对照 5 种同名 `todo_reminder` 调用方形态及重复压缩，验证只有内部提醒被丢弃，用户内容作为普通历史保留。',
     },
+    {
+      id: 'cache-read-clamp',
+      commitSha: 'e01ac221afee55d64d1d39d717a92964ac788a97',
+      path: 'backend/packages/harness/deerflow/subagents/token_collector.py',
+      symbol: 'cache_read_tokens',
+      lines: [49, 85],
+      role: '演进（T-18-E10）：在单次 LLM 调用记录落桶前把 `cache_read` 限幅到 `[0, input_tk]`，为 0 时省略稀疏键。',
+    },
+    {
+      id: 'test-cache-read-clamp',
+      commitSha: 'e01ac221afee55d64d1d39d717a92964ac788a97',
+      path: 'backend/tests/test_token_usage_by_model.py',
+      symbol: 'test_cache_read_is_bounded_before_accumulating_calls',
+      lines: [444, 469],
+      role: '对照单次调用报告越界 `cache_read` 与后续正常调用汇总，断言先逐调用限幅再累加，防止异常值污染其他调用。',
+    },
   ],
   diagramTitle: 'bytedance/deer-flow · DAG 批调度、抗压缩验收证据与清理栅栏架构（commit 830027f）',
   diagramCaption:
@@ -212,18 +228,26 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['todo-reminder-filter', 'test-todo-caller-preserve'],
     },
+    {
+      heading: '7. 2026.12 演进（T-18-E10）：单条调用报了异常大的缓存命中，为什么不能先汇总再限幅？',
+      body: [
+        '如果第一条模型调用报告了 `input_tokens=10` 却带了异常越界的 `cache_read=50`，而第二条正常调用是 `input_tokens=100, cache_read=0`：一旦先汇总再限幅，总输入变成 110、总缓存命中 50 竟然显得“合法”，多出来的 40 个虚高缓存命中就悄悄借用了第二条调用的输入额度。',
+        'commit `e01ac221` 在 `token_collector.py` 的单次 `on_llm_end` 采集阶段就执行 `max(0, min(int(details.get("cache_read") or 0), input_tk))`，把每条调用的缓存命中限制在各自 `input_tokens` 以内，且为 0 时不写稀疏键 `cache_read_tokens`。`test_cache_read_is_bounded_before_accumulating_calls` 验证了跨调用汇总不会把单条异常溢出借给其他调用。注意：本地归一化与限幅只保证统计口径自洽，不能拿回归测试证明供应商最终账单。',
+      ],
+      evidence: ['cache-read-clamp', 'test-cache-read-clamp'],
+    },
   ],
   verification: {
     input:
-      '固定提交 `4e1441fe` 的 `test_todo_compaction.py`：对照内部 todo reminder、历史无标记 reminder 与 5 种同名 `todo_reminder` 调用方输入在单次和重复压缩中的表现。',
+      '固定提交 `4e1441fe`（`test_todo_compaction.py` 同名 `todo_reminder` 5 种形态对照）与 `e01ac221`（`test_token_usage_by_model.py` 越界 `cache_read` 逐调用限幅与汇总对照）。',
     assertion:
-      '内部与历史 todo reminder 不进入待摘要或保留列表；5 种同名调用方消息保持原内容留在保留历史中，且压缩跳过或失败时不改动原 `state`。',
+      '仅内部/历史 todo reminder 被过滤，同名调用方文本保留；单条调用的 `cache_read` 先限幅至 `[0, input_tokens]` 再跨调用累加，为 0 时省略稀疏键。',
     result:
-      '本轮未在本地安装 `deerflow` 依赖运行 pytest；T-18-E9 演进结论基于固定提交 `4e1441fe3710c8380d804cb9dddfb5e872f3bd65` 源码与单元测试静态核对，并通过 `npm run check:sources` 在线校验全部引用路径、行号与符号文本。',
+      '本轮未在本地安装 `deerflow` 依赖运行 pytest；T-18-E9/E10 演进结论基于固定提交 `4e1441fe` 与 `e01ac221` 源码与单元测试静态核对，并通过 `npm run check:sources` 在线校验全部引用路径、行号与符号文本。',
     limit:
-      '未执行本地 pytest，也未验证前端或其他渠道自定义 `additional_kwargs` 形态对 `is_todo_reminder_message` 判定的全部组合。',
+      '未执行本地 pytest；本地 `cache_read_tokens` 限幅不代表供应商实际计费口径。',
     command:
-      '在 deer-flow/backend 目录安装测试依赖后运行：pytest -q tests/test_todo_compaction.py',
+      '在 deer-flow/backend 目录安装测试依赖后运行：pytest -q tests/test_todo_compaction.py tests/test_token_usage_by_model.py -k "todo_reminder or cache_read_is_bounded"',
   },
   invariants: [
     '`bash_executions` 必须按流式 chunk 增量归并，保证子代理内部触发上下文压缩后早期命令执行证据仍完整保留；当 `shell_persistent` 为 `None` 时验收匹配器必须 Fail-Closed。',
@@ -291,6 +315,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/bytedance/deer-flow/commit/4e1441fe3710c8380d804cb9dddfb5e872f3bd65',
       change:
         '【T-18-E9 演进】压缩前经 `is_todo_reminder_message` 仅丢弃匹配的内部待办提醒，保留同名调用方消息作为普通历史，避免按名称误删用户输入。',
+    },
+    {
+      date: '2026.12.17',
+      ref: 'e01ac22',
+      url: 'https://github.com/bytedance/deer-flow/commit/e01ac221afee55d64d1d39d717a92964ac788a97',
+      change:
+        '【T-18-E10 演进】在单次模型调用采集时即对 `cache_read` 按 `[0, input_tokens]` 限幅再汇总，防止单条越界记录污染其他调用统计（不代表供应商账单）。',
     },
   ],
   engineeringChecklist: [
