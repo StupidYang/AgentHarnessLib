@@ -76,6 +76,22 @@ const teardown: SourceTeardown = {
       symbol: '_redact_for_provider / _StuckCallGate (_MAX_STUCK_CALLS=4, _MAX_INFLIGHT_CALLS=16)',
       role: '多记忆提供方编排器（内置 + 至多 1 个外部插件）：两遍学习式出站凭证脱敏与进程级防线程耗尽熔断门禁',
     },
+    {
+      id: 'hermes-supersede-auto-resume',
+      commitSha: '3eaf73debd3723bf2c5d946c81f82f7bdfb77d00',
+      path: 'agent/subagents/background.py',
+      symbol: 'supersede_for_session',
+      lines: [1355, 1385],
+      role: '演进（3eaf73de）：父会话停止时撤销该会话名下所有待自动续跑项（`supersede_for_session`），再扫描并停止已登记启动的活跃子任务，防止自动续跑与父停止竞态逃逸。',
+    },
+    {
+      id: 'test-hermes-parent-stop-wins',
+      commitSha: '3eaf73debd3723bf2c5d946c81f82f7bdfb77d00',
+      path: 'tests/tools/test_delegate_auto_resume_parent_wins.py',
+      symbol: 'test_a_session_stop_reaches_an_automatic_run_that_started_while_its_resumes_were_cancelled',
+      lines: [94, 150],
+      role: '演进（3eaf73de）：对照“仍在等待启动”与“刚完成登记启动”两条竞态路径，验证父会话停止始终胜出。',
+    },
   ],
   diagramTitle: 'NousResearch/hermes-agent · 声明式/程序性双轨自进化与安全护栏（commit 1bcc045）',
   diagramCaption:
@@ -188,6 +204,14 @@ const teardown: SourceTeardown = {
         '**单次路由交接 + 委派子 Agent 不抢父回合 Trace（`c54229f6` / `406fd0ba`）**：挂起的回合路由结果放在跨复制上下文共享引用的槽位对象里，任意一个符合条件的 Worker 取走后所有副本同时清空，绝不被第二个 Worker 重复消费；观测侧 `TurnTrace` 通过弱引用 `bind_turn_trace` 绑定到本回合首个调模型的 Agent，委派子 Agent 保留自己的 API 计时但绝不会抢写或吃掉父回合的 trace 日志行。',
       ],
     },
+    {
+      heading: '6. 2026.12 演进（3eaf73de）：父会话发出停止，子任务正好开始自动续跑怎么办？',
+      body: [
+        '当网关支持后台子任务自动续跑时，最容易出现经典的发布/撤销竞态：调度器刚刚判定要自动续跑某个子任务，同一毫秒父会话发出停止命令。提交 `3eaf73de` 在 `agent/subagents/background.py` 中确立了严格的双边次序：自动续跑侧**先登记运行开始**，父会话停止侧**先调用 `supersede_for_session` 撤销待续跑项、再读取活跃子任务集合并逐个停止**。',
+        '`test_delegate_auto_resume_parent_wins.py` 验证了两条交错路径：无论是停在派发前最后一次检查之后，还是子任务恰好在取消待续跑项的瞬间已经启动，父会话停止都能准确触达并叫停子任务（静态核验，未验证跨进程同类竞态）。',
+      ],
+      evidence: ['hermes-supersede-auto-resume', 'test-hermes-parent-stop-wins'],
+    },
   ],
   invariants: [
     '会话运行期修改 `MEMORY.md` / `USER.md` 必须只写磁盘、绝不改动已发送的 System Prompt 快照，保证 Prompt Cache 命中率。',
@@ -227,6 +251,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/NousResearch/hermes-agent/commit/c492a88c4dacad7cf9cb45fca593c68a866e4cae',
       change:
         '【T-15-E2/E3/E4 演进】恢复读库异常抛错保 spool 文件不误判 miss 改投，旧子路由回溯停在已接管父会话（c492a88c/4eed4852）；将 attach/pick/reserve_child 等存储写入迁入专用 `store.aio` 池隔离执行器排队（不消除 SQLite 写锁争用）（5bbe4386）；共享槽位确保回合路由结果只交一个 Worker 消费，弱引用 `bind_turn_trace` 防止委派子 Agent 抢写父回合 trace（c54229f6/406fd0ba）。',
+    },
+    {
+      date: '2026.12.16',
+      ref: '3eaf73de',
+      url: 'https://github.com/NousResearch/hermes-agent/commit/3eaf73debd3723bf2c5d946c81f82f7bdfb77d00',
+      change:
+        '【T-15-E5 演进】`background.py` 通过“调度先登记开始、父停止先 `supersede_for_session` 再扫描活跃子任务”封闭父会话停止与子任务自动续跑竞态（静态核验，未验跨进程竞态）。',
     },
   ],
   engineeringChecklist: [
