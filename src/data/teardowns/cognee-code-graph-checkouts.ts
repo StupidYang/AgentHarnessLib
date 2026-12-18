@@ -52,6 +52,30 @@ const teardown: SourceTeardown = {
       lines: [277, 297],
       role: '让重建停在半途，对照新符号在刷新完成前后的检索结果。',
     },
+    {
+      id: 'snapshot-hashes',
+      commitSha: '4fb106d3954fd87fd437b7ca52db7a9d6bb98093',
+      path: 'cognee/tasks/code_graph/enola_serve.py',
+      symbol: '_generate_snapshot',
+      lines: [279, 314],
+      role: 'v1.6.14 演进（T-25-E3）：失败重建保留旧时间与哈希；成功但元数据不可读时清空哈希；四个状态字段无 `await` 同步更新。',
+    },
+    {
+      id: 'query-sample-time',
+      commitSha: '4fb106d3954fd87fd437b7ca52db7a9d6bb98093',
+      path: 'cognee/tasks/code_graph/enola_serve.py',
+      symbol: 'call_tool_at',
+      lines: [401, 413],
+      role: '查询在发起 RPC 前先读取 `record.indexed_at`，确保绝不把旧索引结果标成新时间，但也意味着刷新并发期相同时间不构成原子配对。',
+    },
+    {
+      id: 'test-hash-states',
+      commitSha: '4fb106d3954fd87fd437b7ca52db7a9d6bb98093',
+      path: 'cognee/tests/unit/tasks/code_graph/test_enola_serve.py',
+      symbol: 'test_unreadable_snapshot_description_leaves_no_hashes',
+      lines: [525, 600],
+      role: '对照失败重建保留旧哈希、元数据不可读清空哈希，以及读取新哈希期间 `index_state` 保持旧时间配旧哈希。',
+    },
   ],
   diagramTitle: 'Cognee v1.6.13 · 分 Checkout 的 Enola 进程池与非阻塞刷新窗口（tag v1.6.13 / e05a87be）',
   diagramCaption:
@@ -140,12 +164,20 @@ const teardown: SourceTeardown = {
           '等待首次加载和等待后台刷新有不同语义。正常停服会清理进程，但进程池没有空闲回收机制，服务被强制结束后也不能假设子进程都已退出。',
       },
     },
+    {
+      heading: 'v1.6.14 演进（T-25-E3）：状态给了文件哈希，能证明这条查询读到了我的修改吗？',
+      evidence: ['snapshot-hashes', 'query-sample-time', 'test-hash-states'],
+      body: [
+        '在 v1.6.14（`4fb106d3`）中，`_generate_snapshot()` 为每个 checkout 额外记录了每个被索引文件的 SHA-256（`file_hashes`），并在失败、半失败与读取中划清三条边界：第一，重建报错时 Enola 仍用旧图回答，因此只记 `last_error`，保留旧 `indexed_at` 与旧 `file_hashes`；第二，重建成功但随后读取新索引文件清单失败时，Enola 已经切到新图，旧哈希会误导调用方，因此把 `file_hashes` 置为 `None` 并记录错误；第三，四个状态字段在同一同步段内一次性写回（中间无 `await`），保证读新哈希期间 `index_state()` 看到的仍是旧时间配旧哈希。',
+        '但即使 `index_state()` 返回了与当前文件一致的哈希，也不能拿它反推“刚才那条并发查询一定读到了这个修改”：`call_tool_at()` 刻意在 `await _call_tool_in_session(...)` **之前**先取 `indexed_at = record.indexed_at`。这样做保守地保证了“旧图回答绝不会被标成新时间”，但在刷新并发窗口里，查询结果与 `indexed_at` 之间并非原子快照配对；要核对某次编辑是否进入回答，仍需结合刷新结束后的稳定状态或直接查工作树。',
+      ],
+    },
   ],
   verification: {
-    input: '先在已有索引里新增 added，重建期间立即发起查询，再与首次查询一个新项目比较。',
-    assertion: '冷启动要等首次建图。暖查可读到旧图，只有重建成功且查到新符号时才能确认这条编辑已进入该索引。',
-    result: '静态核对固定版本的加载、刷新逻辑及测试。上游测试依赖 enola 二进制，未在本机执行。',
-    limit: '无法从 1 秒防抖推出查询耗时或索引追平时限。后台任务失败或再次编辑都可能延长窗口。',
+    input: '保留 v1.6.13 暖查对照；另核对 v1.6.14（`4fb106d3`）的 `_generate_snapshot`、`call_tool_at` 与 `test_enola_serve.py` 中失败重建、元数据不可读与读取中状态三组用例。',
+    assertion: '冷启动等首次建图；v1.6.14 失败重建保留旧哈希，元数据不可读清空哈希并更新 `indexed_at`，查询在 RPC 前取样 `indexed_at`。',
+    result: '静态核对固定版本 v1.6.13 与 v1.6.14 的加载、刷新与哈希状态逻辑及测试，并通过 `npm run check:sources` 在线校验全部引用。上游测试依赖 enola 二进制，未在本机执行。',
+    limit: '无法从 1 秒防抖推出追平时限；未验证真实高并发读写下 RPC 与快照切换的竞态分布。',
   },
   invariants: [
     '每个规范化后的本地 checkout 路径在 `_checkouts` 中最多对应一个活跃 `_Checkout` 记录与独立 `enola serve --root <path>` 进程，不同 checkout 互不串根路径。',
@@ -185,6 +217,13 @@ const teardown: SourceTeardown = {
       ref: 'e05a87be · 暖查对照',
       url: 'https://github.com/topoteretes/cognee/blob/e05a87be0430fbc98876605a33943716f58edb21/cognee/tests/unit/tasks/code_graph/test_enola_serve.py#L277-L297',
       change: '补充刷新中查询 added 的断言，删除关于等待时长与必定命中的过度承诺。',
+    },
+    {
+      date: '2026.12.17',
+      ref: 'v1.6.14 (4fb106d)',
+      url: 'https://github.com/topoteretes/cognee/commit/4fb106d3954fd87fd437b7ca52db7a9d6bb98093',
+      change:
+        '【T-25-E3 演进】记录 v1.6.14 的 `file_hashes` 状态边界：失败重建保留旧时间与哈希、成功但元数据不可读清空哈希、无 `await` 同步更新状态，以及 `call_tool_at` 在 RPC 前取 `indexed_at` 不构成原子配对的局限。',
     },
   ],
   engineeringChecklist: [
