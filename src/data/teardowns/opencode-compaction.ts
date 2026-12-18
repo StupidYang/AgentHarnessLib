@@ -76,6 +76,22 @@ const teardown: SourceTeardown = {
       symbol: 'ToolOutput.truncate / byteBoundary / Cleanup',
       role: '工具输出双阈值（2,000 行 / 50 KiB）字素安全截断、落盘 `tool_<id>` 与 `Queue.sliding(1)` 按需 7 天过期清理',
     },
+    {
+      id: 'opencode-idle-compaction-flag',
+      commitSha: 'fed8fefe1394ee2724a5c50df4a4aa962b38e2cb',
+      path: 'packages/core/src/session/compaction.ts',
+      symbol: 'CACHE_MARGIN',
+      lines: [190, 210],
+      role: '演进（fed8fefe）：定义缓存寿命（`CACHE_LIFETIME`）、安全余量（`CACHE_MARGIN`）与预计算提前量（`PRECOMPUTE_LEAD`），并在 `flags.enabled("idle_compaction")` 门控下按缓存冷热决定预计算摘要何时生效。',
+    },
+    {
+      id: 'test-opencode-idle-compaction',
+      commitSha: 'fed8fefe1394ee2724a5c50df4a4aa962b38e2cb',
+      path: 'packages/core/test/session-compaction.test.ts',
+      symbol: 'idle compaction requires the experimental flag',
+      lines: [1493, 1520],
+      role: '演进（fed8fefe）：验证 `idle_compaction` 需显式开启实验标志，并对照缓存仍热时等待、缓存转冷且摘要就绪时切换以及摘要失败时保前台路径。',
+    },
   ],
   diagramTitle: 'anomalyco/opencode · 护缓存预计算与五级渐进压缩管线（commit d916b9a）',
   diagramCaption:
@@ -160,6 +176,14 @@ const teardown: SourceTeardown = {
         '**新增只读上下文诊断视图**：支持估算内联音视频占比并提供只读的上下文内容索引，方便排查到底是谁把窗口撑爆了（注意：估算值不是服务商账单，索引也不是完整抓包）。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进（fed8fefe）：缓存快过期时预先做摘要，下一次请求何时才会用？',
+      body: [
+        '在提交 `fed8fefe` 中，OpenCode 进一步明确了空闲预压缩（`idle_compaction`）的启用条件与切换时机：预计算必须先通过 `flags.enabled("idle_compaction")` 显式实验开关（后续提交亦维持其为显式开启而非默认全量启用），并依赖 `CACHE_LIFETIME`（默认 5 分钟）与 `CACHE_MARGIN`（30 秒）判断缓存是否仍温热。',
+        '当缓存仍热时，系统继续沿用当前未压缩前缀以保护缓存命中（`a background summary waits for a response whose prompt is still cached`）；只有当缓存已经转冷且后台摘要就绪时，下一次请求才会切换采用预计算摘要；若预计算失败（超过 `PRECOMPUTE_MAX_FAILURES = 2`），仍保留完整前台路径不破坏会话（静态核验，未接真实供应商缓存，也不把 5 分钟阈值当成所有模型的通用公约）。',
+      ],
+      evidence: ['opencode-idle-compaction-flag', 'test-opencode-idle-compaction'],
+    },
   ],
   invariants: [
     '后台预计算摘要在触发自动压缩前绝不提前替换当前上下文，保证活跃回合的 Prompt Cache 前缀稳定；缓存剩余寿命不足 `30s` 时不启动预计算。',
@@ -192,6 +216,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/anomalyco/opencode/commit/a0992364c5d033fb7130d35cc92cadebbbd6864c',
       change:
         '【T-06B-E1 演进】新增内联音视频估算常量（`VIDEO_BASE64_PER_TOKEN = 500` / `AUDIO_BASE64_PER_TOKEN = 650`）；`deliver()` 分开处理 `media-limit`、`payload-too-large` 与 `context-overflow`，先对出站请求剥离媒体（`asText = true`，不改已存历史）再按有限 `SHRINK_STEPS` 降级；新增实验性上下文只读用量估算与请求内容索引接口（非完整录包，非服务商账单）。',
+    },
+    {
+      date: '2026.12.16',
+      ref: 'fed8fefe',
+      url: 'https://github.com/anomalyco/opencode/commit/fed8fefe1394ee2724a5c50df4a4aa962b38e2cb',
+      change:
+        '【T-06B-E2 演进】明确 `idle_compaction` 需显式实验开关开启，区分缓存仍热保留原前缀、缓存转冷采用预计算摘要与预计算失败回退前台路径（静态核验，未接真实缓存）。',
     },
   ],
   engineeringChecklist: [
