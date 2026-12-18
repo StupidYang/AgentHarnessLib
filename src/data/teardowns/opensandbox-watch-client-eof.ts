@@ -63,6 +63,22 @@ const teardown: SourceTeardown = {
       lines: [151, 175],
       role: '验证客户端取消 `ctx` 后返回 `context.Canceled` 并释放服务端连接。',
     },
+    {
+      id: 'kotlin-watch-start-io',
+      commitSha: 'c1b74ac77f3ac89dcd94d4e82151832bb7ac3e1d',
+      path: 'sdks/sandbox/kotlin/sandbox/src/main/kotlin/com/alibaba/opensandbox/sandbox/infrastructure/adapters/service/FilesystemWatchStream.kt',
+      symbol: 'watchInterrupted',
+      lines: [51, 87],
+      role: '演进（c1b74ac7）：Kotlin 客户端在 `start()` 阶段通过 `events.hasNext()` 探测首帧；若在零事件时抛出 `IOException` 或立即结束，直接关闭响应并抛 `watchInterrupted`，不启动后台投递线程也不回调用户。',
+    },
+    {
+      id: 'test-kotlin-watch-interrupted',
+      commitSha: 'c1b74ac77f3ac89dcd94d4e82151832bb7ac3e1d',
+      path: 'sdks/sandbox/kotlin/sandbox/src/test/kotlin/com/alibaba/opensandbox/sandbox/infrastructure/adapters/service/FilesystemWatchTest.kt',
+      symbol: 'reports a truncated event as interrupted',
+      lines: [158, 225],
+      role: '演进（c1b74ac7）：对照“目录仍在但流结束”“目录已删后断连”以及“首帧/截断事件遇到 IOException 视为流中断”。',
+    },
   ],
   diagramTitle: 'Go WatchFiles 在四类流结束场景下的实际返回值',
   diagramCaption: '已合并代码没有“非预期 EOF”哨兵错误。调用方收到 nil 后仍需按文档契约重扫目录再重新订阅。',
@@ -131,6 +147,14 @@ const teardown: SourceTeardown = {
           '本文只拆解 Go 客户端 `WatchFiles` 与 `streamSSE` 对不同结束信号的返回值语义；服务端 `execd` 在目录消失后如何排空流并释放监听名额属于另一层职责，两者不能互推。',
       },
     },
+    {
+      heading: '演进（c1b74ac7）：跨客户端对照——Kotlin watch 在第一条事件前断开算启动成功吗？',
+      body: [
+        '把视角切到同一仓库的 Kotlin SDK（`FilesystemWatchStream.kt` L51-87），就能看出不同语言客户端对“零事件断开”的语义差异：Go 的 `WatchFiles` 在收到 `init` 后遇干净 EOF 返回 `nil`；而 Kotlin 的 `start()` 在返回给调用方之前，会先在当前线程同步执行一次 `events.hasNext()` 探活。',
+        '如果服务端在发出第一条事件前就断开或抛出 `IOException`，`start()` 会直接 `catch (e: IOException)` 并抛出 `watchInterrupted(e)`（若 `hasNext()` 返回 `false` 同样抛 `watchInterrupted()`），随即在 `catch` 中关闭 `response` 且根本不会启动后台守护线程或触发任何事件回调。`FilesystemWatchTest.kt` 进一步对照了目录仍在时断流（判 interrupted）与目录已删后断连（判正常结束），清楚区分了 Go 清洁 EOF 与 Kotlin IO 异常的契约边界（静态核验，未运行 Gradle 测试）。',
+      ],
+      evidence: ['kotlin-watch-start-io', 'test-kotlin-watch-interrupted'],
+    },
   ],
   verification: {
     input:
@@ -178,6 +202,12 @@ const teardown: SourceTeardown = {
       ref: '65ad82d',
       url: 'https://github.com/opensandbox-group/OpenSandbox/commit/65ad82d99bc7d6d546a7e0e67d1e8fc13428b86a',
       change: '新增 Go SDK `ExecdClient.WatchFiles`，复用 `streamSSE` 处理 NDJSON 文件事件；已合并实现不包含中断哨兵，在注释中要求结束后重扫再监听。',
+    },
+    {
+      date: '2026.12.18',
+      ref: 'c1b74ac',
+      url: 'https://github.com/opensandbox-group/OpenSandbox/commit/c1b74ac77f3ac89dcd94d4e82151832bb7ac3e1d',
+      change: '【T-54-E1 跨客户端补充】Kotlin `FilesystemWatchStream.start()` 在首帧前遇到 `IOException` 或空流直接抛 `watchInterrupted` 并关闭响应，不触发回调；区分 Go 清洁 EOF 与 Kotlin IO 异常契约（静态核验，未运行 Gradle 测试）。',
     },
   ],
   engineeringChecklist: [
