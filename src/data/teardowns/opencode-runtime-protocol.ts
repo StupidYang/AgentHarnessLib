@@ -76,6 +76,22 @@ const teardown: SourceTeardown = {
       symbol: 'EventFeed.make / SubscriberCapacity (4096) / SubscriberOverflowError / Extension',
       role: 'HTTP SSE 事件流分发器：按事件类型过滤、跨订阅者单次懒编码、4,096 队列背压熔断与子 Scope 故障隔离的外部扩展流',
     },
+    {
+      id: 'opencode-codemode-run-format',
+      commitSha: '987c5a30be0c2370c53108929d0ba5978d6e4a1e',
+      path: 'packages/core/src/codemode/tool.ts',
+      symbol: 'RUN_STATE_FORMAT',
+      lines: [363, 445],
+      role: '演进（987c5a30）：以持久化运行格式指纹 `RUN_STATE_FORMAT = "run-state/1"` 与底层引擎字节兼容性替代宿主版本号比对，仅在格式或引擎不兼容时丢弃快照。',
+    },
+    {
+      id: 'test-opencode-codemode-format',
+      commitSha: '987c5a30be0c2370c53108929d0ba5978d6e4a1e',
+      path: 'packages/core/test/durable-tool-restart.test.ts',
+      symbol: 'discards a snapshot in another run state format',
+      lines: [1405, 1430],
+      role: '演进（987c5a30）：验证当快照携带旧版宿主版本号（如 `"1.0.0"`）而非当前 `RUN_STATE_FORMAT` 时丢弃快照并只报告一次脚本中断；同格式跨宿主升级可继续续跑。',
+    },
   ],
   diagramTitle: 'anomalyco/opencode · 门铃执行协调器、持久化 Bus 与背压 SSE 数据流（commit d916b9a）',
   diagramCaption:
@@ -171,6 +187,14 @@ const teardown: SourceTeardown = {
         '**`wait` 工具只被用户 `steer` 打断，普通排队输入老实等到空闲（`#70517` `72b4786`）**：旧版只要收件箱里有任意用户消息就立刻唤醒 `wait`，导致排在后面的普通新提问反复打断等待。现在 `wait.ts` 严格区分 `delivery === "steer"` 与 `"queue"`，并监听 `InboxDeliveryChanged`——普通排队提示留在队列里等空闲，只有显式 `steer` 或被提升为 `steer` 的消息才打断 `wait`。',
       ],
     },
+    {
+      heading: '5. 2026.12 演进（987c5a30）：升级 OpenCode 后，暂停中的 Code Mode 脚本还能继续吗？',
+      body: [
+        '过去 Code Mode 持久化快照把 OpenCode 宿主版本号当成指纹，导致哪怕只做了一次小版本热升级，所有暂停中的脚本也会被迫作废。提交 `987c5a30` 在 `packages/core/src/codemode/tool.ts` 中改为比对显式运行状态格式 `RUN_STATE_FORMAT = "run-state/1"` 以及底层 `psychoscript` 引擎构建的字节相容性（`SnapshotError`）。',
+        '只要升级前后 `RUN_STATE_FORMAT` 与引擎保持兼容，新进程就可以无缝接手并恢复暂停中的 Code Mode 脚本；一旦格式指纹变化（例如遇到旧版写着 `"1.0.0"` 的快照，`durable-tool-restart.test.ts` L1405-1430），运行时会丢弃该不兼容快照、清理关联状态并向会话只报告一次脚本中断（静态核验，不外推任意跨大版本升级）。',
+      ],
+      evidence: ['opencode-codemode-run-format', 'test-opencode-codemode-format'],
+    },
   ],
   invariants: [
     '`SessionRunCoordinator` 对任意 `sessionID` 严格维持单活跃 Fiber 不变量；`draining` 快照显式排除 `stopping` 和 `owner === undefined` 的结算窗口期。',
@@ -210,6 +234,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/anomalyco/opencode/pull/70879',
       change:
         '【T-06D-E2/E3 演进】`latestSequence()` 联合查询游标/事件/消息/Inbox 四表最大值防游标缺失或落后时本地续号撞投影，外部重放仍按真实游标校验（#70879）；`Job.removeBlock` 按 `generation`（`job.scope`）隔离防旧代取消清理误解新代同名任务阻塞（#70870）；`WaitTool` 仅响应 `delivery === "steer"`（含动态提升）而不被普通 `queue` 输入反复打断（#70517）。',
+    },
+    {
+      date: '2026.12.16',
+      ref: '987c5a30',
+      url: 'https://github.com/anomalyco/opencode/commit/987c5a30be0c2370c53108929d0ba5978d6e4a1e',
+      change:
+        '【T-06D-E4 演进】Code Mode 持久化快照改由 `RUN_STATE_FORMAT = "run-state/1"` 与 `psychoscript` 引擎相容性判定，同格式宿主升级可续跑，格式变化则丢弃快照并仅报告一次中断（静态核验，未运行测试）。',
     },
   ],
   engineeringChecklist: [
