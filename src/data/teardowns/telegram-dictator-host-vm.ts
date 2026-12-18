@@ -92,6 +92,22 @@ const teardown: SourceTeardown = {
       lines: [37, 56],
       role: '演进（e625d461）：对照 `awaiting_user: true`、`.failure("declined")` 与 `{"sent": ...}` 三种回执，验证草稿与拒绝均不落账且允许重试。',
     },
+    {
+      id: 'turn-interruption-checkpoint',
+      commitSha: 'a39130d1150ed9d1f47126cf5bc56d0239a5439f',
+      path: 'Sources/HarnessCore/TurnInterruption.swift',
+      symbol: 'TurnCheckpoint',
+      lines: [5, 101],
+      role: '演进（a39130d1）：把断流拆分为“无工具可 `/retry`”与“已有工具只能 `/continue`”，并用 `CompletedCall.beforeContinuation` 匹配规范化 JSON 参数防重复写副作用。',
+    },
+    {
+      id: 'test-turn-interruption-continue',
+      commitSha: 'a39130d1150ed9d1f47126cf5bc56d0239a5439f',
+      path: 'Tests/HarnessCoreTests/TurnInterruptionTests.swift',
+      symbol: 'testReplayedTurnLeavesDiskWhenAToolRunsAndGetsOnlyAContinuation',
+      lines: [58, 90],
+      role: '演进（a39130d1）：验证工具已开始后断流不会盲目重放原请求，用户 `/continue` 复用同一 `X-Hermes-Session-Id` 并带上已完成工具清单。',
+    },
   ],
   diagramTitle: 'TelegramMessenger/Dictator · macOS 宿主代理 + Linux VM 凭据与权限边界（commit 9a2a580）',
   diagramCaption:
@@ -190,6 +206,14 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['sent-files-ledger', 'test-sent-files-pending'],
     },
+    {
+      heading: '5. 2026.12 演进（a39130d1）：断流后什么时候可以重放，什么时候只能让用户 `/continue`？',
+      body: [
+        '模型流式响应半途断线（如 `Socket is not connected`）时，如果一股脑自动重放原始用户请求，已经执行完的 `write_file` 或 `send_file` 就会被重复触发。`TurnInterruption.swift`（`a39130d1`）把断流分成两种明确状态：断流前还没有任何工具开始执行时，`canContinue` 为 `false`，提示用户 `/retry`；一旦 `TurnCheckpoint.note()` 记录过工具进度，原回合即视为终态且**不再自动重放原请求**，`line` 卡片返回 `action: "continue"`。',
+        '用户发出 `/continue` 后，Dictator 复用同一个 `X-Hermes-Session-Id`，把 `TurnCheckpoint.instruction` 注入给模型（明确列出已完成工具、禁止重复写入与发送），同时由 `CompletedCall.beforeContinuation()` 对历史已完成的有副作用调用做键排序规范化比对（排除只读内置工具），防止新一轮模型换了 `call_id` 或打乱 JSON 键序重复执行。`TurnInterruptionTests.swift` 在本机假 Hermes 服务端上验证了该续跑链路（Windows 环境下未运行 macOS XCTest，亦未验证线上真实模型）。',
+      ],
+      evidence: ['turn-interruption-checkpoint', 'test-turn-interruption-continue'],
+    },
   ],
   invariants: [
     '上游 LLM / ChatGPT 认证凭据与 `SecretVault.macOnly` 密钥必须驻留在 macOS 宿主机，严禁暴露给 Linux VM 内的 Agent 进程。',
@@ -229,6 +253,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/TelegramMessenger/Dictator/commit/e625d461e05da27cfc9bf5e1bccf80b2c70ebb73',
       change:
         '【T-23-E2 演进】`SentFiles` 仅在客户端返回真实 `sent` 回执时才写入 600s 防重账本；`awaiting_user` 草稿与 `declined` 拒绝均不落账，允许后续重试（Windows 环境静态核验，未运行 macOS XCTest）。',
+    },
+    {
+      date: '2026.12.17',
+      ref: 'a39130d1',
+      url: 'https://github.com/TelegramMessenger/Dictator/commit/a39130d1150ed9d1f47126cf5bc56d0239a5439f',
+      change:
+        '【T-23-E3 演进】`TurnInterruption`/`TurnCheckpoint`/`CompletedCall` 按“是否已有工具开始执行”区分 `/retry` 与 `/continue`，保留已完成工作并在同会话续跑时按规范化参数阻止重复副作用（静态核验，未运行 macOS XCTest 与线上模型）。',
     },
   ],
   engineeringChecklist: [
