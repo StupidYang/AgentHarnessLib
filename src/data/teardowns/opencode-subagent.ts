@@ -102,6 +102,22 @@ const teardown: SourceTeardown = {
       lines: [132, 200],
       role: '演进（4e97712e）：验证重启后恢复被挂起等待子任务的会话、已有待处理 inbox 时唤醒而非误报，以及嵌套孙任务不重复建行。',
     },
+    {
+      id: 'opencode-subagent-blocker-recheck',
+      commitSha: 'f7b038c1c06d8c9727b8b386f2dd3e0613cb20c3',
+      path: 'packages/core/src/session/execution/subagent-report.ts',
+      symbol: 'shouldHoldOutcome',
+      lines: [48, 82],
+      role: '演进（f7b038c1）：通过 `pending(sessionID)` 感知子树中待提升的收件箱阻塞项，区分成功回合暂存汇报与失败/取消立即汇报。',
+    },
+    {
+      id: 'test-opencode-idle-blocker',
+      commitSha: 'f7b038c1c06d8c9727b8b386f2dd3e0613cb20c3',
+      path: 'packages/core/test/subagent-idle-e2e.test.ts',
+      symbol: 'pendingBackground',
+      lines: [740, 765],
+      role: '演进（f7b038c1）：验证存在未处理子项时保持等待、取消收件箱阻塞项后重新判定就绪并只交付一次报告而不额外发起模型请求。',
+    },
   ],
   diagramTitle: 'anomalyco/opencode · 全后台 Subagent 派生与事务 Outbox 回报闭环（commit d916b9a）',
   diagramCaption:
@@ -193,6 +209,13 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['opencode-join-coordinator', 'test-opencode-join-restart'],
     },
+    {
+      heading: '6. 2026.12 演进（f7b038c1）：取消收件箱阻塞项后，待交付子任务是否会重新检查？',
+      body: [
+        '在提交 `f7b038c1` 中，`subagent-report.ts` 为 `SubagentReport.Deps` 补入了子树待提升收件箱检查 `pending(sessionID)`：当子会话成功完成但子树里仍有待处理项或收件箱阻塞项时，报告继续暂存等待；一旦该收件箱 blocker 被取消，系统重新检查就绪条件，直接把先前已经准备好的单次报告交付给父会话，**不会因此多发起一轮额外的模型请求**（`subagent-idle-e2e.test.ts` L740-765 静态核验）。',
+      ],
+      evidence: ['opencode-subagent-blocker-recheck', 'test-opencode-idle-blocker'],
+    },
   ],
   invariants: [
     '新创建的子会话若未在运行，`sessions.prompt` 必须带 `resume: false`，将首次启动权完全交给 `SubagentJob.start`，防止子会话在 Job 边界注册前抢跑。',
@@ -239,6 +262,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/anomalyco/opencode/commit/4e97712e1cc135002f861dbcff9dfd75ebedb836',
       change:
         '【T-06-E3 演进】在 `run-coordinator.ts` 与重启恢复测试中补齐 opt-in subagent join 语义：父回合按归属等待自己派出的子任务，重启后保留 `notificationID` 与 `afterSeq` 游标不重复汇报（静态核验，未运行测试）。',
+    },
+    {
+      date: '2026.12.18',
+      ref: 'f7b038c1',
+      url: 'https://github.com/anomalyco/opencode/commit/f7b038c1c06d8c9727b8b386f2dd3e0613cb20c3',
+      change:
+        '【T-06-E4 演进】`subagent-report.ts` 在取消收件箱 blocker 后重新检查子树就绪条件，只交付一次待发报告而不额外触发模型调用（静态核验，未运行测试）。',
     },
   ],
   engineeringChecklist: [
