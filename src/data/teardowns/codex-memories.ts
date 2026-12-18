@@ -203,6 +203,12 @@ const teardown: SourceTeardown = {
       evidence: ['codex-exec-memory-options', 'test-codex-exec-memory-override'],
     },
   ],
+  verification: {
+    input: '固定提交 `4cfd1fbb` 的 `conversation_options.rs` 与 `memories.rs`：对照 profile 记忆开关与单次 `--read-memories`/`--no-read-memories` 参数。',
+    assertion: '单次命令行参数覆盖本次新建 prompt 的记忆读入偏好，关闭读入仅不注入而不删除既有磁盘记忆。',
+    result: '本机未安装 Rust 工具链，未执行 `cargo test` 或真实 Codex 请求；结论基于固定提交源码与单测静态核对，并通过 `npm run check:sources` 在线校验引用。',
+    limit: '未运行本地 `cargo test`，未验证远端模型请求实测。',
+  },
   invariants: [
     '仅非临时、非子代理的 Root Session 启动时触发写管线，防止子代理递归触发后台记忆抽取风暴。',
     'Phase 1 仅认领空闲超过 `min_rollout_idle_hours` 的会话，避免对仍在进行的活跃对话做半成品摘要；且落库前必经 `codex_secrets::redact_secrets` 脱敏。',

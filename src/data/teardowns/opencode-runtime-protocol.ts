@@ -196,6 +196,12 @@ const teardown: SourceTeardown = {
       evidence: ['opencode-codemode-run-format', 'test-opencode-codemode-format'],
     },
   ],
+  verification: {
+    input: '固定提交 `987c5a30` 的 `codemode/tool.ts` 与 `durable-tool-restart.test.ts`：对照同格式跨宿主升级与旧版版本号快照。',
+    assertion: '按 `RUN_STATE_FORMAT = "run-state/1"` 与底层引擎相容性判定续跑，格式不兼容时丢弃快照并仅报告一次中断。',
+    result: '本轮未在本地运行 OpenCode 测试套件；结论基于固定提交源码与单测静态核对，并通过 `npm run check:sources` 在线校验引用。',
+    limit: '未运行本地测试，不外推任意跨大版本升级。',
+  },
   invariants: [
     '`SessionRunCoordinator` 对任意 `sessionID` 严格维持单活跃 Fiber 不变量；`draining` 快照显式排除 `stopping` 和 `owner === undefined` 的结算窗口期。',
     '`start()` 在执行 `started` 与 `drain` 前强制先 `Effect.yieldNow`，保证 `execution.owner` 一定先于任何同步结算完成赋值，且阻止自唤醒失败循环导致调用栈无限增长。',

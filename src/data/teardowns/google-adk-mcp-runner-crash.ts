@@ -122,7 +122,7 @@ if runner_task in done and request_task not in done:
     '将“连接池重建”与“在途有副作用工具是否可重试”分开处理。',
   ],
   relatedLessonIds: ['tools-and-mcp', 'background-tasks'],
-  relatedArticleIds: ['google-adk-architecture'],
+  relatedArticleIds: ['google-adk-context-architecture'],
 };
 
 export default teardown;

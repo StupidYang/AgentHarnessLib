@@ -225,6 +225,12 @@ const teardown: SourceTeardown = {
       evidence: ['agentteams-minio-refresh-ttl', 'test-agentteams-minio-refresh'],
     },
   ],
+  verification: {
+    input: '固定提交 `3a6962a8`（任务通知 ETag 缓存）与 `4d74a2bc`（MinIO 30 秒重刷窗口与部分失败重试）对应的源码与 Go 单测。',
+    assertion: '仅对已核验结清且 ETag 未变的对象跳过二次读；MinIO 常规重刷 30s 内跳过重复管理写，策略变更或部分失败立即重试。',
+    result: '本机未安装 Go 工具链，未执行 `go test`；上述演进基于固定提交源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部引用路径、行号与符号文本。',
+    limit: '未运行本地 `go test`，未验证真实对象存储/MinIO 集群负载与持续漂移检测。',
+  },
   invariants: [
     'Kubernetes 运行时移交在确认旧 Pod 所有容器均由 kubelet 上报确定终止态前，绝不摘除 `agentteams.io/confirm-runtime-stop` Finalizer，且绝不使用强制删除绕过停机观测。',
     '短期认证令牌有效期经 `NormalizeAuthTokenExpirationSeconds()` 强制钳制在至少 `600s`（默认 `3,600s`），避免配置过短引发频繁鉴权抖动。',

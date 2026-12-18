@@ -115,7 +115,7 @@ const teardown: SourceTeardown = {
 
   <rect x="242" y="140" width="560" height="48" rx="8" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
   <text x="258" y="161" font-size="12" font-weight="700" fill="var(--accent)">分支 3：明确 accept → 服务端返回新一轮链接</text>
-  <text x="258" y="179" font-size="11.5" fill="var(--text-secondary)">旧确认不透传；生成新 pause_id 且 confirmed=None，继续 paused 等待下一次人工确认</text>
+  <text x="258" y="179" font-size="11.5" fill="var(--text-secondary)">旧确认不透传；生成新 pause_id 且未确认（None），继续 paused 等待下一次人工确认</text>
 
   <rect x="18" y="204" width="784" height="36" rx="8" fill="var(--accent-soft)" />
   <text x="410" y="227" font-size="12.5" font-weight="600" text-anchor="middle" fill="var(--text)">基线 2158392b 仅允许独立 Agent 中途暂停；Team / Workflow 入口在 can_pause() 中直接返回 False。</text>

@@ -140,7 +140,7 @@ const teardown: SourceTeardown = {
     '对不产生理由的规则评分器保持 `rationale=None`，不要把空字符串和缺失字段混用。',
   ],
   relatedLessonIds: ['evals-and-verification'],
-  relatedArticleIds: ['anthropic-demystifying-evals', 'meituan-judge-calibration'],
+  relatedArticleIds: ['anthropic-demystifying-evals'],
 };
 
 export default teardown;

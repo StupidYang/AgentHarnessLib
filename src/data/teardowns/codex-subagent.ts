@@ -223,6 +223,12 @@ const teardown: SourceTeardown = {
       evidence: ['codex-reasoning-effort-pin', 'test-codex-inherited-effort'],
     },
   ],
+  verification: {
+    input: '固定提交 `809ed3d5`（`launch_flags.rs` / `cli_tests.rs`）与 `97e38a42`（`reasoning_effort.rs` / `agent_control_tests.rs`）。',
+    assertion: '`--subagents`/`--no-subagents` 仅适用于新建本地 exec 会话并在 resume/fork/review/remote/cloud 拒绝；派生线程继承相同推理档位时不重复写 `ConfigurationUpdate`。',
+    result: '本机未安装 Rust 工具链，未执行 `cargo test`；结论基于固定提交源码与单测静态核对，并通过 `npm run check:sources` 在线校验引用。',
+    limit: '未运行本地 `cargo test`，未验证远程或云端入口以及其它派生路径。',
+  },
   invariants: [
     '派生边状态写入严格保序：`PendingSpawn::drop` 必须先等待挂起的 `Open` 边写入完成，才能执行 `Closed` 边更新，杜绝数据库乱序覆盖。',
     '子代理权限通过 `intersect_effective_permission_profiles` 强制收口，不得突破父会话的有效权限边界。',

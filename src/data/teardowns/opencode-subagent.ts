@@ -217,6 +217,12 @@ const teardown: SourceTeardown = {
       evidence: ['opencode-subagent-blocker-recheck', 'test-opencode-idle-blocker'],
     },
   ],
+  verification: {
+    input: '固定提交 `4e97712e`（`run-coordinator.ts` / `subagent-join-restart.test.ts`）与 `f7b038c1`（`subagent-report.ts` / `subagent-idle-e2e.test.ts`）。',
+    assertion: 'opt-in join 按归属等待自己派出的子任务并跨重启保游标不重报；取消收件箱 blocker 后重判就绪只交付一次报告而不额外调用模型。',
+    result: '本轮未在本地运行 OpenCode 测试套件；结论基于固定提交源码与单测静态核对，并通过 `npm run check:sources` 在线校验引用。',
+    limit: '未运行本地测试，不把实验开关默认等同稳定版。',
+  },
   invariants: [
     '新创建的子会话若未在运行，`sessions.prompt` 必须带 `resume: false`，将首次启动权完全交给 `SubagentJob.start`，防止子会话在 Job 边界注册前抢跑。',
     '所有 `SubagentReport.commit` 必须运行在单次 `BEGIN IMMEDIATE` 事务内（纯 DB + Clock 操作），保证子会话释放与 Outbox 记录原子提交，杜绝“子会话已释放但父会话永远收不到回报”的悬挂态。',

@@ -213,6 +213,12 @@ const teardown: SourceTeardown = {
       evidence: ['hermes-supersede-auto-resume', 'test-hermes-parent-stop-wins'],
     },
   ],
+  verification: {
+    input: '固定提交 `3eaf73de` 的 `agent/subagents/background.py` 与 `test_delegate_auto_resume_parent_wins.py`：对照仍待启动与刚登记启动两条竞态路径。',
+    assertion: '自动续跑先登记启动，父会话停止先 `supersede_for_session` 再扫描活跃子任务并停止，父停止始终胜出。',
+    result: '本轮未在本地安装 `hermes-agent` 依赖运行 pytest；结论基于固定提交源码与单测静态核对，并通过 `npm run check:sources` 在线校验引用。',
+    limit: '未运行本地 pytest，未验证跨进程同类竞态。',
+  },
   invariants: [
     '会话运行期修改 `MEMORY.md` / `USER.md` 必须只写磁盘、绝不改动已发送的 System Prompt 快照，保证 Prompt Cache 命中率。',
     '无人后台复盘对声明式记忆的 `patch` / `remove` 必须 Fail-Closed（转暂存待审，暂存失败则直接拒写），且后台 Skill 写入必须经过 `_security_scan_skill()`。',

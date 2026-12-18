@@ -214,6 +214,12 @@ const teardown: SourceTeardown = {
       evidence: ['codex-async-suffix-framing', 'test-codex-framed-suffix'],
     },
   ],
+  verification: {
+    input: '固定提交 `1a9bbd44` 的 `compaction_replacement.rs` 与 `scenarios.rs`：对照异步压缩期间仅到推理项与另有真实新消息后缀两种情形。',
+    assertion: '过滤后缀中的 `ResponseItem::Reasoning`，仅当剩余后缀非空且模型配置 `async_compaction_framing()` 时才包裹前后边界提示，重建上下文留在边界外。',
+    result: '本机未安装 Rust 工具链，未执行 `cargo test`；结论基于固定提交源码与场景测试静态核对，并通过 `npm run check:sources` 在线校验引用路径、行号与符号文本。',
+    limit: '未运行本地 `cargo test`，未实测不同模型对边界提示的理解度。',
+  },
   invariants: [
     '前台未建立 `turn_state` 时禁止在 `PreTurn` 阶段抢跑启动后台压缩（`async_compaction.rs`），确保后端先完成模型固定（model pin）。',
     '所有压缩候选在安装前必须在 `SessionState` 互斥锁内重新校验 `history_version == prefix.generation`、`items.len() >= prefix.len` 与 `auth_owner` 一致；任何不匹配都直接放弃替换，绝不覆盖新历史。',

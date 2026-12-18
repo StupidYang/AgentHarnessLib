@@ -186,6 +186,12 @@ const teardown: SourceTeardown = {
       evidence: ['openviking-preset-profile-filter', 'test-openviking-profile-md'],
     },
   ],
+  verification: {
+    input: '固定提交 `2c81ac11` 的 `context_assembler/gather.py` 与 `test_context_assembler_pipeline.py`：对照普通资源 `profile.md` 与预设内部 `profile.md`。',
+    assertion: '仅过滤预设作用域目录下的内部 `profile.md`，保留同名普通用户资源。',
+    result: '本轮未在本地安装 OpenViking 依赖运行 pytest；结论基于固定提交源码与单测静态核对，并通过 `npm run check:sources` 在线校验引用。',
+    limit: '未运行本地 pytest，不泛化至所有文件名或检索模式。',
+  },
   invariants: [
     '目录型 URI 的细节上限严格封顶在 `.overview.md`（`tier_text(..., "full")` 对目录返回 `None`），防止误把整个目录子树展开进上下文。',
     '`seal_texts()` 严格遵循 Fail-Closed：任何服务不可用、超字节上限或超注册/替换数量上限都必须抛错，绝不静默返回未封存原文。',

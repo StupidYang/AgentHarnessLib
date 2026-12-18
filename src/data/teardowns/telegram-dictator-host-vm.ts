@@ -215,6 +215,12 @@ const teardown: SourceTeardown = {
       evidence: ['turn-interruption-checkpoint', 'test-turn-interruption-continue'],
     },
   ],
+  verification: {
+    input: '固定提交 `e625d461`（`SentFiles.swift` / `SentFilesTests.swift`）与 `a39130d1`（`TurnInterruption.swift` / `TurnInterruptionTests.swift`）。',
+    assertion: '`SentFiles` 仅对客户端真实 `sent` 回执落账，草稿与拒绝可重试；工具开始后断流不盲重放原请求，用户 `/continue` 复用同会话并按规范化参数防重。',
+    result: '当前为 Windows 环境，未运行 macOS XCTest；结论基于固定提交 Swift 源码与单测静态核对，并通过 `npm run check:sources` 在线校验引用。',
+    limit: '未在 macOS 实机运行 XCTest，亦未验证真实线上模型与 Apple Virtualization.framework 运行时表现。',
+  },
   invariants: [
     '上游 LLM / ChatGPT 认证凭据与 `SecretVault.macOnly` 密钥必须驻留在 macOS 宿主机，严禁暴露给 Linux VM 内的 Agent 进程。',
     '所有经 `ProxyServer` 输出到日志的文本必须经过 `SecretVault.redact()`，且密钥变更时必须同步刷新 `SecretRedactionPatterns`。',

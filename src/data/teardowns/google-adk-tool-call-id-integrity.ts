@@ -136,7 +136,7 @@ for fc in model_response_event.get_function_calls():
     '工作流中断恢复扫描遇到冲突的中断 ID 时直接 fail-fast 报错，不要静默覆盖或盲投。',
   ],
   relatedLessonIds: ['tools-and-mcp', 'agent-loop-protocol'],
-  relatedArticleIds: ['google-adk-architecture'],
+  relatedArticleIds: ['google-adk-context-architecture'],
 };
 
 export default teardown;

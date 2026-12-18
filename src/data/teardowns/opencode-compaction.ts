@@ -209,6 +209,12 @@ const teardown: SourceTeardown = {
       evidence: ['opencode-goal-prefix-plugin', 'test-opencode-goal-pause-resume'],
     },
   ],
+  verification: {
+    input: '固定提交 `fed8fefe`（`compaction.ts` / `session-compaction.test.ts`）与 `c3b515ee`（`plugin/goal.ts` / `goal.test.ts`）。',
+    assertion: '`idle_compaction` 需显式实验开关开启且热缓存保留原前缀、冷缓存采用预计算摘要；Goal 压缩与暂停/恢复保持提示前缀并丢弃过时评审。',
+    result: '本轮未在本地运行 OpenCode 测试套件；结论基于固定提交源码与单测静态核对，并通过 `npm run check:sources` 在线校验引用。',
+    limit: '未运行本地测试，未接真实模型缓存，不把前缀一致等同于上游缓存必命中。',
+  },
   invariants: [
     '后台预计算摘要在触发自动压缩前绝不提前替换当前上下文，保证活跃回合的 Prompt Cache 前缀稳定；缓存剩余寿命不足 `30s` 时不启动预计算。',
     '渐进文本降解必须保住最新一轮（`newest` exchange 永不进入 `OMITTED` 级），且优先保留上一次压缩的 `<summary>` 作为头部锚点。',

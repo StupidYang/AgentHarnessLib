@@ -123,7 +123,7 @@ const teardown: SourceTeardown = {
     '不要把客户端重入驱动当成远端天然幂等——远程 A2A 写操作仍需显式幂等键。',
   ],
   relatedLessonIds: ['multi-agent-and-harness2', 'agent-loop-protocol'],
-  relatedArticleIds: ['google-adk-architecture'],
+  relatedArticleIds: ['google-adk-context-architecture'],
 };
 
 export default teardown;

@@ -129,7 +129,7 @@ event.node_info = event.node_info.model_copy(update={"message_as_output": True})
     '在流式事件管道里修改嵌套 Pydantic 子对象前，先确认上游是否做了浅 `model_copy` 复用。',
   ],
   relatedLessonIds: ['agent-loop-protocol', 'context-engineering'],
-  relatedArticleIds: ['google-adk-architecture'],
+  relatedArticleIds: ['google-adk-context-architecture'],
 };
 
 export default teardown;
