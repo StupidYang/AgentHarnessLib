@@ -76,6 +76,22 @@ const teardown: SourceTeardown = {
       symbol: 'VMMemoryReclaim',
       role: 'macOS 宿主机对 Linux VM 的内存回收调度，避免长驻 Agent VM 挤占桌面内存',
     },
+    {
+      id: 'sent-files-ledger',
+      commitSha: 'e625d461e05da27cfc9bf5e1bccf80b2c70ebb73',
+      path: 'Sources/HarnessCore/SentFiles.swift',
+      symbol: 'SentFiles',
+      lines: [4, 45],
+      role: '演进（e625d461）：以 `chat|sha256` 为键的 600 秒滑动窗口已发送账本，仅在客户端确认实际发出后记录，避免把草稿/待确认当成已发送。',
+    },
+    {
+      id: 'test-sent-files-pending',
+      commitSha: 'e625d461e05da27cfc9bf5e1bccf80b2c70ebb73',
+      path: 'Tests/HarnessCoreTests/SentFilesTests.swift',
+      symbol: 'testPendingAndDeclinedFileSendsCanBeRetried',
+      lines: [37, 56],
+      role: '演进（e625d461）：对照 `awaiting_user: true`、`.failure("declined")` 与 `{"sent": ...}` 三种回执，验证草稿与拒绝均不落账且允许重试。',
+    },
   ],
   diagramTitle: 'TelegramMessenger/Dictator · macOS 宿主代理 + Linux VM 凭据与权限边界（commit 9a2a580）',
   diagramCaption:
@@ -166,6 +182,14 @@ const teardown: SourceTeardown = {
         '**配对私聊及话题放行至所有者，公开入口继续硬拒绝**：`998c8f1f`（`#544`）让记忆工具识别已配对 Bot 的私聊与话题归属到所有者；`7ec9d374`（`#211`）让来自配对 Bot 私聊/话题的命令审批改为向配对所有者发出审批询问而非直接拒掉。**非配对用户、群聊、inline 与访客 Bot 会话仍一律拒绝**，绝不共用授权。注意：**把审批通知发给所有者 ≠ 命令已经获准**，仍需所有者显式批准。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进（e625d461）：文件草稿交给客户端，什么时候才能记作已发送？',
+      body: [
+        '在宿主中介 `send_file` 动作时，客户端等待用户确认与真正发送成功之间可能相隔很久。如果草稿一交出去就记入防重账本，一旦用户取消或未点发送，后续重试就会被误拦。`SentFiles`（`Sources/HarnessCore/SentFiles.swift`）维护以 `chat|sha256` 为键、窗口 600 秒的发送账本，仅在收到客户端真实发送回执后才调用 `note()` 落账。',
+        '`testPendingAndDeclinedFileSendsCanBeRetried` 做了三步对照：客户端返回 `{"drafted":"nick.html","awaiting_user":true}`（待用户操作）时 `sentFiles.earlier()` 为 `nil`；返回 `.failure("declined")`（用户拒绝）时依然为 `nil`；直到第三次返回 `{"sent":"nick.html"}` 才真正落账并阻止 600 秒内向同一目标重复投递（`app.handled.count == 3`）。',
+      ],
+      evidence: ['sent-files-ledger', 'test-sent-files-pending'],
+    },
   ],
   invariants: [
     '上游 LLM / ChatGPT 认证凭据与 `SecretVault.macOnly` 密钥必须驻留在 macOS 宿主机，严禁暴露给 Linux VM 内的 Agent 进程。',
@@ -198,6 +222,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/TelegramMessenger/Dictator/commit/7ec9d374cf0b20843220749f5ad7210a19525796',
       change:
         '【T-23-E1 演进】已配对 Bot 的私聊及话题可解析到所有者用于记忆访问与发起命令审批询问；非配对用户、群聊、inline 与访客入口继续拒绝，且审批通知送达所有者不等同于命令获准（基于 Swift 源码与单测静态核验）。',
+    },
+    {
+      date: '2026.12.15',
+      ref: 'e625d461',
+      url: 'https://github.com/TelegramMessenger/Dictator/commit/e625d461e05da27cfc9bf5e1bccf80b2c70ebb73',
+      change:
+        '【T-23-E2 演进】`SentFiles` 仅在客户端返回真实 `sent` 回执时才写入 600s 防重账本；`awaiting_user` 草稿与 `declined` 拒绝均不落账，允许后续重试（Windows 环境静态核验，未运行 macOS XCTest）。',
     },
   ],
   engineeringChecklist: [
