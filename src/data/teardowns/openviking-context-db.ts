@@ -81,6 +81,22 @@ const teardown: SourceTeardown = {
       symbol: 'TTLCache',
       role: '进程内单飞（single-flight）有界 LRU+TTL 缓存：同 key 共享在途 `asyncio.Task` 并用 `asyncio.shield` 防单请求取消拖死并发读',
     },
+    {
+      id: 'openviking-preset-profile-filter',
+      commitSha: '2c81ac11b7d6e4650993c2f7291a5c407c0c1f78',
+      path: 'openviking/retrieve/context_assembler/gather.py',
+      symbol: 'preset_directory_uris',
+      lines: [238, 292],
+      role: '演进（2c81ac11）：按 `preset_directory_uris(ctx)` 与路径分类精确过滤预设内部 `profile.md`，避免误杀同名普通用户资源。',
+    },
+    {
+      id: 'test-openviking-profile-md',
+      commitSha: '2c81ac11b7d6e4650993c2f7291a5c407c0c1f78',
+      path: 'tests/retrieve/test_context_assembler_pipeline.py',
+      symbol: 'test_flat_retrieval_skips_preset_directories',
+      lines: [1118, 1170],
+      role: '演进（2c81ac11）：对照 `viking://resources/docs/profile.md`（保留）与预设记忆/技能目录下的 `profile.md`（过滤）。',
+    },
   ],
   diagramTitle: 'volcengine/OpenViking · 四级分层上下文装配、密钥封存与保缓存 Gateway 架构（commit ed367d7）',
   diagramCaption:
@@ -162,6 +178,13 @@ const teardown: SourceTeardown = {
         '**撤掉进程内锁，同目标串行交回 `QueueFS`**：外部编译任务不再靠进程内内存表防并发，完全交由底层 `QueueFS` 按 `serial_key` 串行投递（升级前须先把无键旧消息排空；且明确区分投递串行、任务状态恢复和外部动作恰好一次）。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进（2c81ac11）：叫 `profile.md` 的用户资源为何不再从装配结果里消失？',
+      body: [
+        '如果过滤内部档案文件时只按后缀 `endswith("/profile.md")` 一刀切，用户放在普通文档目录里的 `viking://resources/docs/profile.md` 也会被误删。提交 `2c81ac11` 在 `context_assembler/gather.py`（L238-292）中结合 `preset_directory_uris(ctx)` 与 URI 分类结构精确判断——只有位于预设记忆/档案作用域下的 `profile.md` 才会被过滤，普通资源目录下的同名 `profile.md` 与技能引用文件均正常保留（`test_context_assembler_pipeline.py` L1118-1170 静态核验，不泛化至所有文件名或检索模式）。',
+      ],
+      evidence: ['openviking-preset-profile-filter', 'test-openviking-profile-md'],
+    },
   ],
   invariants: [
     '目录型 URI 的细节上限严格封顶在 `.overview.md`（`tier_text(..., "full")` 对目录返回 `None`），防止误把整个目录子树展开进上下文。',
@@ -208,6 +231,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/volcengine/OpenViking/commit/f94b4d56a11a29d6df4124f0256882a6b3a5d545',
       change:
         '【T-10-E3 演进】移除 `ExternalTaskService` 进程内过渡保护与 `QueueManager.get_queued_tasks()`，同目标 Compile 串行责任完全交由 `QueueFS` 的 `serial_key` 承担（不同目标仍可并行，升级前须排空无键旧消息）；明确区分投递串行、Task/Work 状态恢复与外部动作恰好一次。',
+    },
+    {
+      date: '2026.12.16',
+      ref: '2c81ac11',
+      url: 'https://github.com/volcengine/OpenViking/commit/2c81ac11b7d6e4650993c2f7291a5c407c0c1f78',
+      change:
+        '【T-10-E4 演进】`gather.py` 按 `preset_directory_uris(ctx)` 与路径分类精确过滤预设内部 `profile.md`，保留同名普通用户资源（静态核验，未运行 pytest）。',
     },
   ],
   engineeringChecklist: [
