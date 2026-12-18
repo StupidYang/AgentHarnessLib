@@ -42,6 +42,22 @@ const teardown: SourceTeardown = {
       lines: [2752, 2817],
       role: '阻塞在途 PVC/Workload/OwnerReference 写入，分别用 AnyIO 取消和任务取消验证写入先结清、再触发 delete 与 sweep。',
     },
+    {
+      id: 'docker-cancel-rollback',
+      commitSha: '7dad650cf95095c0a24af6080f5654bfbb3f80fe',
+      path: 'server/opensandbox_server/services/docker/docker_service.py',
+      symbol: '_rollback_cancelled',
+      lines: [700, 780],
+      role: '演进（7dad650c）：Docker 创建在守护线程中执行 `_provision_sandbox`，通过 `state_lock` 协调 `cancelled`/`provisioned` 并用 `await_shielded(settled)` 保证回滚与零事件循环报错。',
+    },
+    {
+      id: 'test-docker-cancel-disconnect',
+      commitSha: '7dad650cf95095c0a24af6080f5654bfbb3f80fe',
+      path: 'server/tests/test_routes_create_delete.py',
+      symbol: 'test_docker_create_sandbox_mid_flight_disconnect_rolls_back_without_loop_error',
+      lines: [860, 920],
+      role: '演进（7dad650c）：阻塞 `_provision_sandbox` 后取消任务，验证 `delete_sandbox` 恰好被调用 1 次且 `loop_errors == []`。',
+    },
   ],
   diagramTitle: 'OpenSandbox Kubernetes 创建取消时间线：先 settle 在途写，再执行受保护回滚',
   diagramCaption: '如果取消时直接并发 delete，可能与在途 create 竞态留下孤儿资源；shield 等待把“是否已创建”变成确定态后再清理。',
@@ -98,11 +114,19 @@ const teardown: SourceTeardown = {
         '`test_cancellation_settles_in_flight_write_before_rollback` 在 `pvc`、`workload`、`owner_reference` 等写入点插入 `threading.Event` 门栓，分别模拟 `anyio.create_task_group()` 取消与事件循环关闭时批量取消所有 asyncio task 两种场景。只有在测试放开 `release.set()` 让在途写入完成后，回滚分支才会记录 `"delete"` 和 `"sweep"`，并覆盖 `delete_workload` 返回 404 等状态码的分支。',
       ],
       evidence: ['test-k8s-cancel-order'],
+    },
+    {
+      heading: '演进（7dad650c）：Docker 后端如何对齐同一创建取消契约？',
+      body: [
+        '仅有 Kubernetes 的回滚证据并不能自动推导出 Docker 后端同样安全。在后续提交 `7dad650c` 中，`DockerSandboxService.create_sandbox()`（`docker_service.py` L700-780）补齐了独立的取消回滚路径：它把 `_validate_volumes()` 和 `_provision_sandbox()` 放进独立守护线程 `_run()`，并引入 `state_lock` 保护 `cancelled` 与 `provisioned` 两个状态位，以及 `settled` Future 通知主协程后台线程何时收尾。',
+        '取消发生时分成两条对称分支：如果任务在 `_provision_sandbox()` 交接结果前就被取消，后台线程加锁读到 `cancelled=True` 后，由后台线程自己在 `finally` 中执行 `_rollback_cancelled()`（调用 `delete_sandbox`，404 视作已清理）；如果取消恰好发生在 `provisioned=True` 之后的一瞬间，主协程先 `await await_shielded(settled)`，再把 `_rollback_cancelled()` 交给 executor 执行。所有 `loop.call_soon_threadsafe` 回调都包在 `try/except RuntimeError` 中，防止循环关闭时抛出未捕获异常。`test_docker_create_sandbox_mid_flight_disconnect_rolls_back_without_loop_error` 证实了创建中途断连时 `delete_sandbox` 触发 1 次且事件循环报错为空列表。',
+      ],
+      evidence: ['docker-cancel-rollback', 'test-docker-cancel-disconnect'],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
         content:
-          '本轮未在本地安装 OpenSandbox 服务端依赖运行 pytest，也未接入真实 Kubernetes 集群验证网络分区或 API Server 超时后的垃圾回收，结论基于固定提交 `d1f13ac9` 源码与单测静态核对。',
+          '本轮未在本地安装 OpenSandbox 服务端依赖运行 pytest，也未接入真实 Kubernetes 集群或 Docker Daemon 验证网络分区与孤儿容器回收；Kubernetes（`d1f13ac9`）与 Docker（`7dad650c`）结论均基于各自固定提交源码与单测静态核对。',
       },
     },
   ],
@@ -112,7 +136,7 @@ const teardown: SourceTeardown = {
     assertion:
       '`_finish_kubernetes_write()` 屏蔽取消等待在途 executor Future 完成后再重抛 `CancelledError`，随后 `rollback_workload` 才执行删除与 PVC 清理。',
     result:
-      '本轮未在本地安装 `opensandbox_server` 测试环境运行 pytest；结论基于固定提交 `d1f13ac9eaa1037c5274571e850d0af3ac1aa848` 源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部 3 条引用路径、行号与符号文本。',
+      '本轮未在本地安装 `opensandbox_server` 测试环境运行 pytest；结论基于 Kubernetes 基线 `d1f13ac9` 与 Docker 演进 `7dad650c` 的源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部 5 条引用路径、行号与符号文本。',
     limit:
       '未运行本地 pytest，未覆盖真实 Kubernetes 集群失联、进程被 SIGKILL 强杀或底层 HTTP 写请求无限挂死的超时边界。',
     command:
@@ -149,6 +173,12 @@ except asyncio.CancelledError:
       ref: 'd1f13ac',
       url: 'https://github.com/opensandbox-group/OpenSandbox/commit/d1f13ac9eaa1037c5274571e850d0af3ac1aa848',
       change: '在 `KubernetesSandboxService` 中引入 `_finish_kubernetes_write()`，确保创建中途被取消时先等在途 K8s 写入结清，再执行受保护的回滚删除。',
+    },
+    {
+      date: '2026.12.17',
+      ref: '7dad650',
+      url: 'https://github.com/opensandbox-group/OpenSandbox/commit/7dad650cf95095c0a24af6080f5654bfbb3f80fe',
+      change: '在 `DockerSandboxService.create_sandbox()` 中补齐创建中途取消回滚（`state_lock` + `await_shielded(settled)` + `_rollback_cancelled`），消除中途断连后的孤儿容器与事件循环报错。',
     },
   ],
   engineeringChecklist: [
