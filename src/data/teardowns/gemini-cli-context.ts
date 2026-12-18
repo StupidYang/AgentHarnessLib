@@ -76,6 +76,22 @@ const teardown: SourceTeardown = {
       symbol: 'processRestorableToolCalls / generateCheckpointFileName / ToolCallData',
       role: '可恢复工具调用检查点：串联 `gitService.createFileSnapshot` 与 `geminiClient.getHistory()` 生成 JSON 恢复锚点',
     },
+    {
+      id: 'collapse-idempotent',
+      commitSha: '35d7eb307023e641a2b744feb4f4f1d6f6ec91ea',
+      path: 'packages/core/src/context/chatCompressionService.ts',
+      symbol: 'COLLAPSED_OUTPUT_MARKER_REGEX',
+      lines: [266, 308],
+      role: '演进（#30537）：识别已折叠的旧预览标记直接原样返回，并在折叠后字节数不减反增时放弃替换。',
+    },
+    {
+      id: 'test-collapse-stable',
+      commitSha: '35d7eb307023e641a2b744feb4f4f1d6f6ec91ea',
+      path: 'packages/core/src/context/chatCompressionService.test.ts',
+      symbol: 'minReclaimableBytes',
+      lines: [1009, 1053],
+      role: '对照预算为 0/32 的短输出不膨胀、重复折叠返回原引用，以及多条合并达到 `minReclaimableBytes` 净字节收益才批量重写。',
+    },
   ],
   diagramTitle: 'google-gemini/gemini-cli · 三层上下文减压与文件四态路由架构（commit d2d10b9）',
   diagramCaption:
@@ -155,7 +171,33 @@ const teardown: SourceTeardown = {
         '**代码和对话一起回滚**：每次执行改文件工具前，先拍一张 Git 快照（`commitHash`），再连同当前对话历史一起存成检查点 JSON。万一 AI 改崩了，不用一边 `git checkout` 一边手动删聊天记录，一键就能回到改之前的同一时刻。',
       ],
     },
+    {
+      heading: '4. 演进（#30537）：旧工具结果已经折叠，再压一次还能省空间吗？',
+      body: [
+        '在后续演进（commit `35d7eb30`）中，Gemini CLI 修补了 `collapseOlderFunctionResponses()` 重复运行时的三类边界问题：第一，如果某条旧结果末尾已经带有 `COLLAPSED_OUTPUT_MARKER_REGEX` 预览标记且前缀未超出预算，再次折叠必须直接原样返回，不能把旧标记自己再折叠一遍；第二，当预算很小（例如 0 或 32 字节）而原输出只有 40 字节时，拼接提示标记后的字节数反而比原文本更长，代码会比较 `Buffer.byteLength(collapsed, "utf8") >= totalBytes` 并放弃替换，避免短输出越压越大。',
+        '第三，为避免每多出一两条 4 KB 旧结果就反复改写历史前缀，新增了 `minReclaimableBytes` 批量门槛：单条小结果净收益不足时原引用不动，直到多条可折叠轮次合计能收回足够净字节（包括扣掉微小 `inlineData` 替换成文本标记反而增大的负增量）才一次性批量折叠，且折叠完成后再次调用保持引用相等（幂等）。需要注意，这里的 `minReclaimableBytes` 和 `maxBytesPerOldResponse` 全部是 UTF-8 字节预算，并不等同于模型 Token 计数。',
+      ],
+      evidence: ['collapse-idempotent', 'test-collapse-stable'],
+      callout: {
+        type: 'warning',
+        title: '字节净收益不等于模型 Token 收益',
+        content:
+          'UTF-8 字节缩减能防止短输出膨胀和重复改写，但不同语种（ASCII vs 中文/Emoji）和结构化 JSON 的字节-Token 换算比例不同，不能把字节回收量直接写成 Token 节省量。',
+      },
+    },
   ],
+  verification: {
+    input:
+      '固定提交 `35d7eb30` 的 `chatCompressionService.test.ts`（#30537 用例组）：预算 `0`/`32` 下的 10 KB 长输出与 40 B 短输出、连续两次调用 `collapseOlderFunctionResponses`，以及 `minReclaimableBytes = 128 KB` 下的多轮批量折叠对照。',
+    assertion:
+      '已折叠结果再次调用返回原引用（`toBe(h1)`）；40 B 短输出不被膨胀替换；未达净字节门槛时返回原数组引用，达到门槛后批量折叠并在下一轮保持稳定。',
+    result:
+      '本轮未在本地运行 `gemini-cli` 的 vitest 套件；演进结论基于对固定提交 `35d7eb307023e641a2b744feb4f4f1d6f6ec91ea` 源码与单元测试的静态核对，并通过 `npm run check:sources` 在线校验全部引用路径、行号与符号文本。',
+    limit:
+      '未执行本地测试，也未实测不同模型分词器下的真实 Token 压缩比或 Prompt Cache 命中率变化。',
+    command:
+      '在 gemini-cli 仓库根目录安装依赖后运行：npm test --workspace=@google/gemini-cli-core -- src/context/chatCompressionService.test.ts -t "issue #30537"',
+  },
   invariants: [
     '`collapseOlderFunctionResponses()` 在总工具轮次 `<= protectedTurns`（默认 3）时必须零拷贝原样返回，保证短会话无任何额外开销。',
     '`ContextCompressionService` 在 `contentHash` 发生变化时必须清除对应文件的 `cachedSummary`，防止把旧版本文件的摘要注入到已被修改的新代码上下文中。',
@@ -180,6 +222,12 @@ const teardown: SourceTeardown = {
       ref: 'd2d10b9',
       url: 'https://github.com/google-gemini/gemini-cli/commit/d2d10b90a3213704c77c31b58cbb5669cfdadecd',
       change: '首次建立 Gemini CLI 上下文治理与检查点源码拆解：覆盖检索豁免折叠、2026 文件级四态批量路由、保结构 20/80 截断与 Git 双锚点 Checkpointing。',
+    },
+    {
+      date: '2026.12.17',
+      ref: '35d7eb3',
+      url: 'https://github.com/google-gemini/gemini-cli/commit/35d7eb307023e641a2b744feb4f4f1d6f6ec91ea',
+      change: '补充旧工具折叠幂等与净字节收益演进（#30537）：识别旧预览标记不重复折叠、短输出不膨胀，以及 `minReclaimableBytes` 批量门槛控制。',
     },
   ],
   engineeringChecklist: [
