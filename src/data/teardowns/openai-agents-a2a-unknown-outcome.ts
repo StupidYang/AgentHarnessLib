@@ -42,6 +42,22 @@ const teardown: SourceTeardown = {
       lines: [130, 171],
       role: '参数化覆盖读断开、超时、RPC 错误、错 ID、错上下文与超大响应，断言 `outcome_unknown=True`、脱敏且不自动重发。',
     },
+    {
+      id: 'a2a-inplace-json-container',
+      commitSha: '546bd5bdd838a10834889ca917113590640efc72',
+      path: 'src/agents/extensions/a2a/client.py',
+      symbol: '_parse_json_container',
+      lines: [285, 315],
+      role: '演进（546bd5bd）：原地填充 Protobuf `Struct`/`Value` 容器，避免解析深层嵌套 A2A 回复时每一层重复复制子树，同时防止对端 key 进入后代诊断路径。',
+    },
+    {
+      id: 'test-a2a-nested-no-copy',
+      commitSha: '546bd5bdd838a10834889ca917113590640efc72',
+      path: 'tests/extensions/a2a/test_client.py',
+      symbol: 'test_nested_peer_data_preserves_long_keys_without_copying_each_level',
+      lines: [60, 136],
+      role: '演进（546bd5bd）：验证深层嵌套结构保留长 key 且不逐层复制，同时验证冲突的 `Part` 内容被拒绝并标为 `protocol` + `outcome_unknown=True`。',
+    },
   ],
   diagramTitle: 'OpenAI Agents A2A 客户端：写失败标 outcome_unknown，对账与取消分流',
   diagramCaption: '网络/协议故障发生于写请求发出后，远端状态处于未知区；必须拿 task_id 先只读对账，而不是盲目重试。',
@@ -94,11 +110,19 @@ const teardown: SourceTeardown = {
         '`A2AClient` 把远端任务生命周期拆成了四组职责单一的方法：`send_message()` 发起新交互；`get_task()` / `refresh_task()` 走只读 `GetTask` 核对当前状态与上下文；`continue_task()` 用于回复等待输入的任务，并在发写请求前先核对远端状态；`cancel_task()` 在调用方提供 `context_id` 时先只读核对上下文归属，防止误取消其他对话的任务，且在文档中明确要求调用方检查返回状态以确认取消是否真正生效。',
       ],
       evidence: ['a2a-client-ops'],
+    },
+    {
+      heading: '演进（546bd5bd）：解析嵌套 A2A 回复，为什么每一层不应该复制同一批内容？',
+      body: [
+        '在后续提交 `546bd5bd` 中，OpenAI Agents 修复了嵌套 JSON 结构转为 Protobuf `Struct`/`Value` 时的重复拷贝问题：如果解析器先递归构造子对象再把整棵子树复制进父容器，深层嵌套的 A2A 回复会产生二次方级别的内存与拷贝放大，甚至把对端的任意 key 暴露到后代报错路径里。',
+        '`_parse_json_container()`（`client.py` L285-315）改为直接向目标 `Struct`/`Value` 容器原地填充字段；`test_nested_peer_data_preserves_long_keys_without_copying_each_level` 与 `test_structured_reply_rejects_conflicting_part_content` 分别验证了：深层嵌套对端数据完整保留长 key 且不逐层复制，同时当一条 `Part` 同时携带冲突内容字段时，解析器直接拒收并抛出脱敏的 `A2AError(reason="protocol", outcome_unknown=True)`（未在生产流量下实测内存峰值）。',
+      ],
+      evidence: ['a2a-inplace-json-container', 'test-a2a-nested-no-copy'],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
         content:
-          '本轮未在本地安装 `openai-agents-python` 依赖运行 pytest，也未与第三方真实 A2A 服务端做联调互通；结论基于固定提交 `80deee41` 的 `client.py` 与 `test_client.py` 静态核对。',
+          '本轮未在本地安装 `openai-agents-python` 依赖运行 pytest，也未与第三方真实 A2A 服务端联调或实测生产内存峰值；基线 `80deee41` 与演进 `546bd5bd` 均基于各自固定提交源码与单测静态核对。',
       },
     },
   ],
@@ -108,7 +132,7 @@ const teardown: SourceTeardown = {
     assertion:
       '六类写故障均抛 `A2AError(outcome_unknown=True)`，不自动重发 `SendMessage`，清除异常链防泄密，且不关闭外部 `http_client`。',
     result:
-      '本轮未在本地安装 `openai-agents-python` 依赖运行 pytest；结论基于固定提交 `80deee41e4bd6c40b640707853f8197756b584bb` 源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部 3 条引用路径、行号与符号文本。',
+      '本轮未在本地安装 `openai-agents-python` 依赖运行 pytest；结论基于基线 `80deee41` 与演进 `546bd5bd` 源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部 5 条引用路径、行号与符号文本。',
     limit:
       '未运行本地 pytest，未验证真实跨网第三方 A2A 服务端实现及幂等键约定。',
     command:
@@ -137,6 +161,12 @@ except A2AError as err:
       ref: '80deee4',
       url: 'https://github.com/openai/openai-agents-python/commit/80deee41e4bd6c40b640707853f8197756b584bb',
       change: '在可选 A2A 客户端中分离 `send_message`、`continue_task`、`get_task` 与 `cancel_task`，并以 `A2AError.outcome_unknown` 显式标注写操作未知结果。',
+    },
+    {
+      date: '2026.12.17',
+      ref: '546bd5b',
+      url: 'https://github.com/openai/openai-agents-python/commit/546bd5bdd838a10834889ca917113590640efc72',
+      change: '新增 `_parse_json_container()` 原地填充嵌套 Protobuf 容器，消除深层 A2A 回复逐层复制并保持冲突 `Part` 的严格拒绝边界。',
     },
   ],
   engineeringChecklist: [
