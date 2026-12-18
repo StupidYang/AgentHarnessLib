@@ -92,6 +92,22 @@ const teardown: SourceTeardown = {
       lines: [1493, 1520],
       role: '演进（fed8fefe）：验证 `idle_compaction` 需显式开启实验标志，并对照缓存仍热时等待、缓存转冷且摘要就绪时切换以及摘要失败时保前台路径。',
     },
+    {
+      id: 'opencode-goal-prefix-plugin',
+      commitSha: 'c3b515ee8d5552aac1ceac1e017546eb01797493',
+      path: 'packages/core/src/plugin/goal.ts',
+      symbol: 'WAIT_LIMIT',
+      lines: [22, 50],
+      role: '演进（c3b515ee）：Goal 插件独立维护按会话存储的目标状态与 verdict 机（`done`/`continue`/`blocked`/`paused`/`wait`），在压缩重建上下文与暂停/恢复间保持同一目标提示语前缀与持久状态分离。',
+    },
+    {
+      id: 'test-opencode-goal-pause-resume',
+      commitSha: 'c3b515ee8d5552aac1ceac1e017546eb01797493',
+      path: 'packages/core/test/plugin/goal.test.ts',
+      symbol: 'drops a stale',
+      lines: [305, 335],
+      role: '演进（c3b515ee）：对照 Goal 暂停、排队恢复及取消时的持久状态与过时评审结果丢弃，确保压缩重建与暂停恢复不串状态。',
+    },
   ],
   diagramTitle: 'anomalyco/opencode · 护缓存预计算与五级渐进压缩管线（commit d916b9a）',
   diagramCaption:
@@ -184,6 +200,14 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['opencode-idle-compaction-flag', 'test-opencode-idle-compaction'],
     },
+    {
+      heading: '5. 2026.12 演进（c3b515ee）：压缩重建上下文时，同一 Goal 提示前缀能留住吗？',
+      body: [
+        '在提交 `c3b515ee` 中，OpenCode 的 `plugin/goal.ts` 将会话级 Goal 状态独立存于插件命名空间（`PREFIX = "session:"`，子会话与 fork 不继承），并把“发给模型的 Goal 提示前缀”与“持久化的 Goal 运行状态（`paused`/`active` 及轮次计数）”拆开管理。',
+        '压缩重建上下文或用户执行 `/goal pause` 再恢复时，系统保持同一 Goal 提示前缀的稳定性，同时丢弃暂停期间返回或过时的评审 verdict（`goal.test.ts` L305-335）。需要保持口径克制：提示前缀字节保持一致有助于缓存复用，但不等同于上游供应商缓存必然命中（静态核验，未接真实缓存）。',
+      ],
+      evidence: ['opencode-goal-prefix-plugin', 'test-opencode-goal-pause-resume'],
+    },
   ],
   invariants: [
     '后台预计算摘要在触发自动压缩前绝不提前替换当前上下文，保证活跃回合的 Prompt Cache 前缀稳定；缓存剩余寿命不足 `30s` 时不启动预计算。',
@@ -223,6 +247,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/anomalyco/opencode/commit/fed8fefe1394ee2724a5c50df4a4aa962b38e2cb',
       change:
         '【T-06B-E2 演进】明确 `idle_compaction` 需显式实验开关开启，区分缓存仍热保留原前缀、缓存转冷采用预计算摘要与预计算失败回退前台路径（静态核验，未接真实缓存）。',
+    },
+    {
+      date: '2026.12.18',
+      ref: 'c3b515ee',
+      url: 'https://github.com/anomalyco/opencode/commit/c3b515ee8d5552aac1ceac1e017546eb01797493',
+      change:
+        '【T-06B-E3 演进】`plugin/goal.ts` 在压缩重建与 Goal 暂停/恢复期间保持提示前缀与持久 Goal 状态分离并丢弃过时评审结论，不把前缀一致外推为缓存必命中（静态核验，未运行测试）。',
     },
   ],
   engineeringChecklist: [
