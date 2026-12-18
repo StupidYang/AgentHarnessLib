@@ -92,6 +92,22 @@ const teardown: SourceTeardown = {
       lines: [64, 125],
       role: '演进（3a6962a8）：对照已结清未变（跳过读）、待恢复/ETag 不可靠/缓存满与畸形值（继续读），验证扫描减少对象读且不漏补送。',
     },
+    {
+      id: 'agentteams-minio-refresh-ttl',
+      commitSha: '4d74a2bce7669fc3ae25eae8d584053caca7dac6',
+      path: 'agentteams-controller/internal/oss/minio_admin.go',
+      symbol: 'refreshWindow',
+      lines: [46, 108],
+      role: '演进（4d74a2bc）：为常规重刷引入 30 秒不延期的 `refreshWindow` 与配置摘要缓存，仅在成功且配置未变时短期跳过重复管理写，部分失败不入缓存以便立即重试。',
+    },
+    {
+      id: 'test-agentteams-minio-refresh',
+      commitSha: '4d74a2bce7669fc3ae25eae8d584053caca7dac6',
+      path: 'agentteams-controller/internal/oss/minio_admin_refresh_test.go',
+      symbol: 'TestMinIORefreshRetriesPartialPolicyFailure',
+      lines: [14, 135],
+      role: '演进（4d74a2bc）：对照 30 秒内跳过、超窗重刷、策略变更立即刷新及部分失败不缓存立即重试。',
+    },
   ],
   diagramTitle: 'agentscope-ai/AgentTeams · K8s 控制器编排与防脑裂 Runtime Handoff 状态机（commit 74de68f）',
   diagramCaption:
@@ -201,6 +217,13 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['agentteams-notif-etag-cache', 'test-agentteams-notif-cache'],
     },
+    {
+      heading: '6. 2026.12 演进（4d74a2bc）：同一 MinIO 配置短时间重刷，如何省操作又能重试部分失败？',
+      body: [
+        '在高频调谐周期里重复调用 MinIO 管理写操作（`EnsureUser`/策略绑定）会带来不必要的管理面抖动。提交 `4d74a2bc` 在 `minio_admin.go` 中引入 `WithStorageRefresh(ctx)` 与固定 30 秒不延期的 `refreshWindow`：仅当常规重刷携带相同 SHA-256 配置摘要且距上次完整成功不足 30 秒时跳过管理写；超过 30 秒或策略摘要变化立刻重新下发；若某次下发出现部分失败，则绝不记录成功摘要以便下次立即重试（`minio_admin_refresh_test.go` L14-135 静态核验；短期跳过不等同持续检测外部漂移）。',
+      ],
+      evidence: ['agentteams-minio-refresh-ttl', 'test-agentteams-minio-refresh'],
+    },
   ],
   invariants: [
     'Kubernetes 运行时移交在确认旧 Pod 所有容器均由 kubelet 上报确定终止态前，绝不摘除 `agentteams.io/confirm-runtime-stop` Finalizer，且绝不使用强制删除绕过停机观测。',
@@ -268,6 +291,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/agentscope-ai/AgentTeams/commit/3a6962a8fcdba92de51a2e2e3bed435e51f5bcf4',
       change:
         '【T-19-E7 演进】`task_notifications.go` 仅对已核验结清且 ETag 未变的对象跳过二次读取，对有待恢复工作、ETag 不可靠、缓存满及畸形值继续重读（静态核验，未运行 go test）。',
+    },
+    {
+      date: '2026.12.16',
+      ref: '4d74a2bc',
+      url: 'https://github.com/agentscope-ai/AgentTeams/commit/4d74a2bce7669fc3ae25eae8d584053caca7dac6',
+      change:
+        '【T-19-E8 演进】`minio_admin.go` 引入 30 秒不延期 `refreshWindow` 与摘要缓存，常规重刷短期跳过重复管理写，策略变更或部分失败立即重试（静态核验，未运行 go test）。',
     },
   ],
   engineeringChecklist: [
