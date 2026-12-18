@@ -102,6 +102,22 @@ const teardown: SourceTeardown = {
       lines: [170, 200],
       role: '演进（809ed3d5）：对照本地新会话参数按最后出现标志生效，以及 `resume`/`fork`/`review`/`--remote`/`--cloud` 传入子代理开关时直接报错拒绝。',
     },
+    {
+      id: 'codex-reasoning-effort-pin',
+      commitSha: '97e38a422d6c5eb733f07b22487090cb354bcf98',
+      path: 'codex-rs/core/src/session/reasoning_effort.rs',
+      symbol: 'record_reasoning_effort_override',
+      lines: [39, 95],
+      role: '演进（97e38a42）：比较待写档位与历史可信 `ConfigurationUpdate` / 首次请求基线 `reasoning_effort_pin`，当派生线程继承相同推理档位时跳过冗余更新写入。',
+    },
+    {
+      id: 'test-codex-inherited-effort',
+      commitSha: '97e38a422d6c5eb733f07b22487090cb354bcf98',
+      path: 'codex-rs/core/tests/suite/agent_control_tests.rs',
+      symbol: 'override_builder',
+      lines: [695, 730],
+      role: '演进（97e38a42）：对照派生线程继承相同推理档位与显式覆盖不同档位时的配置更新事件与请求体。',
+    },
   ],
   diagramTitle: 'openai/codex · LocalAgentControl 多代理控制面架构（commit ec746e0）',
   diagramCaption:
@@ -199,6 +215,13 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['codex-exec-launch-flags', 'test-codex-exec-launch-flags'],
     },
+    {
+      heading: '6. 2026.12 演进（97e38a42）：派生线程继承相同推理档位，为什么不必再写一条更新？',
+      body: [
+        '在 `codex-rs/core/src/session/reasoning_effort.rs` 的 `record_reasoning_effort_override()`（L39-95）中，为了保护提示词前缀与缓存稳定性，Codex 区分了“继承同一推理档位”与“发生实际档位变更”：先检查继承历史中最近一条可信的 `ResponseItem::ConfigurationUpdate { reasoning }` 以及当前模型基线 `reasoning_effort_pin`；如果派生子线程指定的推理档位与既定基线完全一致（`should_skip == true`），直接跳过写入新的 `ConfigurationUpdate`；只有档位真正变化时才追加配置更新项（`agent_control_tests.rs` 覆写对照测试静态核验，不外推其它派生方式）。',
+      ],
+      evidence: ['codex-reasoning-effort-pin', 'test-codex-inherited-effort'],
+    },
   ],
   invariants: [
     '派生边状态写入严格保序：`PendingSpawn::drop` 必须先等待挂起的 `Open` 边写入完成，才能执行 `Closed` 边更新，杜绝数据库乱序覆盖。',
@@ -250,6 +273,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/openai/codex/commit/809ed3d5e4d4a83158cde1f4383e173df01fb9bd',
       change:
         '【T-03-E3 演进】`ExecLaunchFlags` 限定 `--subagents`/`--no-subagents` 仅适用于新建本地 `codex exec` 会话，在 `resume`/`fork`/`review`/`--remote`/`--cloud` 入口显式报错拒绝（静态核验，未运行 cargo test）。',
+    },
+    {
+      date: '2026.12.17',
+      ref: '97e38a42',
+      url: 'https://github.com/openai/codex/commit/97e38a422d6c5eb733f07b22487090cb354bcf98',
+      change:
+        '【T-03-E4 演进】`record_reasoning_effort_override()` 对照继承历史与 `reasoning_effort_pin`，派生线程继承相同推理档位时不重复写入 `ConfigurationUpdate`，仅在实际档位变化时追加（静态核验，未运行 cargo test）。',
     },
   ],
   engineeringChecklist: [
