@@ -76,6 +76,22 @@ const teardown: SourceTeardown = {
       symbol: 'build_acceptance_criteria_system_note / build_report_contract_section',
       role: '父子代理验收标准与结构化回报契约注入，把可验证验收条款直接下发给子代理',
     },
+    {
+      id: 'todo-reminder-filter',
+      commitSha: '4e1441fe3710c8380d804cb9dddfb5e872f3bd65',
+      path: 'backend/packages/harness/deerflow/agents/middlewares/summarization_middleware.py',
+      symbol: 'is_todo_reminder_message',
+      lines: [922, 928],
+      role: '演进（T-18-E9）：压缩前仅过滤匹配内部提醒判定的 todo reminder，不按消息名一刀切删除调用方同名内容。',
+    },
+    {
+      id: 'test-todo-caller-preserve',
+      commitSha: '4e1441fe3710c8380d804cb9dddfb5e872f3bd65',
+      path: 'backend/tests/test_todo_compaction.py',
+      symbol: 'test_compaction_preserves_caller_text_named_todo_reminder',
+      lines: [176, 238],
+      role: '对照 5 种同名 `todo_reminder` 调用方形态及重复压缩，验证只有内部提醒被丢弃，用户内容作为普通历史保留。',
+    },
   ],
   diagramTitle: 'bytedance/deer-flow · DAG 批调度、抗压缩验收证据与清理栅栏架构（commit 830027f）',
   diagramCaption:
@@ -188,7 +204,27 @@ const teardown: SourceTeardown = {
           '上述 2026.12 演进结论均基于对应固定提交（`79448fc`、`d127ddb7`、`2d7d8f24`、`0e4afd8b`、`d34d8618`、`666e2c8b`、`b528febf`、`1ed1f230`、`0a687a98`、`55a771d6`）的源码与单测静态核验：账本与日报机制仅验证本地归集与展示，不推断服务商账单，上游合入也不等同于已随正式版发布。',
       },
     },
+    {
+      heading: '6. 2026.12 演进（T-18-E9）：同名待办提醒，为什么不能按名字一律从摘要里删掉？',
+      body: [
+        '压缩上下文时，框架注入的旧待办提醒（`name="todo_reminder"`）如果进了摘要，会把已经过时的 `[pending]` 状态固化到后续轮次；因此 `summarization_middleware.py`（commit `4e1441fe`）在切分压缩前用 `is_todo_reminder_message(message)` 剔除内部提醒，而由 `TodoMiddleware` 在下一轮按最新 `state["todos"]` 重建。',
+        '但绝不能简单按 `message.name == "todo_reminder"` 一律丢弃：调用方或外部历史里完全可能出现同名的普通消息。上游单测 `test_compaction_preserves_caller_text_named_todo_reminder` 构造了 5 种同名调用方输入（可见文本、带 `hide_from_ui` 的包装、带 `UNTRUSTED_INPUT_KEY` 的旧格式、`human_input_response` 以及 `hide_from_ui=False`），并在重复压缩中确认它们都作为普通历史保留，只有符合内部标记的提醒（含历史兼容形态）才被丢弃。注意，区分内部提醒与调用方输入属于消息格式归类，不能与输入权限控制混为一谈。',
+      ],
+      evidence: ['todo-reminder-filter', 'test-todo-caller-preserve'],
+    },
   ],
+  verification: {
+    input:
+      '固定提交 `4e1441fe` 的 `test_todo_compaction.py`：对照内部 todo reminder、历史无标记 reminder 与 5 种同名 `todo_reminder` 调用方输入在单次和重复压缩中的表现。',
+    assertion:
+      '内部与历史 todo reminder 不进入待摘要或保留列表；5 种同名调用方消息保持原内容留在保留历史中，且压缩跳过或失败时不改动原 `state`。',
+    result:
+      '本轮未在本地安装 `deerflow` 依赖运行 pytest；T-18-E9 演进结论基于固定提交 `4e1441fe3710c8380d804cb9dddfb5e872f3bd65` 源码与单元测试静态核对，并通过 `npm run check:sources` 在线校验全部引用路径、行号与符号文本。',
+    limit:
+      '未执行本地 pytest，也未验证前端或其他渠道自定义 `additional_kwargs` 形态对 `is_todo_reminder_message` 判定的全部组合。',
+    command:
+      '在 deer-flow/backend 目录安装测试依赖后运行：pytest -q tests/test_todo_compaction.py',
+  },
   invariants: [
     '`bash_executions` 必须按流式 chunk 增量归并，保证子代理内部触发上下文压缩后早期命令执行证据仍完整保留；当 `shell_persistent` 为 `None` 时验收匹配器必须 Fail-Closed。',
     '批任务依赖图必须满足键唯一、无自依赖、无跨批悬空引用且经 `TopologicalSorter.prepare()` 确认无环，否则在调度前直接拒绝。',
@@ -248,6 +284,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/bytedance/deer-flow/pull/9261',
       change:
         '【T-18-E5/E6/E7/E8 演进】跨回合重用工具 ID 时优先按工具名归位最新回合并区分请求路径与历史快照配对差异（#9261）；关停时未启动已领批任务按原 owner 退租保 `attempt`，供应商暂时故障走退避且按 `on_tool_end` 决定是否计次（#9166/#9245/#9022）；主 Agent 问澄清时暂停旧排队输入防抢答，兼容终态退出与未进图失败（#9135）；补充控制台按本地日历日/DST 归日与命名时区 422 回退固定偏移，不把日报口径当计费或 Token 遗失（#9272）。',
+    },
+    {
+      date: '2026.12.17',
+      ref: '4e1441f',
+      url: 'https://github.com/bytedance/deer-flow/commit/4e1441fe3710c8380d804cb9dddfb5e872f3bd65',
+      change:
+        '【T-18-E9 演进】压缩前经 `is_todo_reminder_message` 仅丢弃匹配的内部待办提醒，保留同名调用方消息作为普通历史，避免按名称误删用户输入。',
     },
   ],
   engineeringChecklist: [
