@@ -9,45 +9,59 @@ const teardown: SourceTeardown = {
   commitSha: 'fff36dca998ae802361c737d63c6b19d49884f13',
   analyzedDate: '2026.12',
   sortOrder: 20261217,
-  title: 'Inspect AI 评测结束后导出 ATIF 轨迹和 EEE 记录，逐任务导出到底保留了什么、又丢掉了什么？',
-  subtitle: '拆解 `convert_eval_logs` 的两类外部导出格式：状态准入门槛、目录冲突拦截，以及轨迹投影中的有意识裁剪。',
+  title: 'Inspect AI 逐任务自动导出和事后转换，覆盖的是同一批评测吗？',
+  subtitle: '拆解 `convert_task_log` 自动导出与离线 ATIF 转换的分母差异、失败隔离与子代理轨迹引用边界。',
   difficulty: '进阶',
-  readMinutes: 7,
+  readMinutes: 8,
   oneLiner:
-    '跑完一批包含多轮工具调用、评分器模型和半途取消样本的评测日志后，你执行 `convert_eval_logs(..., to="atif")` 和 `EEEOptions` 导出。两份产物都能通过各自格式校验，但它们各自过滤掉了什么——又为什么“格式合法”不能证明原始轨迹完整？',
+    '同样是导出 ATIF 轨迹：评测结束时的逐任务自动导出（`log_convert`）只接最终写盘的 `success` 日志，且导出失败绝不改写原评测状态；而事后离线 `write_atif` 却能转换仍有可用步骤的 `error`/`cancelled` 终态日志。此外，`as-tool` 与 `handoff` 虽然都会生成 `subagent_trajectories`，但只有前者在父步带显式 `subagent_trajectory_ref`。',
   keyFindings: [
-    '`_convert_to_format()` 统一驱动 ATIF 与 EEE 导出，但准入门槛不同：ATIF 接受 `success`、`error`、`cancelled` 三种终态日志，拒绝 `started`；EEE 仅接受有效且带结果的 `success` 日志。目录模式下遇到不支持状态只记 warning 跳过，单文件模式直接抛 `UnsupportedLogStatus`。',
-    'ATIF 按日志文件主干名（stem）建子目录，每样本每轮写一份 `<uuid>.json`；目录导出前 `_check_atif_dirs()` 先检测同名 stem 冲突，避免不同子目录下的日志互相覆盖。',
-    'ATIF 导出不是原始事件流的无损拷贝：它保留工具调用、工具超时时的截断部分输出、压缩与子代理引用，但刻意剔除评分器模型调用（`origin="scorer"`）、缓存预热调用、失败压缩与未采纳分支。',
+    '自动导出与离线转换的**分母不同**：`convert_task_log()` 只转换 `log.status == "success"` 且已写盘（`log.location` 非空）的最终日志，跳过 `error` 终态日志与中间重试失败日志；而事后离线 `write_atif()` 接受 `success`、`error`、`cancelled` 三种终态，仅拒绝 `started`。',
+    '导出失败与评测运行账本严格解耦：`_convert_target()` 在子任务中执行导出，单个目标抛错或被取消只记 warning，既不修改原 `EvalLog.status`，也不阻断同一任务的其他目标（如 `eee` 失败时 `atif` 仍继续写出）。',
+    '子轨迹引用随编排方式分化：`as-tool` 与 `handoff` 都会把子代理写入 `subagent_trajectories`，但 `as-tool` 在父步结果附带 `subagent_trajectory_ref` 且回填实际返回值，`handoff` 则无显式引用且只留交接提示文本；这些轨迹投影规则仅针对 ATIF，不外推 EEE。',
   ],
   sourceFiles: [
+    {
+      id: 'auto-convert-task',
+      path: 'src/inspect_ai/_eval/log_convert.py',
+      symbol: 'convert_task_log',
+      lines: [79, 99],
+      role: '逐任务自动导出入口：只转换已写盘且 `status == "success"` 的最终日志，其余状态记告警跳过。',
+    },
+    {
+      id: 'auto-convert-target',
+      path: 'src/inspect_ai/_eval/log_convert.py',
+      symbol: '_convert_target',
+      lines: [102, 129],
+      role: '隔离单个导出目标的异常与非运行级取消，记 warning 而不改写原评测结果或阻断其他目标。',
+    },
+    {
+      id: 'test-auto-convert',
+      path: 'tests/log/test_convert_eval.py',
+      symbol: 'test_conversion_error_warns_and_keeps_log',
+      lines: [168, 231],
+      role: '三组对照：终态 error 日志不自动导出、重试任务只导出最终成功日志、单目标导出报错时原日志保持 success 且另一目标仍成功写出。',
+    },
+    {
+      id: 'test-atif-status',
+      path: 'tests/log/test_convert_atif.py',
+      symbol: 'test_atif_converts_status',
+      lines: [1298, 1324],
+      role: '离线 ATIF 状态边界：接受 `success`/`error`/`cancelled`，拒绝 `started`；目录转换跳过不支持状态。',
+    },
+    {
+      id: 'test-atif-subagent-ref',
+      path: 'tests/log/test_convert_atif.py',
+      symbol: 'subagent_trajectory_ref',
+      lines: [542, 568],
+      role: '对照 `as-tool` 与 `handoff`：两者均产出 `subagent_trajectories`，但仅 `as-tool` 在父步结果上附带显式 `subagent_trajectory_ref`。',
+    },
     {
       id: 'convert-format',
       path: 'src/inspect_ai/log/_convert.py',
       symbol: '_convert_to_format',
       lines: [165, 220],
-      role: '统一调度 ATIF 与 EEE 转换：目录模式跳过不支持状态的日志，ATIF 导出前用 `_check_atif_dirs` 拦截同名输出目录冲突。',
-    },
-    {
-      id: 'atif-entry',
-      path: 'src/inspect_ai/log/_formats/atif.py',
-      symbol: 'write_atif',
-      lines: [15, 65],
-      role: '定义 ATIF 逐样本输出路径规则（`<output_dir>/<log_stem>/<uuid>.json`），并在 Windows 本地输出目录上拦截带盘符前缀的文件名。',
-    },
-    {
-      id: 'eee-entry',
-      path: 'src/inspect_ai/log/_formats/eee.py',
-      symbol: 'EEEOptions',
-      lines: [10, 58],
-      role: '定义 EEE 导出选项与输出结构：要求 `success` 且有结果且未作废，输出聚合 `<uuid>.json` 与可选样本行 `<uuid>_samples.jsonl`。',
-    },
-    {
-      id: 'atif-status',
-      path: 'src/inspect_ai/log/_formats/_atif_mapping.py',
-      symbol: '_ATIF_STATUSES',
-      lines: [55, 100],
-      role: '声明 `ATIF-v1.8` 版本与允许转换的日志状态集合（`success` / `error` / `cancelled`）。',
+      role: '离线批量导出调度：单文件遇不支持状态抛 `UnsupportedLogStatus`，目录模式记告警跳过；ATIF 写入前用 `_check_atif_dirs` 拦截同名 stem 冲突。',
     },
     {
       id: 'test-scorer-drop',
@@ -61,109 +75,103 @@ const teardown: SourceTeardown = {
       path: 'tests/log/test_convert_atif.py',
       symbol: 'test_atif_keeps_partial_output_with_a_tool_error',
       lines: [1050, 1080],
-      role: '用 `mockllm/model` 构造工具超时并带 `truncated_output`，验证 ATIF 保留工具调用步骤及其错误/部分输出。',
-    },
-    {
-      id: 'test-dir-collision',
-      path: 'tests/log/test_convert_atif.py',
-      symbol: 'test_atif_directory_conversion_refuses_logs_sharing_a_directory',
-      lines: [1336, 1362],
-      role: '对照目录转换自动跳过 `started` 日志，并在两个子目录存在同名 `a.eval` 时在写入前整体拒绝。',
+      role: '验证工具超时带 `truncated_output` 时，ATIF 保留工具调用步骤及其错误与截断部分输出。',
     },
   ],
-  diagramTitle: '同一份 Inspect 评测日志：ATIF 与 EEE 两条导出路径的裁剪边界',
-  diagramCaption: '两者都是有损投影而非原始 .eval 的字节等价备份；格式校验通过只代表符合目标 schema，不代表保留了全部执行事件。',
-  diagramSvg: `<svg viewBox="0 0 820 254" width="820" height="254" role="img" aria-label="Inspect 评测日志导出 ATIF 与 EEE 的裁剪边界">
-  <rect x="1" y="1" width="818" height="252" rx="14" fill="var(--bg-elevated)" stroke="var(--border)" />
+  diagramTitle: 'Inspect AI 逐任务自动导出 vs 离线 ATIF 转换：分母、失败隔离与子轨迹引用',
+  diagramCaption: '自动导出只取最终成功日志且与评测状态隔离；离线 ATIF 可补采终态失败/取消日志，但轨迹本身仍是裁剪后的投影。',
+  diagramSvg: `<svg viewBox="0 0 820 264" width="820" height="264" role="img" aria-label="Inspect AI 逐任务自动导出与离线 ATIF 转换对照">
+  <rect x="1" y="1" width="818" height="262" rx="14" fill="var(--bg-elevated)" stroke="var(--border)" />
 
-  <rect x="16" y="20" width="188" height="168" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
-  <text x="110" y="48" font-size="13" font-weight="700" text-anchor="middle" fill="var(--accent)">原始 EvalLog</text>
-  <text x="110" y="80" font-size="11.5" text-anchor="middle" fill="var(--text-secondary)">.eval / .json 完整事件树</text>
-  <text x="110" y="106" font-size="11.5" text-anchor="middle" fill="var(--text-secondary)">含工具调用、评分器调用、</text>
-  <text x="110" y="130" font-size="11.5" text-anchor="middle" fill="var(--text-secondary)">缓存预热、分支与压缩</text>
-  <text x="110" y="160" font-size="11.5" font-weight="600" text-anchor="middle" fill="var(--text)">convert_eval_logs()</text>
+  <rect x="16" y="20" width="188" height="178" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+  <text x="110" y="48" font-size="13" font-weight="700" text-anchor="middle" fill="var(--accent)">原始 EvalLog 账本</text>
+  <text x="110" y="78" font-size="11.5" text-anchor="middle" fill="var(--text-secondary)">.eval / .json 完整事件树</text>
+  <text x="110" y="104" font-size="11.5" text-anchor="middle" fill="var(--text-secondary)">状态：started / success</text>
+  <text x="110" y="128" font-size="11.5" text-anchor="middle" fill="var(--text-secondary)">/ error / cancelled</text>
+  <text x="110" y="158" font-size="11.5" font-weight="600" text-anchor="middle" fill="var(--text)">运行状态与导出状态分账</text>
 
   <path d="M208 66h28m-5-5 5 5-5 5" fill="none" stroke="var(--accent)" stroke-width="2" />
-  <path d="M208 148h28m-5-5 5 5-5 5" fill="none" stroke="var(--accent)" stroke-width="2" />
+  <path d="M208 156h28m-5-5 5 5-5 5" fill="none" stroke="var(--accent)" stroke-width="2" />
 
-  <rect x="240" y="20" width="564" height="78" rx="8" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
-  <text x="256" y="44" font-size="12.5" font-weight="700" fill="var(--accent)">ATIF-v1.8（轨迹交换格式） · 允许 success / error / cancelled</text>
-  <text x="256" y="66" font-size="11.5" fill="var(--text)">保留：工具回合、超时截断输出、媒体附件、成功压缩、子代理引用</text>
-  <text x="256" y="86" font-size="11.5" fill="var(--text-secondary)">丢弃：评分器模型调用、缓存预热、失败压缩、未采纳分支；同名 stem 预先报错</text>
+  <rect x="240" y="20" width="564" height="82" rx="8" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+  <text x="256" y="44" font-size="12.5" font-weight="700" fill="var(--accent)">路径 A：逐任务自动导出（convert_task_log）</text>
+  <text x="256" y="66" font-size="11.5" fill="var(--text)">准入：仅最终写盘的 success 日志（重试只导最终版，跳过 error / shard）</text>
+  <text x="256" y="88" font-size="11.5" fill="var(--text-secondary)">隔离：_convert_target 吞掉单目标异常记 warning，原日志保持 success 且不阻断其余目标</text>
 
-  <rect x="240" y="110" width="564" height="78" rx="8" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
-  <text x="256" y="134" font-size="12.5" font-weight="700" fill="var(--accent)">EEE（Every Eval Ever） · 仅限有效且有结果的 success 日志</text>
-  <text x="256" y="156" font-size="11.5" fill="var(--text)">输出：聚合 &lt;uuid&gt;.json + 可选逐样本 &lt;uuid&gt;_samples.jsonl</text>
-  <text x="256" y="176" font-size="11.5" fill="var(--text-secondary)">边界：侧重基准汇总与 provenance，非完整多轮交互事件日志</text>
+  <rect x="240" y="114" width="564" height="84" rx="8" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+  <text x="256" y="138" font-size="12.5" font-weight="700" fill="var(--accent)">路径 B：离线 ATIF 转换（write_atif / convert_eval_logs）</text>
+  <text x="256" y="160" font-size="11.5" fill="var(--text)">准入：success / error / cancelled（拒绝 started；目录模式跳过不支持状态并预检 stem 冲突）</text>
+  <text x="256" y="182" font-size="11.5" fill="var(--text-secondary)">投影：保留工具超时输出；剔除 scorer 调用；as-tool 带 subagent_trajectory_ref，handoff 为 None</text>
 
-  <rect x="16" y="202" width="788" height="36" rx="8" fill="var(--accent-soft)" />
-  <text x="410" y="225" font-size="12.5" font-weight="600" text-anchor="middle" fill="var(--text)">目录批量转换会静默跳过不支持状态的日志（仅记 warning）；审计与排错仍须保留原 .eval 日志。</text>
+  <rect x="16" y="212" width="788" height="36" rx="8" fill="var(--accent-soft)" />
+  <text x="410" y="235" font-size="12.5" font-weight="600" text-anchor="middle" fill="var(--text)">切勿混用两套分母：自动导出目录不含终态失败样本，且导出失败不影响原评测成功账本。</text>
 </svg>`,
   sections: [
     {
-      heading: '全量转换与目录批量转换：为什么同样的坏日志表现不一样',
+      heading: '逐任务自动导出 vs 离线 ATIF：为什么两份目录的样本分母不一致',
       body: [
-        'Inspect AI 的 `convert_eval_logs()` 既能把 `.eval` / `.json` 互转，也能在 `_convert_to_format()` 里直接导出面向轨迹分析的 **ATIF-v1.8**（Agent Trajectory Interchange Format）和面向基准汇总的 **EEE**（Every Eval Ever）。两种外部格式都不会把运行中的 `started` 日志导出去：ATIF 允许 `success`、`error`、`cancelled`，而 EEE 只接受未作废且带结果的 `success` 日志。',
-        '但单文件转换与目录批量转换对失败的处理完全不同：单文件导出遇到 `UnsupportedLogStatus` 会直接抛出异常；目录导出则会捕获 `UnsupportedLogStatus`、记一条 `logger.warning` 后跳过该文件继续转换其余日志。此外，ATIF 按输入日志文件名主干（stem）作为输出子目录名，`_check_atif_dirs()` 会在写入任何文件之前先扫描全目录——只要 `x/a.eval` 和 `y/a.eval` 撞名，整批转换就会提前抛 `ValueError`，确保输出目录不会半写或互相覆盖。',
+        '把一批评测任务交给 Inspect AI 执行并打开 `log_convert=["atif"]` 时，任务结束触发的是 `src/inspect_ai/_eval/log_convert.py` 里的 `convert_task_log()`。它设了一道硬门槛：`if log.status != "success" or not log.location:` 直接记录告警并返回。这意味着终态 `error` 日志不会产生任何自动导出产物（`test_error_log_warns_and_converts_nothing`），而在开启 `task_retry_attempts=1` 时，首次失败的中间日志也不会导出，只有最终重试成功的日志才会落成 ATIF 目录（`test_task_retry_converts_final_log_only`）。',
+        '但如果你事后对同一个 `logs/` 目录调用离线 `write_atif()` 或 `convert_eval_logs(..., to="atif")`，覆盖面马上变大：`test_atif_converts_status` 明确验证离线 ATIF 接受 `success`、`error`、`cancelled` 三种终态日志，只要它们里边有可用步骤就能导出，仅拒绝仍在进行中的 `started` 日志（目录模式下记 warning 跳过并预检同名 stem 冲突）。因此，**自动导出目录天然偏向成功样本，离线 ATIF 才能把终态失败与取消样本一并纳入诊断分母**。',
       ],
-      evidence: ['convert-format', 'atif-entry', 'eee-entry', 'atif-status', 'test-dir-collision'],
+      evidence: ['auto-convert-task', 'test-auto-convert', 'test-atif-status', 'convert-format'],
     },
     {
-      heading: '逐样本导出 ATIF：保留了哪些工具细节，又主动丢掉了哪些事件',
+      heading: '导出失败绝不污染原评测状态：运行账本与导出状态必须分账',
       body: [
-        '在把一条包含工具调用的多轮样本写成 `<output_dir>/<stem>/<uuid>.json` 时，ATIF 映射器重点还原“Agent 自身走过的对话与工具步骤”。例如上游测试 `test_atif_keeps_partial_output_with_a_tool_error` 用 `mockllm/model` 触发 `SandboxTimeoutError("timed out", truncated_output=partial)`，确认工具调用步骤仍然完整落盘，并且保留了超时前已经产出的截断输出。',
-        '但反过来，原始 `.eval` 日志里大量与“评测框架自身”相关的事件会被刻意裁剪掉。`test_atif_scorer_calls_give_no_steps` 直接展示了这一点：同一个样本里既有 `solvers` 生成回答，也有 `scorers` 调用模型打分（`origin="scorer"`），导出后的 ATIF `steps` 只剩系统提示、用户问题和 solver 回答，评分器那次模型调用完全不占步骤。同理，缓存预热调用、失败的上下文压缩和未合并分支都不会进入最终轨迹。',
+        '在真实流水线里，导出目标不可写或某个格式插件抛错很常见。如果把导出异常直接冒泡给调度器，原本跑完的评测会被错记为失败。`convert_task_log()` 把每个导出目标包进 `_convert_target()` 的独立子任务中：普通异常被捕获并记 `logger.warning`，而只发生在导出子任务内部的取消也会被收敛成返回 `False` 并记告警，只有整个评测运行的取消才向上传播。',
+        '`test_conversion_error_warns_and_keeps_log` 直接验证了这种双账本隔离：当 `log_convert=[EEE, "atif"]` 且 `write_eee_async` 抛出 `RuntimeError("conversion failed")` 时，评测返回的 `log.status` 仍然是 `"success"`，警告日志明确指出 `eee` 转换失败，同时同批次的 `"atif"` 导出照常完成。运维侧因此必须分开监控“评测运行状态”和“导出产物完整度”。',
       ],
-      evidence: ['test-tool-partial', 'test-scorer-drop'],
+      evidence: ['auto-convert-target', 'test-auto-convert'],
     },
     {
-      heading: '不要把“导出格式合法”当成“轨迹与评测完整”',
+      heading: 'ATIF 轨迹投影与子代理引用：as-tool 和 handoff 的结构差异（不外推 EEE）',
       body: [
-        '把 ATIF 和 EEE 放在一起对比，转换损失就很清楚：如果你只留 ATIF，你会丢失评分器调用细节、失败压缩尝试以及被目录转换静默跳过的 `started` 日志；如果你只留 EEE，它会直接过滤掉 `error` 和 `cancelled` 评测，且关注的是聚合分数与样本摘要行而非底层事件树。',
-        '因此，ATIF 适合做跨框架的 Agent 轨迹对比与回放，EEE 适合对接外部基准汇总库，但两者都只是原始 `.eval` 日志的有损视图。线上排查评分器异常、压缩失败或半途崩溃样本时，必须回到原始 `.eval` 日志而不是只看导出产物。',
+        '即便拿到了合法的 ATIF JSON，也必须清楚它不是 `.eval` 事件树的无损拷贝：它保留工具超时前的 `truncated_output`（`test_atif_keeps_partial_output_with_a_tool_error`），但会剔除 `scorers` span 内的评分器模型调用（`test_atif_scorer_calls_give_no_steps`）。',
+        '多 Agent 场景下还有一个容易踩坑的细节：`tests/log/test_convert_atif.py` 对照了 `as-tool`（调用 `helper`）与 `handoff`（调用 `transfer_to_helper`）两种子代理编排。两者都会把子代理轨迹写入顶层 `trajectory["subagent_trajectories"]`，但在父代理那一步的 `observation.results` 里，`as-tool` 带有显式 `subagent_trajectory_ref: [{"trajectory_id": ...}]` 且正文是子代理结果 `"3"`；而 `handoff` 的 `subagent_trajectory_ref` 为 `None`，正文只是 `"Successfully transferred to helper."`。如果下游分析脚本只靠 `subagent_trajectory_ref` 关联父子步骤，就会漏掉 `handoff` 链路。以上投影与子轨迹规则仅针对 ATIF 证据，不外推到 EEE 导出格式。',
       ],
-      evidence: ['convert-format', 'eee-entry'],
+      evidence: ['test-atif-subagent-ref', 'test-tool-partial', 'test-scorer-drop'],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
         content:
-          '本轮未在本地安装 `inspect_ai` 测试环境执行 pytest，结论基于对固定提交 `fff36dca` 的 `_convert.py`、`atif.py`、`eee.py`、`_atif_mapping.py` 与 `test_convert_atif.py` 静态核对，未覆盖全部 `_eee_mapping.py` 字段映射细节。',
+          '本轮未在本地安装 `inspect_ai` 运行 pytest，结论基于固定提交 `fff36dca` 的 `_eval/log_convert.py`、`_convert.py`、`test_convert_eval.py` 与 `test_convert_atif.py` 静态核对；EEE 的字段映射与子轨迹表达不在本文外推范围内。',
       },
     },
   ],
   verification: {
     input:
-      '固定提交 `fff36dca` 的 `_convert.py`、`atif.py`、`eee.py` 与 `test_convert_atif.py`：包含工具超时截断输出、评分器模型调用、`started` 状态日志与同名子目录冲突用例。',
+      '固定提交 `fff36dca` 的 `_eval/log_convert.py`、`test_convert_eval.py` 与 `test_convert_atif.py`：包含终态 error 日志、重试后成功日志、单目标导出失败、离线 `success/error/cancelled/started` 状态，以及 `as-tool` vs `handoff` 子轨迹用例。',
     assertion:
-      'ATIF 保留工具调用与超时部分输出，丢弃 `origin="scorer"` 调用；目录模式跳过 `started` 日志并记录告警；同名 stem 在写入前抛 `ValueError`；EEE 仅接受有效 `success` 日志。',
+      '自动导出仅转换最终写盘 `success` 日志且导出报错不改原日志状态、不阻断其他目标；离线 ATIF 接受 `success`/`error`/`cancelled` 并拒绝 `started`；`as-tool` 带 `subagent_trajectory_ref` 而 `handoff` 为 `None`。',
     result:
-      '本轮未在本地安装 `inspect_ai` 依赖运行 pytest；结论基于固定提交 `fff36dca998ae802361c737d63c6b19d49884f13` 源码与测试静态核对，并通过 `npm run check:sources` 在线校验全部 7 条引用路径、行号与符号文本。',
+      '本轮未在本地安装 `inspect_ai` 依赖运行 pytest；结论基于固定提交 `fff36dca998ae802361c737d63c6b19d49884f13` 源码与测试静态核对，并通过 `npm run check:sources` 在线校验全部 8 条引用路径、行号与符号文本。',
     limit:
-      '未运行本地 pytest，也未逐字段核对 `_eee_mapping.py` 与外部对象存储（如 S3）下的 fsspec 路径行为。',
+      '未运行本地 pytest，也未覆盖 EEE 格式的逐字段映射、分片合并后导出以及远程对象存储（S3 等）路径行为。',
     command:
-      '在 inspect_ai 仓库根目录安装开发依赖后运行：pytest -q tests/log/test_convert_atif.py -k "scorer_calls_give_no_steps or keeps_partial_output_with_a_tool_error or directory_conversion"',
+      '在 inspect_ai 仓库根目录安装开发依赖后运行：pytest -q tests/log/test_convert_eval.py tests/log/test_convert_atif.py -k "error_log_warns or retry_converts_final or conversion_error_warns or converts_status or subagent"',
   },
   invariants: [
-    'ATIF 仅转换 `success`、`error`、`cancelled` 三种状态；EEE 仅转换未作废且有结果的 `success` 日志。',
-    'ATIF 目录批量转换前先执行 `_check_atif_dirs()`，若存在同名 stem 冲突则在写出任何文件前抛错中止。',
-    'ATIF 轨迹只投影 Agent 主对话与工具步骤，不把评分器调用（`origin="scorer"`）写成 Agent 步骤。',
-    '目录批量导出遇到 `UnsupportedLogStatus` 时跳过并记录告警，不会静默中断其余合法日志的转换。',
+    '逐任务自动导出（`convert_task_log`）仅转换已写盘且 `status == "success"` 的最终日志，不导出终态失败或中间重试日志。',
+    '单目标导出异常或非运行级取消在 `_convert_target()` 内收敛为 warning，不改写原 `EvalLog.status`，也不阻断同批其他目标。',
+    '离线 ATIF 转换覆盖 `success`、`error`、`cancelled` 三种终态日志并拒绝 `started`；目录模式写入前先拦截同名 stem 冲突。',
+    'ATIF 中 `as-tool` 与 `handoff` 均产出 `subagent_trajectories`，但仅 `as-tool` 在父步结果上提供显式 `subagent_trajectory_ref`。',
   ],
   codeExcerpts: [
     {
-      title: '单文件 vs 目录转换的状态与冲突护栏',
+      title: '自动导出的准入与双账本隔离',
       lang: 'python',
-      code: `if to == "atif":
-    check_no_stem_collision(logs, output_dir)  # 写入前先拦同名目录覆盖
+      code: `async def convert_task_log(log, log_convert):
+    if log.status != "success" or not log.location:
+        logger.warning("skip non-success or unwritten log")
+        return  # 终态 error 与中间失败重试不走自动导出
 
-for log in logs:
-    try:
-        export_one(log, to, output_dir)
-    except UnsupportedLogStatus as ex:
-        if not is_dir:
-            raise  # 单文件明确报错
-        logger.warning("Skipping log: %s", ex)  # 目录批量跳过并留痕`,
-      caption: '本站伪代码，提炼 `_convert_to_format()` 在单文件与目录模式下的差异化收口逻辑。',
+    for target in log_convert.targets:
+        try:
+            await run_in_child_task(target, log.location, log_convert.output_dir)
+        except Exception as ex:
+            logger.warning("export failed for %s: %s", target, ex)
+            # 原 EvalLog.status 保持 success，继续处理下一个 target`,
+      caption: '本站伪代码，提炼 `_eval/log_convert.py` 将评测运行账本与导出目标失败解耦的边界。',
     },
   ],
   evolutionLog: [
@@ -171,13 +179,19 @@ for log in logs:
       date: '2026.12.17',
       ref: 'fff36dc',
       url: 'https://github.com/UKGovernmentBEIS/inspect_ai/commit/fff36dca998ae802361c737d63c6b19d49884f13',
-      change: '在 `convert_eval_logs()` 中统一支持 ATIF-v1.8 与 EEE 导出，明确状态过滤、同名输出目录预检与轨迹事件裁剪规则。',
+      change: '初稿梳理 `convert_eval_logs()` 的 ATIF-v1.8 与 EEE 导出准入与裁剪规则。',
+    },
+    {
+      date: '2026.12.18',
+      ref: 'fff36dc',
+      url: 'https://github.com/UKGovernmentBEIS/inspect_ai/commit/fff36dca998ae802361c737d63c6b19d49884f13',
+      change: '按看板纠偏补齐 `_eval/log_convert.py` 逐任务自动导出与离线 ATIF 的分母差异、导出失败不改原评测状态的双账本隔离，以及 `as-tool` vs `handoff` 的 `subagent_trajectory_ref` 差异，并收回对 EEE 的外推。',
     },
   ],
   engineeringChecklist: [
-    '导出评测轨迹到第三方格式时，把“哪些事件会被丢弃（如评分器、预热、失败压缩）”写进数据字典，避免下游拿导出文件做故障根因分析。',
-    '批量导出目录时，先检查不同子目录下的输入文件是否会映射到同一个输出目录名，冲突就在写盘前直接拒绝。',
-    '统计全量评测覆盖率时，检查导出日志里的 skipped warning，不要把“目录转换退出码为 0”当成“所有日志都已导出”。',
+    '不要拿 `log_convert` 自动导出目录直接算全量失败率——它只包含最终 `success` 日志；排查 `error`/`cancelled` 轨迹请用离线 ATIF 转换或直接读 `.eval`。',
+    '把“评测任务状态”和“导出任务状态”分成两张账本告警，避免导出目录权限或格式报错把成功的评测误判成失败。',
+    '解析多 Agent ATIF 轨迹时，不要假设所有子代理都通过父步 `subagent_trajectory_ref` 关联——`handoff` 场景需从顶层 `subagent_trajectories` 联合定位。',
   ],
   relatedLessonIds: ['evals-and-verification'],
   relatedArticleIds: ['anthropic-demystifying-evals', 'langchain-docs-agent-trace-eval'],
