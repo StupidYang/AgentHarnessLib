@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17",
+  "generatedAt": "2026-12-18",
   "hotMaxDays": 14,
   "staleAfterDays": 90,
   "repos": [
@@ -13,81 +13,54 @@
       "status": "HOT",
       "daysAgo": 1,
       "latest": {
-        "sha": "814f4658",
-        "date": "2026-12-16",
-        "title": "docs: update downloads badge",
-        "url": "https://github.com/1jehuang/jcode/commit/814f46582bcad872fe8f11c034f7c3cb5ed553c8"
+        "sha": "a0237160",
+        "date": "2026-12-17",
+        "title": "Show time remaining until quota resets in the account header",
+        "url": "https://github.com/1jehuang/jcode/commit/a0237160e431d27467bee39472d41560993cc16b"
       },
       "code": {
-        "sha": "d3fbc680",
-        "date": "2026-12-16",
-        "title": "Keep disconnected and fallback hosted turns out of rolling handoff",
-        "url": "https://github.com/1jehuang/jcode/commit/d3fbc6806a7c5b61123fb4d270f1d2bf63405c56",
-        "path": "crates/jcode-serverless/src/gateway/cancellation.rs"
+        "sha": "a0237160",
+        "date": "2026-12-17",
+        "title": "Show time remaining until quota resets in the account header",
+        "url": "https://github.com/1jehuang/jcode/commit/a0237160e431d27467bee39472d41560993cc16b",
+        "path": "crates/jcode-tui/src/tui/ui_header/account_router_inventory.rs"
       },
-      "inspected": 8,
+      "inspected": 7,
       "failed": 0,
       "notable": [
         {
-          "sha": "d3fbc680",
-          "date": "2026-12-16",
-          "title": "Keep disconnected and fallback hosted turns out of rolling handoff",
-          "url": "https://github.com/1jehuang/jcode/commit/d3fbc6806a7c5b61123fb4d270f1d2bf63405c56",
-          "path": "crates/jcode-serverless/src/gateway/cancellation.rs",
-          "testPath": "crates/jcode-app-core/src/serverless_reverse_worker_tests.rs",
-          "match": "title"
-        },
-        {
-          "sha": "6ac9d0e7",
-          "date": "2026-12-16",
-          "title": "Preserve private ownership when concurrent legacy reloads race the global marker",
-          "url": "https://github.com/1jehuang/jcode/commit/6ac9d0e788b12022252b69e05bc4d27661ee7904",
-          "path": "crates/jcode-base/src/mcp/client/shared_stdio.rs",
-          "testPath": null,
-          "match": "path"
-        },
-        {
-          "sha": "5103e0fe",
-          "date": "2026-12-16",
-          "title": "Reuse compatible live stdio MCP helpers across Unix daemons",
-          "url": "https://github.com/1jehuang/jcode/commit/5103e0fed30f60d2395d3674b8a0e69cfcc47e31",
-          "path": "crates/jcode-base/src/mcp/client.rs",
-          "testPath": "crates/jcode-app-core/src/tool/tests/mcp_startup.rs",
-          "match": "path"
-        },
-        {
-          "sha": "05dcb97b",
-          "date": "2026-12-16",
-          "title": "MCP: share cold discovery across daemons and start cached stdio helpers on demand",
-          "url": "https://github.com/1jehuang/jcode/commit/05dcb97bba9acce1596eb378ffb23a6075b4d90d",
-          "path": "crates/jcode-base/src/mcp/discovery.rs",
-          "testPath": "crates/jcode-app-core/src/tool/tests.rs",
-          "match": "path"
-        },
-        {
-          "sha": "f058cdd1",
-          "date": "2026-12-16",
-          "title": "Exit Unix companions when their socket is lost and skip test-session autostart",
-          "url": "https://github.com/1jehuang/jcode/commit/f058cdd1d763d86cc504d14fabde8c90ff8d04b8",
-          "path": "crates/jcode-companion/src/server.rs",
-          "testPath": "crates/jcode-companion/tests/socket_lifetime.rs",
-          "match": "title"
-        },
-        {
-          "sha": "3299dd23",
-          "date": "2026-12-16",
-          "title": "Elect one mobile reconciliation worker per Jcode home",
-          "url": "https://github.com/1jehuang/jcode/commit/3299dd232008b77588f36c77405163240d9be5b4",
+          "sha": "29fff2f8",
+          "date": "2026-12-17",
+          "title": "Refresh active mobile plans independently of transcript acknowledgments",
+          "url": "https://github.com/1jehuang/jcode/commit/29fff2f8f2d008fcaef4c3ab82c35ffef3b198f4",
           "path": "crates/jcode-base/src/mobile_sync.rs",
           "testPath": "crates/jcode-base/src/mobile_sync/background_tests.rs",
           "match": "path"
         },
         {
-          "sha": "48353583",
-          "date": "2026-12-16",
-          "title": "fix: test hibernation notices with optional memory samples (fixes #2619)",
-          "url": "https://github.com/1jehuang/jcode/commit/48353583ca90a180b6ba91db7650e16d9bc2a0d8",
-          "path": "crates/jcode-tui/src/tui/app/idle_hibernation.rs",
+          "sha": "7efb8760",
+          "date": "2026-12-17",
+          "title": "Show the intent first with subtle clarity tints and a compact phase and focus row",
+          "url": "https://github.com/1jehuang/jcode/commit/7efb8760b2f6f9dcc5c01e8cd16a2f947d21791a",
+          "path": "crates/jcode-gpui-components/src/pinned_todo.rs",
+          "testPath": null,
+          "match": "title"
+        },
+        {
+          "sha": "3b977dcb",
+          "date": "2026-12-17",
+          "title": "Report bounded Git commit summaries and mark only session-confirmed Git receipts",
+          "url": "https://github.com/1jehuang/jcode/commit/3b977dcbb27bda26a445c83bc8c0897541562428",
+          "path": "crates/jcode-base/src/mobile_runner_context.rs",
+          "testPath": "crates/jcode-base/src/mobile_runner_git_tests.rs",
+          "match": "path"
+        },
+        {
+          "sha": "65c7688b",
+          "date": "2026-12-17",
+          "title": "Return actionable 409s for legacy worker login rejections and expired routing grants",
+          "url": "https://github.com/1jehuang/jcode/commit/65c7688bde4e62268b8f2f03aac5ef837f861a08",
+          "path": "crates/jcode-serverless/src/gateway/turns.rs",
           "testPath": null,
           "match": "title"
         }
@@ -108,83 +81,83 @@
       "status": "HOT",
       "daysAgo": 0,
       "latest": {
-        "sha": "16dc7ef1",
-        "date": "2026-12-17",
-        "title": "Distinguish delegations and automation prompts from tool results (#68719)",
-        "url": "https://github.com/openai/codex/commit/16dc7ef1e1e334790a685683969d64c4190d66e7"
+        "sha": "dd903e6e",
+        "date": "2026-12-18",
+        "title": "Stage remote plugin bundles and receipts together before activation (#69008)",
+        "url": "https://github.com/openai/codex/commit/dd903e6e6dda366c9d1c2346b0e0e3459146a4e0"
       },
       "code": {
-        "sha": "16dc7ef1",
-        "date": "2026-12-17",
-        "title": "Distinguish delegations and automation prompts from tool results (#68719)",
-        "url": "https://github.com/openai/codex/commit/16dc7ef1e1e334790a685683969d64c4190d66e7",
-        "path": "codex-rs/app-server/src/request_processors/thread_processor.rs"
+        "sha": "dd903e6e",
+        "date": "2026-12-18",
+        "title": "Stage remote plugin bundles and receipts together before activation (#69008)",
+        "url": "https://github.com/openai/codex/commit/dd903e6e6dda366c9d1c2346b0e0e3459146a4e0",
+        "path": "codex-rs/app-server/src/request_processors/plugins.rs"
       },
-      "inspected": 7,
+      "inspected": 8,
       "failed": 0,
       "notable": [
         {
-          "sha": "16dc7ef1",
-          "date": "2026-12-17",
-          "title": "Distinguish delegations and automation prompts from tool results (#68719)",
-          "url": "https://github.com/openai/codex/commit/16dc7ef1e1e334790a685683969d64c4190d66e7",
-          "path": "codex-rs/app-server/src/request_processors/thread_processor.rs",
-          "testPath": "codex-rs/app-server-protocol/src/protocol/live_thread_projection_tests.rs",
+          "sha": "dd903e6e",
+          "date": "2026-12-18",
+          "title": "Stage remote plugin bundles and receipts together before activation (#69008)",
+          "url": "https://github.com/openai/codex/commit/dd903e6e6dda366c9d1c2346b0e0e3459146a4e0",
+          "path": "codex-rs/app-server/src/request_processors/plugins.rs",
+          "testPath": "codex-rs/plugin-materialization/src/remote_bundle_tests.rs",
           "match": "path"
         },
         {
-          "sha": "2461438f",
-          "date": "2026-12-17",
-          "title": "Use `incremental_tools` for regular GCP Responses (#68714)",
-          "url": "https://github.com/openai/codex/commit/2461438f4fc98956b5c06d1a7f0a9270a9e96165",
-          "path": "codex-rs/core/src/session/step_context.rs",
-          "testPath": "codex-rs/core/tests/suite/scenarios_incremental_tools.rs",
-          "match": "path"
-        },
-        {
-          "sha": "f12b2a89",
-          "date": "2026-12-17",
-          "title": "Add opt-in image blob storage for local rollouts (#68704)",
-          "url": "https://github.com/openai/codex/commit/f12b2a89fd3044bae94badbae16c3b1872f661c0",
-          "path": "codex-rs/app-server/src/external_agent_migration/session_importer.rs",
-          "testPath": "codex-rs/app-server/src/request_processors/feedback_rollout_attachment_tests.rs",
-          "match": "path"
-        },
-        {
-          "sha": "5d63f40c",
-          "date": "2026-12-17",
-          "title": "Hide redundant `skills.read` handles in the host skill catalog (#68702)",
-          "url": "https://github.com/openai/codex/commit/5d63f40ccef251bc25901618bdd6e202bd4f6758",
-          "path": "codex-rs/ext/skills/src/prompt_catalog/mod.rs",
-          "testPath": "codex-rs/core/tests/suite/skills_extension.rs",
+          "sha": "193886f0",
+          "date": "2026-12-18",
+          "title": "Deduplicate bundled and hosted `review-agent` skills (#69001)",
+          "url": "https://github.com/openai/codex/commit/193886f04b6f6a845a9c1b952f58e3bd10676310",
+          "path": "codex-rs/ext/skills/src/host_service.rs",
+          "testPath": "codex-rs/ext/skills/src/host_service_tests.rs",
           "match": "title"
         },
         {
-          "sha": "09f5a3ca",
-          "date": "2026-12-16",
-          "title": "Include slow and failed hook timings in logs for the reported thread (#68684)",
-          "url": "https://github.com/openai/codex/commit/09f5a3ca211d8d2b3e2efebb60da0bf8b5bc609e",
-          "path": "codex-rs/feedback/src/lib.rs",
-          "testPath": "codex-rs/app-server/src/request_processors/feedback_log_snapshot_tests.rs",
-          "match": "title"
-        },
-        {
-          "sha": "5e06163e",
-          "date": "2026-12-16",
-          "title": "Honor credential file masking in Linux sandbox profiles (#68680)",
-          "url": "https://github.com/openai/codex/commit/5e06163ef055b9733ecac789497cd31371291489",
-          "path": "codex-rs/core/src/config/mod.rs",
-          "testPath": "codex-rs/cli/tests/sandbox_cloud_config.rs",
+          "sha": "8e8df147",
+          "date": "2026-12-18",
+          "title": "Allow the app server to save generated images in the workspace (#68998)",
+          "url": "https://github.com/openai/codex/commit/8e8df1473edf8e0f519aeb9bbea4176cd552a1b2",
+          "path": "codex-rs/app-server/src/extensions.rs",
+          "testPath": "codex-rs/app-server/tests/suite/v2/imagegen_extension.rs",
           "match": "path"
         },
         {
-          "sha": "8e1f4d33",
-          "date": "2026-12-16",
-          "title": "Report where and why secure Codex credential saves fail (#68677)",
-          "url": "https://github.com/openai/codex/commit/8e1f4d334a17ca609e725066db4340bf8f5e1a31",
-          "path": "codex-rs/keyring-store/src/lib.rs",
-          "testPath": "codex-rs/keyring-store/src/error_display_tests.rs",
-          "match": "title"
+          "sha": "dee711f1",
+          "date": "2026-12-18",
+          "title": "Unify turn input recording and centralize task execution in the worker (#68993)",
+          "url": "https://github.com/openai/codex/commit/dee711f17f094608242ff2501d34829f2d9dfcb8",
+          "path": "codex-rs/core/src/hook_runtime.rs",
+          "testPath": "codex-rs/core/src/session/audio_transcript_capture_tests.rs",
+          "match": "path"
+        },
+        {
+          "sha": "75e1ca9d",
+          "date": "2026-12-17",
+          "title": "Scope shared cost budgets to the root turn for native V2 workers (#68980)",
+          "url": "https://github.com/openai/codex/commit/75e1ca9d8dfe25102fe9cc5f7aa16a5c1f06c9ec",
+          "path": "codex-rs/core/src/session/time_reminder.rs",
+          "testPath": "codex-rs/core/tests/suite/scenarios.rs",
+          "match": "path"
+        },
+        {
+          "sha": "cdb60f4a",
+          "date": "2026-12-17",
+          "title": "Centralize Windows sandbox filesystem override resolution (#68975)",
+          "url": "https://github.com/openai/codex/commit/cdb60f4af9242f450ec9fc51fba63b89ffbf6a5c",
+          "path": "codex-rs/core/src/exec.rs",
+          "testPath": "codex-rs/core/src/exec_tests.rs",
+          "match": "path"
+        },
+        {
+          "sha": "fb14bc4c",
+          "date": "2026-12-17",
+          "title": "Show live progress for MCP tool calls backed by tasks (#68972)",
+          "url": "https://github.com/openai/codex/commit/fb14bc4c0c2b1efced20db43222b42a312b6ad16",
+          "path": "codex-rs/app-server/src/bespoke_event_handling.rs",
+          "testPath": "codex-rs/app-server-client/src/tests/progress_tests.rs",
+          "match": "path"
         }
       ],
       "aliases": []
@@ -202,76 +175,21 @@
       "status": "HOT",
       "daysAgo": 0,
       "latest": {
-        "sha": "d7c87be0",
-        "date": "2026-12-17",
-        "title": "fix(desktop): guard files UTF-8 links, worker unwinds, find queue, and server switches (#71906)",
-        "url": "https://github.com/anomalyco/opencode/commit/d7c87be09e26af02f83e8cffbf22f4af6c293926"
+        "sha": "dbcbf8dc",
+        "date": "2026-12-18",
+        "title": "chore(desktop): bump rune pin to d8d0236464 (#72510)",
+        "url": "https://github.com/anomalyco/opencode/commit/dbcbf8dc3685fcb5c103ab367da84260dc7ec8d3"
       },
       "code": {
-        "sha": "d7c87be0",
-        "date": "2026-12-17",
-        "title": "fix(desktop): guard files UTF-8 links, worker unwinds, find queue, and server switches (#71906)",
-        "url": "https://github.com/anomalyco/opencode/commit/d7c87be09e26af02f83e8cffbf22f4af6c293926",
-        "path": "packages/desktop/apps/desktop/src/dialogs/connect.rs"
+        "sha": "2cc95f5e",
+        "date": "2026-12-18",
+        "title": "feat(desktop): List options' Show on row and Actions toggles keep the menu open",
+        "url": "https://github.com/anomalyco/opencode/commit/2cc95f5e4ccae2ab847212e2f59cfbc31df0b41d",
+        "path": "packages/desktop/apps/desktop/src/shell/navigation/customize.rs"
       },
-      "inspected": 7,
+      "inspected": 6,
       "failed": 0,
-      "notable": [
-        {
-          "sha": "d7c87be0",
-          "date": "2026-12-17",
-          "title": "fix(desktop): guard files UTF-8 links, worker unwinds, find queue, and server switches (#71906)",
-          "url": "https://github.com/anomalyco/opencode/commit/d7c87be09e26af02f83e8cffbf22f4af6c293926",
-          "path": "packages/desktop/apps/desktop/src/dialogs/connect.rs",
-          "testPath": null,
-          "match": "title"
-        },
-        {
-          "sha": "8a74d2a1",
-          "date": "2026-12-17",
-          "title": "fix(desktop,notifications): server-scope toast IDs/actions and pace retries (#71905)",
-          "url": "https://github.com/anomalyco/opencode/commit/8a74d2a1090c5b2f724d85c48dbc7d94ec2eb80f",
-          "path": "packages/desktop/apps/desktop/src/dialogs/connect.rs",
-          "testPath": null,
-          "match": "title"
-        },
-        {
-          "sha": "1a1372e0",
-          "date": "2026-12-17",
-          "title": "fix(desktop,subagents): server-scope shells, followers, activity, and wire replies (#71915)",
-          "url": "https://github.com/anomalyco/opencode/commit/1a1372e02e70f341d286e8c166714d11bfb2e9c2",
-          "path": "packages/desktop/apps/desktop/src/session/timeline/subagents.rs",
-          "testPath": null,
-          "match": "title"
-        },
-        {
-          "sha": "7a5ed55e",
-          "date": "2026-12-17",
-          "title": "fix(desktop): scope fulltext search, agent rows, and todos per server (#71916)",
-          "url": "https://github.com/anomalyco/opencode/commit/7a5ed55e4f803fa4d4709f5d428f0922f0893e07",
-          "path": "packages/desktop/apps/desktop/src/session/timeline/agent_rows/mod.rs",
-          "testPath": null,
-          "match": "title"
-        },
-        {
-          "sha": "b517ef2a",
-          "date": "2026-12-16",
-          "title": "fix(desktop,review): fetch session-local expanded text, guard cross-server reads, and preserve view state (#71854)",
-          "url": "https://github.com/anomalyco/opencode/commit/b517ef2ac3d0bc3f949ad34e8435635f75473bc3",
-          "path": "packages/desktop/apps/desktop/src/plugin_host/native/diff/ui_view.rs",
-          "testPath": null,
-          "match": "title"
-        },
-        {
-          "sha": "d9b8a6ea",
-          "date": "2026-12-16",
-          "title": "fix(desktop,switcher): scope archived-session restore and row marks per server (#71894)",
-          "url": "https://github.com/anomalyco/opencode/commit/d9b8a6ea73f1c777ae5cf779ffd0f0c3226279d5",
-          "path": "packages/desktop/apps/desktop/src/session/inbox/moves.rs",
-          "testPath": null,
-          "match": "title"
-        }
-      ],
+      "notable": [],
       "aliases": []
     },
     {
@@ -286,38 +204,56 @@
       "status": "HOT",
       "daysAgo": 1,
       "latest": {
-        "sha": "d87fa15e",
-        "date": "2026-12-16",
-        "title": "chore(release): sync release/dsh-0.3.0 0.3.0-rc.3 to master (#10654)",
-        "url": "https://github.com/deepseek-ai/deepseek-harness/commit/d87fa15ef2c744cab21b4684eb7bd3d882c36a39"
+        "sha": "9e7a0955",
+        "date": "2026-12-17",
+        "title": "chore(release): sync release/dsh-0.3.0 0.3.0-rc.4 to master (#10732)",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/commit/9e7a0955611d0ce6ad198b8b750cbb90ee1d120b"
       },
       "code": {
-        "sha": "d87fa15e",
-        "date": "2026-12-16",
-        "title": "chore(release): sync release/dsh-0.3.0 0.3.0-rc.3 to master (#10654)",
-        "url": "https://github.com/deepseek-ai/deepseek-harness/commit/d87fa15ef2c744cab21b4684eb7bd3d882c36a39",
-        "path": "packages/computer-use/app-cast/native/macos/CaptureSession.swift"
+        "sha": "9e7a0955",
+        "date": "2026-12-17",
+        "title": "chore(release): sync release/dsh-0.3.0 0.3.0-rc.4 to master (#10732)",
+        "url": "https://github.com/deepseek-ai/deepseek-harness/commit/9e7a0955611d0ce6ad198b8b750cbb90ee1d120b",
+        "path": "packages/client/ui-tool/src/client/tool/models/terminal-card-model.ts"
       },
-      "inspected": 6,
+      "inspected": 7,
       "failed": 0,
       "notable": [
         {
-          "sha": "e5327f90",
-          "date": "2026-12-16",
-          "title": "feat(context): 让编码助手在多步工具任务中简短汇报进展 (#10100)",
-          "url": "https://github.com/deepseek-ai/deepseek-harness/commit/e5327f90c57fbe20f024761d3cceabab3a7ef943",
-          "path": "packages/core/system-prompt/src/index.ts",
-          "testPath": "apps/cli/tests/web-agent-presets.e2e.ts",
-          "match": "path"
+          "sha": "8cc60049",
+          "date": "2026-12-17",
+          "title": "feat(connectors): 支持从 Antigravity 导入 MCP 服务器，来源切换改为滑块 (#10634)",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/commit/8cc60049e7ebf869d5ff8c4ff8a825303b1ba64f",
+          "path": "packages/experimental/client-ui-connectors/src/client/ImportServersDialog.tsx",
+          "testPath": "apps/web/tests/connectors-import.e2e.ts",
+          "match": "title"
         },
         {
-          "sha": "4ed4fe5b",
-          "date": "2026-12-16",
-          "title": "feat(context): share brief progress during multi-step tool work",
-          "url": "https://github.com/deepseek-ai/deepseek-harness/commit/4ed4fe5b487a51dd168529f8b611c230fffb59af",
-          "path": "packages/core/system-prompt/src/index.ts",
-          "testPath": "apps/cli/tests/web-agent-presets.e2e.ts",
-          "match": "path"
+          "sha": "cb43482f",
+          "date": "2026-12-17",
+          "title": "feat(worktree): refuse an execution host only while a Session is in a worktree (#10680)",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/commit/cb43482fcb45a8d9c48127efb8ba86f727ab19d1",
+          "path": "packages/experimental/client-ui-exec-host/src/index.ts",
+          "testPath": "packages/experimental/client-ui-exec-host/tests/host.spec.ts",
+          "match": "title"
+        },
+        {
+          "sha": "7ce6b48f",
+          "date": "2026-12-17",
+          "title": "feat(web): 开启智能体团队协作时在模型按钮上显示 Team (#10668)",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/commit/7ce6b48f36cbfa4aa431584614d6fd2901072881",
+          "path": "packages/client/ui-agent-team/src/client/TeamModelIcon.tsx",
+          "testPath": "apps/web/tests/default-model.e2e.ts",
+          "match": "title"
+        },
+        {
+          "sha": "4e1705ed",
+          "date": "2026-12-17",
+          "title": "feat(worktree): refuse an execution host only while a Session is in a worktree",
+          "url": "https://github.com/deepseek-ai/deepseek-harness/commit/4e1705ed10eeca2a6280958d514bab2017131415",
+          "path": "packages/experimental/client-ui-exec-host/src/index.ts",
+          "testPath": "packages/experimental/client-ui-exec-host/tests/host.spec.ts",
+          "match": "title"
         }
       ],
       "aliases": []
@@ -334,21 +270,48 @@
       "status": "HOT",
       "daysAgo": 1,
       "latest": {
-        "sha": "34a994f4",
-        "date": "2026-12-16",
-        "title": "fix(core,cli): add directory content signatures and filter CLI-managed files during extension copy (#30864)",
-        "url": "https://github.com/google-gemini/gemini-cli/commit/34a994f4e4b4017ff3682df2a6da949073b3cbea"
+        "sha": "d2cc59ad",
+        "date": "2026-12-17",
+        "title": "fix(cli): handle registry ports when deriving sandbox container names (#30909)",
+        "url": "https://github.com/google-gemini/gemini-cli/commit/d2cc59adf56107c77deb2bf633a1d4e4886e954a"
       },
       "code": {
-        "sha": "34a994f4",
-        "date": "2026-12-16",
-        "title": "fix(core,cli): add directory content signatures and filter CLI-managed files during extension copy (#30864)",
-        "url": "https://github.com/google-gemini/gemini-cli/commit/34a994f4e4b4017ff3682df2a6da949073b3cbea",
-        "path": "packages/cli/src/config/extension-manager.ts"
+        "sha": "d2cc59ad",
+        "date": "2026-12-17",
+        "title": "fix(cli): handle registry ports when deriving sandbox container names (#30909)",
+        "url": "https://github.com/google-gemini/gemini-cli/commit/d2cc59adf56107c77deb2bf633a1d4e4886e954a",
+        "path": "packages/cli/src/utils/sandboxUtils.ts"
       },
       "inspected": 7,
       "failed": 0,
       "notable": [
+        {
+          "sha": "d2cc59ad",
+          "date": "2026-12-17",
+          "title": "fix(cli): handle registry ports when deriving sandbox container names (#30909)",
+          "url": "https://github.com/google-gemini/gemini-cli/commit/d2cc59adf56107c77deb2bf633a1d4e4886e954a",
+          "path": "packages/cli/src/utils/sandboxUtils.ts",
+          "testPath": "packages/cli/src/utils/sandbox.test.ts",
+          "match": "title"
+        },
+        {
+          "sha": "25d44b76",
+          "date": "2026-12-17",
+          "title": "fix(core): honor settings.json overrides for Browser Agent (#30894)",
+          "url": "https://github.com/google-gemini/gemini-cli/commit/25d44b76576fee9bed782102ef03e4c84a9ab29d",
+          "path": "packages/core/src/agents/browser/browserAgentFactory.ts",
+          "testPath": "packages/core/src/agents/browser/browserAgentFactory.test.ts",
+          "match": "title"
+        },
+        {
+          "sha": "81145bcc",
+          "date": "2026-12-17",
+          "title": "fix(core): fail fast on MCP discovery error and separate discovery timeout (#30835)",
+          "url": "https://github.com/google-gemini/gemini-cli/commit/81145bcc7a6daa5eb0d9eae4a618356f3030b290",
+          "path": "packages/core/src/tools/mcp-client-manager.ts",
+          "testPath": "integration-tests/parallel-tools.test.ts",
+          "match": "path"
+        },
         {
           "sha": "5285d2ac",
           "date": "2026-12-16",
@@ -375,24 +338,6 @@
           "path": "packages/core/src/agents/agentLoader.ts",
           "testPath": "packages/core/src/agents/agentLoader.test.ts",
           "match": "title"
-        },
-        {
-          "sha": "ebb86db2",
-          "date": "2026-12-11",
-          "title": "fix(core): stop InvalidStream and hook-terminated turns from falling through to checkNextSpeaker (#30731)",
-          "url": "https://github.com/google-gemini/gemini-cli/commit/ebb86db25f007b9fc0d6fa60df62aec0ce1044ab",
-          "path": "packages/core/src/core/client.ts",
-          "testPath": "packages/core/src/core/client.test.ts",
-          "match": "path"
-        },
-        {
-          "sha": "ca19a375",
-          "date": "2026-12-09",
-          "title": "fix(cli): warn on unsupported SessionStart compact matcher in migrate (#30713)",
-          "url": "https://github.com/google-gemini/gemini-cli/commit/ca19a375d7845cd426b342c58cfb065783b401c3",
-          "path": "packages/cli/src/commands/hooks/migrate.ts",
-          "testPath": "packages/cli/src/commands/hooks/migrate.test.ts",
-          "match": "title"
         }
       ],
       "aliases": []
@@ -407,64 +352,55 @@
       "status": "HOT",
       "daysAgo": 0,
       "latest": {
-        "sha": "af8fde8e",
-        "date": "2026-12-17",
-        "title": "docs(p4): the Pin passages of the rail's docs",
-        "url": "https://github.com/earendil-works/pi/commit/af8fde8ed7ddec2e0fcff2a1c05ea7f9f187d207"
+        "sha": "07896219",
+        "date": "2026-12-18",
+        "title": "fix(p4): only a subagent's spawn shows a result row; the other actions name it in the run's line",
+        "url": "https://github.com/earendil-works/pi/commit/07896219ebe79984a3f9ffeb6d02418b5246d6b5"
       },
       "code": {
-        "sha": "b09d978d",
-        "date": "2026-12-17",
-        "title": "fix(p4): show a file chip's full path in its tooltip",
-        "url": "https://github.com/earendil-works/pi/commit/b09d978d6a514af9bce7c1d85fa382035920bfc7",
-        "path": "apps/p4/plugins/files/file-chip.tsx"
+        "sha": "07896219",
+        "date": "2026-12-18",
+        "title": "fix(p4): only a subagent's spawn shows a result row; the other actions name it in the run's line",
+        "url": "https://github.com/earendil-works/pi/commit/07896219ebe79984a3f9ffeb6d02418b5246d6b5",
+        "path": "apps/p4/plugins/subagents/card.tsx"
       },
-      "inspected": 8,
+      "inspected": 7,
       "failed": 0,
       "notable": [
         {
-          "sha": "0bffa9fe",
-          "date": "2026-12-17",
-          "title": "feat(p4): Pin session and Unpin session in ⌘K",
-          "url": "https://github.com/earendil-works/pi/commit/0bffa9fef41fe44125c69bd1060f2aa11d83649b",
-          "path": "apps/p4/plugins/coding/coding-app.tsx",
-          "testPath": "apps/p4/plugins/coding/test/commands.stand-ins.test.tsx",
+          "sha": "07896219",
+          "date": "2026-12-18",
+          "title": "fix(p4): only a subagent's spawn shows a result row; the other actions name it in the run's line",
+          "url": "https://github.com/earendil-works/pi/commit/07896219ebe79984a3f9ffeb6d02418b5246d6b5",
+          "path": "apps/p4/plugins/subagents/card.tsx",
+          "testPath": "apps/p4/plugins/subagents/test/page.stand-ins.test.tsx",
           "match": "title"
         },
         {
-          "sha": "0309247c",
-          "date": "2026-12-17",
-          "title": "fix(p4): capitalize \"New Thing…\" to match New Session and New Project",
-          "url": "https://github.com/earendil-works/pi/commit/0309247cb7d84551da6c1f3a28a278c42484fdba",
-          "path": "apps/p4/plugins/coding/messages.ts",
-          "testPath": "apps/p4/plugins/coding/test/rail-view.stand-ins.test.tsx",
+          "sha": "f1a1f4e4",
+          "date": "2026-12-18",
+          "title": "fix(p4): review__comment takes no side: an agent's comment is on the file as it is now, as the tool always placed it",
+          "url": "https://github.com/earendil-works/pi/commit/f1a1f4e4506385113c5d5b2ff13fe45408a07910",
+          "path": "apps/p4/plugins/vcs/tools.ts",
+          "testPath": null,
           "match": "title"
         },
         {
-          "sha": "1430b09d",
-          "date": "2026-12-17",
-          "title": "fix(p4): Pin's report of the sessions Pinned shows keeps its identity in the hook; its tests wait for every holder and check visibility",
-          "url": "https://github.com/earendil-works/pi/commit/1430b09de20af7c480de1e7806979af54ebd8778",
-          "path": "apps/p4/plugins/coding/rail-data.tsx",
-          "testPath": "apps/p4/plugins/coding/test/rail-view.test.ts",
+          "sha": "9f191f94",
+          "date": "2026-12-18",
+          "title": "fix(pi-roam): show the handoff marker without the model’s note",
+          "url": "https://github.com/earendil-works/pi/commit/9f191f94fb96ff051744f1c3719da6aba7fb9276",
+          "path": "apps/p4/plugins/context/handoff-card.ts",
+          "testPath": "apps/p4/plugins/context/test/handoff-card.test.ts",
           "match": "title"
         },
         {
-          "sha": "1747f9ce",
-          "date": "2026-12-16",
-          "title": "feat(p4): search session titles and messages from the Coding toolbar (ERNDL-1634)",
-          "url": "https://github.com/earendil-works/pi/commit/1747f9ce9ccc17da104558fbfe862057e7971531",
-          "path": "apps/p4/plugins/coding/app-frame.tsx",
-          "testPath": "apps/p4/plugins/coding/test/rail-search.stand-ins.test.tsx",
-          "match": "title"
-        },
-        {
-          "sha": "074a1b66",
-          "date": "2026-12-16",
-          "title": "feat(p4): Pin a session; pinned sessions in a Pinned section on top, not repeated in their place (ERNDL-1449)",
-          "url": "https://github.com/earendil-works/pi/commit/074a1b6686a5968fdf79ee656630e7af4af3b738",
-          "path": "apps/p4/plugins/coding/app-frame.tsx",
-          "testPath": "apps/p4/plugins/coding/fixtures/rail.ts",
+          "sha": "f2fd9fe4",
+          "date": "2026-12-18",
+          "title": "fix(tui): simplify fuzzy alignment retries into one anchored pass",
+          "url": "https://github.com/earendil-works/pi/commit/f2fd9fe4f850b35e6ff15cab2929ba7dcdf03858",
+          "path": "packages/tui/src/fuzzy.ts",
+          "testPath": null,
           "match": "title"
         }
       ],
@@ -484,37 +420,37 @@
       "status": "HOT",
       "daysAgo": 1,
       "latest": {
-        "sha": "b745f526",
-        "date": "2026-12-16",
-        "title": "perf(locomo): 复用 VikingBot 答题进程，每题独立创建会话 (#9455)",
-        "url": "https://github.com/volcengine/OpenViking/commit/b745f52686c0ca90b1fd81b7d30342148ae9b8c6"
+        "sha": "81c17f25",
+        "date": "2026-12-17",
+        "title": "feat(ovpack): add asynchronous full restore (#9464)",
+        "url": "https://github.com/volcengine/OpenViking/commit/81c17f25e689909692be3f5ee38890011acf2b72"
       },
       "code": {
-        "sha": "b745f526",
-        "date": "2026-12-16",
-        "title": "perf(locomo): 复用 VikingBot 答题进程，每题独立创建会话 (#9455)",
-        "url": "https://github.com/volcengine/OpenViking/commit/b745f52686c0ca90b1fd81b7d30342148ae9b8c6",
-        "path": "bot/vikingbot/channels/single_turn.py"
+        "sha": "81c17f25",
+        "date": "2026-12-17",
+        "title": "feat(ovpack): add asynchronous full restore (#9464)",
+        "url": "https://github.com/volcengine/OpenViking/commit/81c17f25e689909692be3f5ee38890011acf2b72",
+        "path": "openviking/server/app.py"
       },
-      "inspected": 8,
+      "inspected": 6,
       "failed": 0,
       "notable": [
         {
-          "sha": "116b6c51",
-          "date": "2026-12-16",
-          "title": "refactor(ttl)!: remove directory TTL feature (#9473)",
-          "url": "https://github.com/volcengine/OpenViking/commit/116b6c518d52373a1212bbd0a5fec7c5f236c831",
-          "path": "openviking/config/account_config.py",
-          "testPath": "openviking/ttl/tests/__init__.py",
+          "sha": "81c17f25",
+          "date": "2026-12-17",
+          "title": "feat(ovpack): add asynchronous full restore (#9464)",
+          "url": "https://github.com/volcengine/OpenViking/commit/81c17f25e689909692be3f5ee38890011acf2b72",
+          "path": "openviking/server/app.py",
+          "testPath": "crates/ov_cli/src/cli/tests/parsing.rs",
           "match": "path"
         },
         {
-          "sha": "15463a42",
-          "date": "2026-12-16",
-          "title": "feat(pgvector): add split-field connection mode (#7927)",
-          "url": "https://github.com/volcengine/OpenViking/commit/15463a4271d065787a19e328cbcbb220819bb0bb",
-          "path": "openviking/storage/vectordb_adapters/pgvector_adapter.py",
-          "testPath": "tests/misc/test_config_validation.py",
+          "sha": "8e7f05fa",
+          "date": "2026-12-17",
+          "title": "refactor(task): split store backends and clean legacy config (#9517)",
+          "url": "https://github.com/volcengine/OpenViking/commit/8e7f05fa57a6fbc9020e4d8e9b5739aab1df9524",
+          "path": "openviking/server/routers/tasks.py",
+          "testPath": "tests/agfs/test_handoff_requeue_enqueue_failure.py",
           "match": "path"
         },
         {
@@ -525,42 +461,6 @@
           "path": "bot/vikingbot/agent/remote_skills.py",
           "testPath": "bot/tests/test_compile_markdown.py",
           "match": "title"
-        },
-        {
-          "sha": "ebbc44a2",
-          "date": "2026-12-16",
-          "title": "feat(mcp)!: 精简开源工具，用 rm 替换 forget，新增 mv 并补齐 Compile CLI (#9399)",
-          "url": "https://github.com/volcengine/OpenViking/commit/ebbc44a284dac3fba8c77e34750b41a879b12bc9",
-          "path": "openviking/server/app.py",
-          "testPath": "crates/ov_cli/src/cli/tests/preprocess.rs",
-          "match": "path"
-        },
-        {
-          "sha": "85bb4c0c",
-          "date": "2026-12-15",
-          "title": "feat(retrieve): support system-level context_quotas.json for context search (#9349)",
-          "url": "https://github.com/volcengine/OpenViking/commit/85bb4c0cd796a905156225f1028041ab93692027",
-          "path": "openviking/core/namespace_constants.py",
-          "testPath": "tests/retrieve/test_context_assembler_pipeline.py",
-          "match": "path"
-        },
-        {
-          "sha": "2c81ac11",
-          "date": "2026-12-15",
-          "title": "fix(retrieval): keep resources named profile.md in assembled context (#9377)",
-          "url": "https://github.com/volcengine/OpenViking/commit/2c81ac11b7d6e4650993c2f7291a5c407c0c1f78",
-          "path": "openviking/retrieve/context_assembler/gather.py",
-          "testPath": "tests/retrieve/test_context_assembler_pipeline.py",
-          "match": "path"
-        },
-        {
-          "sha": "a394350e",
-          "date": "2026-12-15",
-          "title": "fix(mcp): describe the list root URI without quotes (#9370)",
-          "url": "https://github.com/volcengine/OpenViking/commit/a394350eeec737a23839fe4288710bad12a691ef",
-          "path": "openviking/server/mcp_endpoint.py",
-          "testPath": null,
-          "match": "path"
         }
       ],
       "aliases": []
@@ -574,7 +474,7 @@
         "retrieval"
       ],
       "status": "HOT",
-      "daysAgo": 6,
+      "daysAgo": 7,
       "latest": {
         "sha": "8dd01fed",
         "date": "2026-12-11",
@@ -639,12 +539,12 @@
         "retrieval"
       ],
       "status": "WATCH",
-      "daysAgo": 16,
+      "daysAgo": 17,
       "latest": {
-        "sha": "7a8efd5b",
-        "date": "2026-12-15",
-        "title": "@saad1mtiaz has signed the CLA in getzep/graphiti#2335",
-        "url": "https://github.com/getzep/graphiti/commit/7a8efd5b27a24be9f9e9201568b7d3a09a67a6bf"
+        "sha": "946db6bd",
+        "date": "2026-12-17",
+        "title": "chore: set graphiti-core version to 1.0.1 for the stable release (#2350)",
+        "url": "https://github.com/getzep/graphiti/commit/946db6bd543ae45aa657bf855afd8d8a64ef1e16"
       },
       "code": {
         "sha": "7d483277",
@@ -676,7 +576,7 @@
         "memory"
       ],
       "status": "HOT",
-      "daysAgo": 1,
+      "daysAgo": 2,
       "latest": {
         "sha": "01e71093",
         "date": "2026-12-16",
@@ -732,7 +632,7 @@
         "memory"
       ],
       "status": "WATCH",
-      "daysAgo": 63,
+      "daysAgo": 64,
       "latest": {
         "sha": "fb93eb8d",
         "date": "2026-10-15",
@@ -817,46 +717,64 @@
       "status": "HOT",
       "daysAgo": 0,
       "latest": {
-        "sha": "9a919712",
-        "date": "2026-12-17",
-        "title": "fix(ssl): omit provider URLs from the disabled TLS warning (#171392)",
-        "url": "https://github.com/NousResearch/hermes-agent/commit/9a919712bf7f4a4c777aa1e1eb29e2adc7811dba"
+        "sha": "022d0b2b",
+        "date": "2026-12-18",
+        "title": "fix(terminal): honor SSH file sync and environment passthrough settings (#172209)",
+        "url": "https://github.com/NousResearch/hermes-agent/commit/022d0b2bea4caa03dc96e691e35f4fe92f601fb3"
       },
       "code": {
-        "sha": "9a919712",
-        "date": "2026-12-17",
-        "title": "fix(ssl): omit provider URLs from the disabled TLS warning (#171392)",
-        "url": "https://github.com/NousResearch/hermes-agent/commit/9a919712bf7f4a4c777aa1e1eb29e2adc7811dba",
-        "path": "agent/ssl_verify.py"
+        "sha": "022d0b2b",
+        "date": "2026-12-18",
+        "title": "fix(terminal): honor SSH file sync and environment passthrough settings (#172209)",
+        "url": "https://github.com/NousResearch/hermes-agent/commit/022d0b2bea4caa03dc96e691e35f4fe92f601fb3",
+        "path": "hermes_cli/config_defaults.py"
       },
-      "inspected": 5,
+      "inspected": 8,
       "failed": 0,
       "notable": [
         {
-          "sha": "9a919712",
-          "date": "2026-12-17",
-          "title": "fix(ssl): omit provider URLs from the disabled TLS warning (#171392)",
-          "url": "https://github.com/NousResearch/hermes-agent/commit/9a919712bf7f4a4c777aa1e1eb29e2adc7811dba",
-          "path": "agent/ssl_verify.py",
-          "testPath": "tests/agent/test_ssl_verify.py",
+          "sha": "20f8b15d",
+          "date": "2026-12-18",
+          "title": "fix(agent): keep the configured provider key when restoring the primary route (#171969)",
+          "url": "https://github.com/NousResearch/hermes-agent/commit/20f8b15da1e2b5b1ed5d121d9988d9d589867c37",
+          "path": "agent/custom_entry_pool.py",
+          "testPath": "tests/agent/test_restore_primary_entry_owned_route.py",
           "match": "path"
         },
         {
-          "sha": "2304f537",
-          "date": "2026-12-17",
-          "title": "fix(desktop): use a fixed format for agent descriptor warnings (#171394)",
-          "url": "https://github.com/NousResearch/hermes-agent/commit/2304f53719e912da3346e6bf9aac0597cc0a1e2e",
-          "path": "apps/desktop/src/store/profile.ts",
-          "testPath": "apps/desktop/src/store/profile-agent-activation.test.ts",
+          "sha": "9c870fe7",
+          "date": "2026-12-18",
+          "title": "fix(a2a): keep peer calls on the configured origin when the Agent Card names the RPC URL (salvage #171084) (#171961)",
+          "url": "https://github.com/NousResearch/hermes-agent/commit/9c870fe797ef612eb796b871bdd70471108f36a3",
+          "path": "plugins/platforms/a2a/tools.py",
+          "testPath": "tests/plugins/test_a2a_card_rpc_origin.py",
           "match": "title"
         },
         {
-          "sha": "38b0030e",
-          "date": "2026-12-17",
-          "title": "fix(profiles): keep session store diagnostics out of API errors (CodeQL #2655) (#171411)",
-          "url": "https://github.com/NousResearch/hermes-agent/commit/38b0030e1a0041d5b822f3a71c88965a4f80e323",
-          "path": "hermes_cli/web_routers/profiles.py",
-          "testPath": "tests/hermes_cli/test_profiles_sidebar_failed_load.py",
+          "sha": "d42f275e",
+          "date": "2026-12-18",
+          "title": "fix(skills): managed-scope skills.disabled pins reach the skill index (#171957)",
+          "url": "https://github.com/NousResearch/hermes-agent/commit/d42f275e99cc707fd865bd6b7eddbc5121dc0ba8",
+          "path": "agent/skill_utils.py",
+          "testPath": "tests/agent/test_skill_utils.py",
+          "match": "path"
+        },
+        {
+          "sha": "d661dde4",
+          "date": "2026-12-18",
+          "title": "fix(terminal): pass the app name to the macOS open ladder's AppleScript as an argument (#172053)",
+          "url": "https://github.com/NousResearch/hermes-agent/commit/d661dde4bc567cf13d51ab4c88f6b7ca8e450870",
+          "path": "terminal_backends/macos_open.py",
+          "testPath": "tests/terminal_backends/test_terminal_macos_open.py",
+          "match": "title"
+        },
+        {
+          "sha": "d8305f4f",
+          "date": "2026-12-18",
+          "title": "fix(desktop): render inline ::preview frames only for files in the session workspace (#171997)",
+          "url": "https://github.com/NousResearch/hermes-agent/commit/d8305f4fe252b22b3020ce0ba310a83c2054bafc",
+          "path": "apps/desktop/src/components/assistant-ui/inline-preview-directive.tsx",
+          "testPath": "apps/desktop/src/components/assistant-ui/inline-preview-directive.frame.test.tsx",
           "match": "title"
         }
       ],
@@ -874,46 +792,55 @@
       "status": "HOT",
       "daysAgo": 0,
       "latest": {
-        "sha": "18eb01be",
-        "date": "2026-12-17",
-        "title": "test(skills): simplify publisher identity fixture (#208282)",
-        "url": "https://github.com/openclaw/openclaw/commit/18eb01bee2da37821e8d34cdafdab31d065d54d5"
+        "sha": "2481aaa9",
+        "date": "2026-12-18",
+        "title": "fix(exec): let Mac approvals finish before timing out node commands (#226530)",
+        "url": "https://github.com/openclaw/openclaw/commit/2481aaa96f42afa189709ad8e3f6394725aced45"
       },
       "code": {
-        "sha": "5d7f5264",
-        "date": "2026-12-17",
-        "title": "fix(agents): retire incompatible tool pins when model support changes (#225444)",
-        "url": "https://github.com/openclaw/openclaw/commit/5d7f5264a91b1267ec8148b4c5ffa2386c8c5fca",
-        "path": "src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.ts"
+        "sha": "2481aaa9",
+        "date": "2026-12-18",
+        "title": "fix(exec): let Mac approvals finish before timing out node commands (#226530)",
+        "url": "https://github.com/openclaw/openclaw/commit/2481aaa96f42afa189709ad8e3f6394725aced45",
+        "path": "src/agents/bash-tools.exec-host-node-phases.ts"
       },
       "inspected": 7,
       "failed": 0,
       "notable": [
         {
-          "sha": "5d7f5264",
-          "date": "2026-12-17",
-          "title": "fix(agents): retire incompatible tool pins when model support changes (#225444)",
-          "url": "https://github.com/openclaw/openclaw/commit/5d7f5264a91b1267ec8148b4c5ffa2386c8c5fca",
-          "path": "src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.ts",
-          "testPath": "src/agents/embedded-agent-runner/run/attempt-session-runtime-prepare.test.ts",
+          "sha": "2481aaa9",
+          "date": "2026-12-18",
+          "title": "fix(exec): let Mac approvals finish before timing out node commands (#226530)",
+          "url": "https://github.com/openclaw/openclaw/commit/2481aaa96f42afa189709ad8e3f6394725aced45",
+          "path": "src/agents/bash-tools.exec-host-node-phases.ts",
+          "testPath": "src/agents/agent-tools-agent-config.exec.test.ts",
           "match": "path"
         },
         {
-          "sha": "b7aebc0d",
-          "date": "2026-12-17",
-          "title": "fix: keep local agent startup within its module budget (#224231)",
-          "url": "https://github.com/openclaw/openclaw/commit/b7aebc0dd28e76b78bac693a9bf2e2dd5f306e06",
-          "path": "src/agents/model-profiles/amazon-bedrock-claude-cache.generated.ts",
-          "testPath": "src/agents/model-profile.test.ts",
+          "sha": "cb3a25f0",
+          "date": "2026-12-18",
+          "title": "fix(agents): restore a short update before each tool batch (#226537)",
+          "url": "https://github.com/openclaw/openclaw/commit/cb3a25f07016ca51b3fc4977036988c074d6df15",
+          "path": "src/agents/system-prompt-policy-sections.ts",
+          "testPath": null,
           "match": "path"
         },
         {
-          "sha": "89ce1799",
-          "date": "2026-12-17",
-          "title": "fix(agents): restore proactive suggestions with cache-stable routing (#225440)",
-          "url": "https://github.com/openclaw/openclaw/commit/89ce1799227ad8b0afdcecd733d1104aa441b8c5",
-          "path": "src/agents/delegation-guidance.ts",
-          "testPath": "src/agents/delegation-guidance.test.ts",
+          "sha": "bb23d0de",
+          "date": "2026-12-18",
+          "title": "fix(agents-api): forward profile guidance on conversation creation (#226492)",
+          "url": "https://github.com/openclaw/openclaw/commit/bb23d0de0053c49f015adf24ba2c7c1ce80919bb",
+          "path": "extensions/agentsapi/agentsapi-prompt.ts",
+          "testPath": "extensions/agentsapi/agentsapi-attempt.instructions.test.ts",
+          "match": "title"
+        },
+        {
+          "sha": "8753a13f",
+          "date": "2026-12-18",
+          "title": "fix: release chat history memory when a turn ends (#226418)",
+          "url": "https://github.com/openclaw/openclaw/commit/8753a13f4caa20d4f8813331f52064541798e683",
+          "path": "src/agents/sessions/session-manager-core.ts",
+          "testPath": "src/agents/embedded-agent-runner.guard.test.ts",
           "match": "path"
         }
       ],
@@ -928,7 +855,7 @@
         "subagent"
       ],
       "status": "WATCH",
-      "daysAgo": 45,
+      "daysAgo": 46,
       "latest": {
         "sha": "68688175",
         "date": "2026-11-02",
@@ -996,73 +923,73 @@
       "status": "HOT",
       "daysAgo": 0,
       "latest": {
-        "sha": "5bc7e128",
-        "date": "2026-12-17",
-        "title": "feat(models): add MiniMax Token Plan presets with DeepSeek-Flash (#9258)",
-        "url": "https://github.com/bytedance/deer-flow/commit/5bc7e12815f36d263b22fea7ff83d41a54c39daf"
+        "sha": "dfd78506",
+        "date": "2026-12-18",
+        "title": "fix(skill-creator): reject duplicate queries before splitting optimizer evaluations (#9405)",
+        "url": "https://github.com/bytedance/deer-flow/commit/dfd78506ec6a5833eefd05caac980135d3ac2ead"
       },
       "code": {
-        "sha": "5bc7e128",
-        "date": "2026-12-17",
-        "title": "feat(models): add MiniMax Token Plan presets with DeepSeek-Flash (#9258)",
-        "url": "https://github.com/bytedance/deer-flow/commit/5bc7e12815f36d263b22fea7ff83d41a54c39daf",
-        "path": "backend/packages/harness/deerflow/config/managed_model_providers.py"
+        "sha": "2dd8f29b",
+        "date": "2026-12-18",
+        "title": "fix(github): build default App client off the event loop (#9412)",
+        "url": "https://github.com/bytedance/deer-flow/commit/2dd8f29b63dae6c6692bd9f5e807440752f3ec19",
+        "path": "backend/app/gateway/github/app_auth.py"
       },
-      "inspected": 8,
+      "inspected": 7,
       "failed": 0,
       "notable": [
         {
-          "sha": "5bc7e128",
+          "sha": "2dd8f29b",
+          "date": "2026-12-18",
+          "title": "fix(github): build default App client off the event loop (#9412)",
+          "url": "https://github.com/bytedance/deer-flow/commit/2dd8f29b63dae6c6692bd9f5e807440752f3ec19",
+          "path": "backend/app/gateway/github/app_auth.py",
+          "testPath": "backend/tests/blocking_io/test_github_app_token_mint.py",
+          "match": "path"
+        },
+        {
+          "sha": "1a316d7c",
           "date": "2026-12-17",
-          "title": "feat(models): add MiniMax Token Plan presets with DeepSeek-Flash (#9258)",
-          "url": "https://github.com/bytedance/deer-flow/commit/5bc7e12815f36d263b22fea7ff83d41a54c39daf",
-          "path": "backend/packages/harness/deerflow/config/managed_model_providers.py",
-          "testPath": "backend/tests/test_managed_provider_presets.py",
+          "title": "fix(sandbox): clear stale _unowned_since grace timer after failed claim or local skip (#9368)",
+          "url": "https://github.com/bytedance/deer-flow/commit/1a316d7ce5dc6e1403977df5ad458a821c583240",
+          "path": "backend/packages/harness/deerflow/community/aio_sandbox/aio_sandbox_provider.py",
+          "testPath": "backend/tests/test_sandbox_orphan_reconciliation.py",
           "match": "path"
         },
         {
-          "sha": "4e1441fe",
-          "date": "2026-12-16",
-          "title": "fix(agents): keep caller todo_reminder messages during compaction (#9314)",
-          "url": "https://github.com/bytedance/deer-flow/commit/4e1441fe3710c8380d804cb9dddfb5e872f3bd65",
-          "path": "backend/packages/harness/deerflow/agents/middlewares/summarization_middleware.py",
-          "testPath": "backend/tests/test_gateway_services.py",
+          "sha": "84cd8d2e",
+          "date": "2026-12-17",
+          "title": "fix(gateway): drain in-flight runs before flushing and closing memory (#9364)",
+          "url": "https://github.com/bytedance/deer-flow/commit/84cd8d2e1e9d32165605d2a0384e84e9f3a88962",
+          "path": "backend/app/gateway/app.py",
+          "testPath": "backend/tests/test_gateway_lifespan_shutdown.py",
           "match": "path"
         },
         {
-          "sha": "28739d5e",
-          "date": "2026-12-16",
-          "title": "fix(memory): apply consistent HTML-escaping to remote backend memory context (#9293)",
-          "url": "https://github.com/bytedance/deer-flow/commit/28739d5e09a653fefec58c57460bf0816df59cd5",
-          "path": "backend/packages/harness/deerflow/agents/memory/backends/honcho/honcho_manager.py",
-          "testPath": "backend/tests/test_honcho_memory_backend.py",
-          "match": "path"
-        },
-        {
-          "sha": "77fab264",
-          "date": "2026-12-16",
-          "title": "fix(agents): stop treating transient hints as caller input (#9327)",
-          "url": "https://github.com/bytedance/deer-flow/commit/77fab264f9879e0b1c7728804805e708116f52ae",
-          "path": "backend/app/gateway/search_corpus.py",
-          "testPath": "backend/tests/test_computer_middleware.py",
-          "match": "path"
-        },
-        {
-          "sha": "495ea4c2",
-          "date": "2026-12-16",
-          "title": "fix(client): preserve checkpoint order when goal updates share a timestamp (#9337)",
-          "url": "https://github.com/bytedance/deer-flow/commit/495ea4c290d44acf0438005e82ca67572cd7965f",
-          "path": "backend/packages/harness/deerflow/client.py",
-          "testPath": "backend/tests/test_client.py",
-          "match": "path"
-        },
-        {
-          "sha": "18dce349",
-          "date": "2026-12-16",
-          "title": "fix(lark): discover and validate the managed CLI skill inventory (#9379)",
-          "url": "https://github.com/bytedance/deer-flow/commit/18dce3493d5c6a63004fdd1afc0987c809230f34",
+          "sha": "dccdccb8",
+          "date": "2026-12-17",
+          "title": "fix(lark): roll back failed upgrades of the CLI, skill pack and local AIO runtime (#9385)",
+          "url": "https://github.com/bytedance/deer-flow/commit/dccdccb8e420cb6226abfdc8788517c670663a43",
           "path": "backend/packages/harness/deerflow/integrations/lark_cli.py",
-          "testPath": "backend/tests/blocking_io/test_integrations_router.py",
+          "testPath": "backend/tests/test_lark_cli_integration.py",
+          "match": "path"
+        },
+        {
+          "sha": "33830396",
+          "date": "2026-12-17",
+          "title": "fix(provisioner): harden sandbox Pod capabilities (#9358)",
+          "url": "https://github.com/bytedance/deer-flow/commit/33830396b5a392776f5eae5fc2d5b951fc5e6ff8",
+          "path": "docker/provisioner/app.py",
+          "testPath": "backend/tests/test_provisioner_pvc_volumes.py",
+          "match": "title"
+        },
+        {
+          "sha": "1f0ec8ea",
+          "date": "2026-12-17",
+          "title": "fix(mcp): adopt pre-existing reset marker on cold committed handoff (#9369)",
+          "url": "https://github.com/bytedance/deer-flow/commit/1f0ec8eacbde1e3dcc338b72dcf8c30a52916ade",
+          "path": "backend/packages/harness/deerflow/mcp/cache.py",
+          "testPath": "backend/tests/test_mcp_cache_reconciliation.py",
           "match": "path"
         }
       ],
@@ -1079,28 +1006,37 @@
       "status": "HOT",
       "daysAgo": 1,
       "latest": {
-        "sha": "14fc9978",
+        "sha": "aa415de0",
         "date": "2026-12-17",
-        "title": "Pin six Harness revisions for subagent progress and QwenPaw usage (#1913)",
-        "url": "https://github.com/agentscope-ai/AgentTeams/commit/14fc9978f4ddd478fb88adfd859651e93e24e882"
+        "title": "docs: announce AgentTeams v1.3.0 in News (#1934)",
+        "url": "https://github.com/agentscope-ai/AgentTeams/commit/aa415de0b14010bd8bc21d69463ddf18d1fd4723"
       },
       "code": {
-        "sha": "3dae6862",
-        "date": "2026-12-16",
-        "title": "fix(runtime): emit typed run endings and pin all six updated harnesses (#1912)",
-        "url": "https://github.com/agentscope-ai/AgentTeams/commit/3dae6862d21b878a7a3459ee5d328c3546b3e053",
-        "path": "shared/lib/runtime_control.py"
+        "sha": "c10b7422",
+        "date": "2026-12-17",
+        "title": "Keep Manager DM recovery references until a terminal outcome (#1928)",
+        "url": "https://github.com/agentscope-ai/AgentTeams/commit/c10b742244d55a87145e6eb8ef13dbc62fe309fc",
+        "path": "shared/lib/agentteams_receipts.py"
       },
       "inspected": 8,
       "failed": 0,
       "notable": [
         {
-          "sha": "820172d2",
-          "date": "2026-12-16",
-          "title": "Reuse a local LAN root, route the entry page to Dashboard and validate secure input (#1908)",
-          "url": "https://github.com/agentscope-ai/AgentTeams/commit/820172d247ef6a49d995d19ede01a444f5e9bdcc",
-          "path": "agentteams-controller/cmd/agt/gateway_assets.go",
-          "testPath": "agentteams-controller/internal/gateway/client_test.go",
+          "sha": "039f18bb",
+          "date": "2026-12-17",
+          "title": "Fix Matrix mention boundaries, IPv4 MCP routing and opt-in Worker sleep for 1.3.0 (#1924)",
+          "url": "https://github.com/agentscope-ai/AgentTeams/commit/039f18bbca450f0352550749d3673ff408b6cc56",
+          "path": "agentteams-controller/api/v1beta1/types.go",
+          "testPath": "agentteams-controller/internal/controller/auto_sleep_controller_test.go",
+          "match": "path"
+        },
+        {
+          "sha": "b9ffdd03",
+          "date": "2026-12-17",
+          "title": "Fix Worker upgrades, task recovery, report delivery and tool approval visibility (#1917)",
+          "url": "https://github.com/agentscope-ai/AgentTeams/commit/b9ffdd036443d538ad43c0859ff882f7bd750f1f",
+          "path": "agentteams-controller/internal/controller/member_reconcile.go",
+          "testPath": "agentteams-controller/internal/controller/member_reconcile_test.go",
           "match": "path"
         },
         {
@@ -1120,24 +1056,6 @@
           "path": "agentteams-controller/internal/app/app.go",
           "testPath": "agentteams-controller/internal/auth/authenticator_test.go",
           "match": "path"
-        },
-        {
-          "sha": "c2f458b5",
-          "date": "2026-12-16",
-          "title": "perf(matrix): batch worker input checks and scope receipt filtering to history recovery (#1899)",
-          "url": "https://github.com/agentscope-ai/AgentTeams/commit/c2f458b51fba228e2ffeee26244a4037c1488eef",
-          "path": "agentteams-controller/internal/server/http.go",
-          "testPath": "agentteams-controller/internal/server/worker_matrix_state_test.go",
-          "match": "path"
-        },
-        {
-          "sha": "401c7c16",
-          "date": "2026-12-15",
-          "title": "fix(controller): accept localized team storage names in Matrix task inputs (#1897)",
-          "url": "https://github.com/agentscope-ai/AgentTeams/commit/401c7c16a022e2d1c8aed42262a85ba0f362ee43",
-          "path": "agentteams-controller/internal/service/worker_matrix_state.go",
-          "testPath": "agentteams-controller/internal/service/worker_matrix_state_test.go",
-          "match": "path"
         }
       ],
       "aliases": []
@@ -1155,64 +1073,64 @@
       "status": "HOT",
       "daysAgo": 0,
       "latest": {
-        "sha": "f7c051fb",
-        "date": "2026-12-17",
-        "title": "chore(deps): raise the litellm cap to 1.109.1",
-        "url": "https://github.com/google/adk-python/commit/f7c051fb062780fac17b43168275a0ade9a2a7f9"
+        "sha": "9cce9779",
+        "date": "2026-12-18",
+        "title": "fix: emit events for action-only agent callbacks",
+        "url": "https://github.com/google/adk-python/commit/9cce977967fe689bc8f776650a692c3fab531605"
       },
       "code": {
-        "sha": "6574a4fe",
-        "date": "2026-12-17",
-        "title": "fix: keep turns outside a truncated session in InMemoryMemoryService",
-        "url": "https://github.com/google/adk-python/commit/6574a4fe3d425fe1e73ad6583f84bf14c535fb73",
-        "path": "src/google/adk/memory/in_memory_memory_service.py"
+        "sha": "9cce9779",
+        "date": "2026-12-18",
+        "title": "fix: emit events for action-only agent callbacks",
+        "url": "https://github.com/google/adk-python/commit/9cce977967fe689bc8f776650a692c3fab531605",
+        "path": "src/google/adk/agents/base_agent.py"
       },
       "inspected": 6,
       "failed": 0,
       "notable": [
         {
-          "sha": "6574a4fe",
+          "sha": "9cce9779",
+          "date": "2026-12-18",
+          "title": "fix: emit events for action-only agent callbacks",
+          "url": "https://github.com/google/adk-python/commit/9cce977967fe689bc8f776650a692c3fab531605",
+          "path": "src/google/adk/agents/base_agent.py",
+          "testPath": "tests/unittests/agents/test_base_agent.py",
+          "match": "title"
+        },
+        {
+          "sha": "0e36879b",
+          "date": "2026-12-18",
+          "title": "fix: redact camelCase and HITL credentials in BigQuery and debug plugins",
+          "url": "https://github.com/google/adk-python/commit/0e36879bf5a4b81a16fa9fd9a78730e879b333c9",
+          "path": "src/google/adk/utils/_function_call_names.py",
+          "testPath": "tests/unittests/plugins/test_bigquery_agent_analytics_plugin.py",
+          "match": "path"
+        },
+        {
+          "sha": "2b6986a9",
           "date": "2026-12-17",
-          "title": "fix: keep turns outside a truncated session in InMemoryMemoryService",
-          "url": "https://github.com/google/adk-python/commit/6574a4fe3d425fe1e73ad6583f84bf14c535fb73",
-          "path": "src/google/adk/memory/in_memory_memory_service.py",
-          "testPath": "tests/unittests/memory/test_in_memory_memory_service.py",
-          "match": "path"
-        },
-        {
-          "sha": "e8c8a136",
-          "date": "2026-12-16",
-          "title": "perf(sessions): add an opt-in event id index for append_event's duplicate check",
-          "url": "https://github.com/google/adk-python/commit/e8c8a136a6dc275cd537c458df10e99211702624",
-          "path": "src/google/adk/sessions/_session_util.py",
-          "testPath": "tests/unittests/sessions/_conformance.py",
-          "match": "path"
-        },
-        {
-          "sha": "01e7c980",
-          "date": "2026-12-16",
-          "title": "fix(mcp): detach remaining sessions and mTLS transports on close() cancellation",
-          "url": "https://github.com/google/adk-python/commit/01e7c980c3e4ca6439282a25da543fcd42159a55",
-          "path": "src/google/adk/tools/mcp_tool/mcp_session_manager.py",
-          "testPath": "tests/unittests/tools/mcp_tool/test_mcp_session_manager.py",
+          "title": "fix: rerun a RemoteA2aAgent transfer target on resume",
+          "url": "https://github.com/google/adk-python/commit/2b6986a9fd17a1197e6d88ab1183d87de0a8ae87",
+          "path": "src/google/adk/workflow/utils/_workflow_graph_utils.py",
+          "testPath": "tests/unittests/workflow/utils/test_workflow_graph_utils.py",
           "match": "title"
         },
         {
-          "sha": "3510ebf4",
-          "date": "2026-12-16",
-          "title": "fix(workflow): resume a RequestInput whose object schema has a field named result",
-          "url": "https://github.com/google/adk-python/commit/3510ebf4568e172024eb65eefa72d5a3301218d0",
-          "path": "src/google/adk/workflow/utils/_rehydration_utils.py",
-          "testPath": "tests/unittests/workflow/utils/test_rehydration_utils.py",
-          "match": "title"
+          "sha": "65403237",
+          "date": "2026-12-17",
+          "title": "fix: keep tool sub-branch events out of compaction summaries",
+          "url": "https://github.com/google/adk-python/commit/65403237c1d6c8bed9a04de81d28df8f1bdbbaea",
+          "path": "src/google/adk/flows/llm_flows/context/_contents.py",
+          "testPath": "tests/unittests/apps/test_compaction.py",
+          "match": "path"
         },
         {
-          "sha": "41eda959",
-          "date": "2026-12-16",
-          "title": "fix(workflow): repopulate non-exchangeable credentials on confirmation resume",
-          "url": "https://github.com/google/adk-python/commit/41eda9599e1e69b88a392035872fd2e19c971ebf",
-          "path": "src/google/adk/auth/_auth_resume.py",
-          "testPath": "tests/unittests/auth/test_auth_resume.py",
+          "sha": "d139c00d",
+          "date": "2026-12-17",
+          "title": "fix(mcp): guard McpToolset._execute_with_session against transport crashes",
+          "url": "https://github.com/google/adk-python/commit/d139c00d5dd753650282f025d1381001b8e2db95",
+          "path": "src/google/adk/tools/mcp_tool/mcp_toolset.py",
+          "testPath": "tests/unittests/tools/mcp_tool/test_mcp_toolset.py",
           "match": "title"
         }
       ],
@@ -1229,28 +1147,28 @@
       "status": "HOT",
       "daysAgo": 1,
       "latest": {
-        "sha": "b6da6e56",
+        "sha": "bbd14130",
         "date": "2026-12-17",
-        "title": "ci: run Windows tests in parallel and keep serial tests separate (#6787)",
-        "url": "https://github.com/openai/openai-agents-python/commit/b6da6e56b3a04aac80164c3283c62530c6c28937"
+        "title": "examples: use GPT-6 Luna for Live order delegation (#6802)",
+        "url": "https://github.com/openai/openai-agents-python/commit/bbd14130480597d42f2e64c7cab10ddc4c2cbe3c"
       },
       "code": {
-        "sha": "793300c1",
-        "date": "2026-12-16",
-        "title": "fix(a2a): check request size before copying message fields (#6784)",
-        "url": "https://github.com/openai/openai-agents-python/commit/793300c177c31fc597effbaece278954b1ad44ba",
-        "path": "src/agents/extensions/a2a/client.py"
+        "sha": "459fa525",
+        "date": "2026-12-17",
+        "title": "fix: run remote sandbox path checks with the SDK-packaged resolver (#6799)",
+        "url": "https://github.com/openai/openai-agents-python/commit/459fa525129d34dbfebe025669888b609bea59de",
+        "path": "src/agents/extensions/sandbox/blaxel/sandbox.py"
       },
-      "inspected": 7,
+      "inspected": 5,
       "failed": 0,
       "notable": [
         {
-          "sha": "793300c1",
-          "date": "2026-12-16",
-          "title": "fix(a2a): check request size before copying message fields (#6784)",
-          "url": "https://github.com/openai/openai-agents-python/commit/793300c177c31fc597effbaece278954b1ad44ba",
-          "path": "src/agents/extensions/a2a/client.py",
-          "testPath": "tests/extensions/a2a/test_client.py",
+          "sha": "459fa525",
+          "date": "2026-12-17",
+          "title": "fix: run remote sandbox path checks with the SDK-packaged resolver (#6799)",
+          "url": "https://github.com/openai/openai-agents-python/commit/459fa525129d34dbfebe025669888b609bea59de",
+          "path": "src/agents/extensions/sandbox/blaxel/sandbox.py",
+          "testPath": "tests/_fake_workspace_paths.py",
           "match": "path"
         },
         {
@@ -1270,15 +1188,6 @@
           "path": "src/agents/run.py",
           "testPath": "tests/sandbox/test_runtime.py",
           "match": "path"
-        },
-        {
-          "sha": "80deee41",
-          "date": "2026-12-15",
-          "title": "feat: add an optional typed A2A client for Python agents (#6725)",
-          "url": "https://github.com/openai/openai-agents-python/commit/80deee41e4bd6c40b640707853f8197756b584bb",
-          "path": "src/agents/extensions/a2a/__init__.py",
-          "testPath": "integration_tests/packaging/test_distribution_contents.py",
-          "match": "path"
         }
       ],
       "aliases": []
@@ -1291,13 +1200,13 @@
         "runtime-protocol",
         "memory"
       ],
-      "status": "HOT",
-      "daysAgo": 14,
+      "status": "WATCH",
+      "daysAgo": 15,
       "latest": {
-        "sha": "ea49ce3e",
-        "date": "2026-12-11",
-        "title": "chore(release): bump HelixHarness to 1.2.1 (#37)",
-        "url": "https://github.com/didi/helixharness/commit/ea49ce3e11e1f3693f48c7a08b5d1bb8eda1f8b8"
+        "sha": "2d27c811",
+        "date": "2026-12-17",
+        "title": "fix(workflow): 修复 Repair 绑定后无法恢复 Apply 的问题（1.2.2） (#39)",
+        "url": "https://github.com/didi/helixharness/commit/2d27c8114d5825df6084d01497d091c3170b88d5"
       },
       "code": {
         "sha": "d90c7aef",
@@ -1306,7 +1215,7 @@
         "url": "https://github.com/didi/helixharness/commit/d90c7aef1ce089a405bfc6dc345d1d6ca1356c96",
         "path": "helixharness/hosts/pi/build_package.py"
       },
-      "inspected": 8,
+      "inspected": 7,
       "failed": 0,
       "notable": [
         {
@@ -1333,21 +1242,30 @@
       "status": "HOT",
       "daysAgo": 1,
       "latest": {
-        "sha": "3cc64eec",
-        "date": "2026-12-16",
-        "title": "Enhance README with image and setup instructions",
-        "url": "https://github.com/agno-agi/agno/commit/3cc64eecb823ca722d0c822cc52b78bb429d6aa3"
+        "sha": "913d32f0",
+        "date": "2026-12-17",
+        "title": "fix: keep the company search test's fake clock out of other threads (#12472)",
+        "url": "https://github.com/agno-agi/agno/commit/913d32f069ad1f7762e12e010662a1cb4a6b2aa8"
       },
       "code": {
-        "sha": "50e323f5",
-        "date": "2026-12-16",
-        "title": "feat: support MCP tasks, URL mode and elicitation in teams (#12415)",
-        "url": "https://github.com/agno-agi/agno/commit/50e323f548f98db0ce4f1ffbc5cc7f40df619baa",
-        "path": "libs/agno/agno/agent/_tools.py"
+        "sha": "d3d94b46",
+        "date": "2026-12-17",
+        "title": "feat: run agents on decision models with output_schema (#10886)",
+        "url": "https://github.com/agno-agi/agno/commit/d3d94b46ee5053672934d667271c391bdf818bbd",
+        "path": "libs/agno/agno/agent/_decision.py"
       },
-      "inspected": 6,
+      "inspected": 7,
       "failed": 0,
       "notable": [
+        {
+          "sha": "d3d94b46",
+          "date": "2026-12-17",
+          "title": "feat: run agents on decision models with output_schema (#10886)",
+          "url": "https://github.com/agno-agi/agno/commit/d3d94b46ee5053672934d667271c391bdf818bbd",
+          "path": "libs/agno/agno/agent/_decision.py",
+          "testPath": "libs/agno/tests/unit/agent/test_decision_agent.py",
+          "match": "path"
+        },
         {
           "sha": "50e323f5",
           "date": "2026-12-16",
@@ -1395,7 +1313,7 @@
         "retrieval"
       ],
       "status": "HOT",
-      "daysAgo": 3,
+      "daysAgo": 4,
       "latest": {
         "sha": "15c49a36",
         "date": "2026-12-14",
@@ -1451,48 +1369,48 @@
         "memory"
       ],
       "status": "HOT",
-      "daysAgo": 2,
+      "daysAgo": 1,
       "latest": {
-        "sha": "8754cb17",
-        "date": "2026-12-16",
-        "title": "fix(deps): Cap torch below 2.16 for GLiNER, release v1.6.15 (SDK-2164) (#7225)",
-        "url": "https://github.com/topoteretes/cognee/commit/8754cb17410b89b58ff6ce70dd7d04664130fca5"
+        "sha": "6608d434",
+        "date": "2026-12-17",
+        "title": "chore(mcp): Pin and lock cognee 1.6.16 (SDK-2175) (#7261)",
+        "url": "https://github.com/topoteretes/cognee/commit/6608d4340498e9f0e8765dbb29cb66efb4c365b8"
       },
       "code": {
-        "sha": "8ddf84a3",
-        "date": "2026-12-15",
-        "title": "feat(mcp): Add session tools that match the Claude Code plugin's memory loop (SDK-2137) (#7186)",
-        "url": "https://github.com/topoteretes/cognee/commit/8ddf84a33f9489b58cbe66433386aab62cc52a4e",
-        "path": "cognee-mcp/src/cognee_client.py"
+        "sha": "1e3c2d56",
+        "date": "2026-12-17",
+        "title": "chore: release v1.6.16 (#7247)",
+        "url": "https://github.com/topoteretes/cognee/commit/1e3c2d568276064ff17be1d6edf08ed63bedc30a",
+        "path": "cognee-mcp/src/api_auth.py"
       },
-      "inspected": 6,
+      "inspected": 7,
       "failed": 0,
       "notable": [
         {
-          "sha": "8ddf84a3",
-          "date": "2026-12-15",
-          "title": "feat(mcp): Add session tools that match the Claude Code plugin's memory loop (SDK-2137) (#7186)",
-          "url": "https://github.com/topoteretes/cognee/commit/8ddf84a33f9489b58cbe66433386aab62cc52a4e",
-          "path": "cognee-mcp/src/cognee_client.py",
+          "sha": "1e3c2d56",
+          "date": "2026-12-17",
+          "title": "chore: release v1.6.16 (#7247)",
+          "url": "https://github.com/topoteretes/cognee/commit/1e3c2d568276064ff17be1d6edf08ed63bedc30a",
+          "path": "cognee-mcp/src/api_auth.py",
           "testPath": "cognee-mcp/src/test_client.py",
           "match": "path"
         },
         {
-          "sha": "e0e5f72c",
-          "date": "2026-12-15",
-          "title": "fix: Skip the memory status read for an only_context recall on an empty graph (CLO-1781)",
-          "url": "https://github.com/topoteretes/cognee/commit/e0e5f72c45a0da742d35436103dcbcd59871d13b",
-          "path": "cognee/api/v1/recall/recall.py",
-          "testPath": "cognee/tests/unit/api/v1/recall/test_recall_warmup.py",
-          "match": "title"
+          "sha": "e147fb66",
+          "date": "2026-12-17",
+          "title": "fix(mcp): Track default writes by UUID and drop name filters (CLO-1793 follow-up) (#7236)",
+          "url": "https://github.com/topoteretes/cognee/commit/e147fb66a1224f619112f0079657ba815fab4829",
+          "path": "cognee-mcp/src/cognee_client.py",
+          "testPath": "cognee-mcp/tests/test_cognify_status.py",
+          "match": "path"
         },
         {
-          "sha": "a49e1a68",
-          "date": "2026-12-15",
-          "title": "fix(mcp): Refuse session writes when the session's owner is unknown",
-          "url": "https://github.com/topoteretes/cognee/commit/a49e1a68b84707ab3bad3fe4f8d06350b326cb0d",
+          "sha": "f8fa9d95",
+          "date": "2026-12-17",
+          "title": "fix(mcp)!: Require UUIDs for dataset selection (CLO-1793 follow-up) (#7235)",
+          "url": "https://github.com/topoteretes/cognee/commit/f8fa9d95466044fd9d072dd460497af8de089a20",
           "path": "cognee-mcp/src/cognee_client.py",
-          "testPath": "cognee-mcp/tests/test_session_tools.py",
+          "testPath": "cognee-mcp/src/test_client.py",
           "match": "path"
         }
       ],
@@ -1506,12 +1424,12 @@
         "runtime-protocol"
       ],
       "status": "HOT",
-      "daysAgo": 2,
+      "daysAgo": 3,
       "latest": {
-        "sha": "a9d9eda0",
-        "date": "2026-12-16",
-        "title": "docs: refresh README with v1.7 architecture, banner, and systems benchmarks (#19)",
-        "url": "https://github.com/National-Compute/allen/commit/a9d9eda0ac72c0d43894de5aea10b12b16a99202"
+        "sha": "b0197955",
+        "date": "2026-12-17",
+        "title": "SentryTower batch fixes (2026-12-16) for National-Compute/allen (#18)",
+        "url": "https://github.com/National-Compute/allen/commit/b0197955876ab5f0c8427e81f554a262a57788d5"
       },
       "code": {
         "sha": "c29c3090",
@@ -1520,7 +1438,7 @@
         "url": "https://github.com/National-Compute/allen/commit/c29c30902c3b7ee4ed13640e86e10cb86b003be4",
         "path": "crates/allen-model/src/catalog.rs"
       },
-      "inspected": 7,
+      "inspected": 8,
       "failed": 0,
       "notable": [
         {
@@ -1591,21 +1509,30 @@
       "status": "HOT",
       "daysAgo": 1,
       "latest": {
-        "sha": "420fbf88",
-        "date": "2026-12-16",
-        "title": "Bot approval presses that arrive without their message no longer fail every card (#559)",
-        "url": "https://github.com/TelegramMessenger/Dictator/commit/420fbf88e266667012706f51c2dc4d5ef04c761a"
+        "sha": "7f5ea00b",
+        "date": "2026-12-17",
+        "title": "Recognize same-account Hermes credential pool refreshes (#561)",
+        "url": "https://github.com/TelegramMessenger/Dictator/commit/7f5ea00b7edac8a38c6afda5f5c4f60ebec26d32"
       },
       "code": {
-        "sha": "420fbf88",
-        "date": "2026-12-16",
-        "title": "Bot approval presses that arrive without their message no longer fail every card (#559)",
-        "url": "https://github.com/TelegramMessenger/Dictator/commit/420fbf88e266667012706f51c2dc4d5ef04c761a",
-        "path": "Sources/HarnessCore/TelegramBot/TelegramBotAPI.swift"
+        "sha": "7f5ea00b",
+        "date": "2026-12-17",
+        "title": "Recognize same-account Hermes credential pool refreshes (#561)",
+        "url": "https://github.com/TelegramMessenger/Dictator/commit/7f5ea00b7edac8a38c6afda5f5c4f60ebec26d32",
+        "path": "Sources/HarnessCore/GuestAuthWrites.swift"
       },
       "inspected": 8,
       "failed": 0,
       "notable": [
+        {
+          "sha": "7f5ea00b",
+          "date": "2026-12-17",
+          "title": "Recognize same-account Hermes credential pool refreshes (#561)",
+          "url": "https://github.com/TelegramMessenger/Dictator/commit/7f5ea00b7edac8a38c6afda5f5c4f60ebec26d32",
+          "path": "Sources/HarnessCore/GuestAuthWrites.swift",
+          "testPath": "Tests/HarnessCoreTests/IntegrityAuthTests.swift",
+          "match": "path"
+        },
         {
           "sha": "420fbf88",
           "date": "2026-12-16",
@@ -1622,15 +1549,6 @@
           "url": "https://github.com/TelegramMessenger/Dictator/commit/3fcb2299bb03f7aad14e1d54740870c685e8d9cd",
           "path": "Sources/HarnessCore/ActionBroker.swift",
           "testPath": "Tests/HarnessCoreTests/TelegramAccountTests.swift",
-          "match": "path"
-        },
-        {
-          "sha": "bd414709",
-          "date": "2026-12-16",
-          "title": "Removing a model account deletes its Keychain key first and says when macOS refuses (#557, PR #558)",
-          "url": "https://github.com/TelegramMessenger/Dictator/commit/bd4147096d9fd3d18b6830543b78dff2f8b6de2a",
-          "path": "Sources/HarnessCore/Harness+Credentials.swift",
-          "testPath": null,
           "match": "path"
         },
         {
@@ -1681,7 +1599,7 @@
         "runtime-protocol"
       ],
       "status": "HOT",
-      "daysAgo": 7,
+      "daysAgo": 8,
       "latest": {
         "sha": "6269e151",
         "date": "2026-12-10",
@@ -1719,21 +1637,21 @@
         "sandbox"
       ],
       "status": "HOT",
-      "daysAgo": 0,
+      "daysAgo": 1,
       "latest": {
-        "sha": "0520dd80",
+        "sha": "209364f1",
         "date": "2026-12-17",
-        "title": "docs: clarify how to load Hub datasets with Tinker on Harbor OSS (#4880)",
-        "url": "https://github.com/harbor-framework/harbor/commit/0520dd80f3e3a184adffdc0ca6912777849ec93c"
+        "title": "docs: highlight what v1 and v2 mean in the ATIF v2 transition (#4897)",
+        "url": "https://github.com/harbor-framework/harbor/commit/209364f1d0fd4c2e6b5156bd0819d3a1eb2c6141"
       },
       "code": {
-        "sha": "6b0c2a26",
+        "sha": "c5bc26ef",
         "date": "2026-12-17",
-        "title": "feat(viewer): show trial files by type and run saved HTML pages in a sandbox (#4867)",
-        "url": "https://github.com/harbor-framework/harbor/commit/6b0c2a26e25569781028a5ee80ce32deb03bb4e2",
-        "path": "apps/viewer/app/components/delimited-table-view.tsx"
+        "title": "Expose leaderboard config JSON schemas in the CLI (#4894)",
+        "url": "https://github.com/harbor-framework/harbor/commit/c5bc26ef05a46cb38a7e972074756266c8d5f381",
+        "path": "src/harbor/cli/hub_leaderboards.py"
       },
-      "inspected": 5,
+      "inspected": 6,
       "failed": 0,
       "notable": [
         {
@@ -1755,15 +1673,6 @@
           "match": "path"
         },
         {
-          "sha": "947cb80c",
-          "date": "2026-12-16",
-          "title": "fix(modal): pin H100 requests to prevent automatic H200 upgrades (#4863)",
-          "url": "https://github.com/harbor-framework/harbor/commit/947cb80ca5c2a549d1d23915cefe900912958843",
-          "path": "src/harbor/environments/modal.py",
-          "testPath": "tests/unit/environments/test_modal.py",
-          "match": "path"
-        },
-        {
           "sha": "8573b199",
           "date": "2026-12-14",
           "title": "feat(modal): migrate sandbox network policies to OutboundPolicy (modal>=1.7.0) (#4780)",
@@ -1771,15 +1680,6 @@
           "path": "src/harbor/environments/modal.py",
           "testPath": "tests/unit/environments/test_modal.py",
           "match": "path"
-        },
-        {
-          "sha": "956fcb57",
-          "date": "2026-12-12",
-          "title": "fix(viewer): show total tokens when the cache count is missing (#4473)",
-          "url": "https://github.com/harbor-framework/harbor/commit/956fcb575dcc0cc21810c18445f68f38a4efb22a",
-          "path": "apps/viewer/app/lib/pareto.ts",
-          "testPath": "apps/viewer/tests/pareto.test.ts",
-          "match": "title"
         }
       ],
       "aliases": []
@@ -1792,21 +1692,21 @@
         "evals-observability"
       ],
       "status": "HOT",
-      "daysAgo": 0,
+      "daysAgo": 1,
       "latest": {
-        "sha": "fff36dca",
+        "sha": "0faeb248",
         "date": "2026-12-17",
-        "title": "feat: convert eval logs to Every Eval Ever results and ATIF trajectories, after a run or as each task ends (#7301)",
-        "url": "https://github.com/UKGovernmentBEIS/inspect_ai/commit/fff36dca998ae802361c737d63c6b19d49884f13"
+        "title": "fix(cli): honour INSPECT_EVAL_RETRY_ATTEMPTS for --retry-attempts (#7400)",
+        "url": "https://github.com/UKGovernmentBEIS/inspect_ai/commit/0faeb24835dff5859402a97dada507f39a7d198d"
       },
       "code": {
-        "sha": "fff36dca",
+        "sha": "0faeb248",
         "date": "2026-12-17",
-        "title": "feat: convert eval logs to Every Eval Ever results and ATIF trajectories, after a run or as each task ends (#7301)",
-        "url": "https://github.com/UKGovernmentBEIS/inspect_ai/commit/fff36dca998ae802361c737d63c6b19d49884f13",
-        "path": "src/inspect_ai/_eval/eval.py"
+        "title": "fix(cli): honour INSPECT_EVAL_RETRY_ATTEMPTS for --retry-attempts (#7400)",
+        "url": "https://github.com/UKGovernmentBEIS/inspect_ai/commit/0faeb24835dff5859402a97dada507f39a7d198d",
+        "path": "src/inspect_ai/_cli/eval.py"
       },
-      "inspected": 5,
+      "inspected": 6,
       "failed": 0,
       "notable": [
         {
@@ -1817,42 +1717,6 @@
           "path": "src/inspect_ai/_eval/eval.py",
           "testPath": "tests/log/test_convert.py",
           "match": "path"
-        },
-        {
-          "sha": "55ca613c",
-          "date": "2026-12-16",
-          "title": "fix: preserve recorded event order when rescoring logs (#7353)",
-          "url": "https://github.com/UKGovernmentBEIS/inspect_ai/commit/55ca613c1310a96d6e06e7c6769dee7ea7106f31",
-          "path": "src/inspect_ai/_eval/score.py",
-          "testPath": "tests/_eval/test_score.py",
-          "match": "path"
-        },
-        {
-          "sha": "56c7beb2",
-          "date": "2026-12-16",
-          "title": "fix: tamper-evident HTTP store accepts a host with '_', such as a Docker Compose service name (#7394)",
-          "url": "https://github.com/UKGovernmentBEIS/inspect_ai/commit/56c7beb218901d04417b1850e992fc986c79deb6",
-          "path": "src/inspect_ai/log/_tamper_evident/_http.py",
-          "testPath": "tests/log/test_tamper_evident_http.py",
-          "match": "path"
-        },
-        {
-          "sha": "094490f0",
-          "date": "2026-12-16",
-          "title": "fix: hash log attachments with SHA-256 (#7380)",
-          "url": "https://github.com/UKGovernmentBEIS/inspect_ai/commit/094490f0769b07311a9ebcec9974e7d4e78e1101",
-          "path": "src/inspect_ai/_eval/score.py",
-          "testPath": "tests/agent/test_bridge_track_state.py",
-          "match": "path"
-        },
-        {
-          "sha": "c3f5102c",
-          "date": "2026-12-16",
-          "title": "fix(bridge): bridged Gemini agents' seed is forwarded instead of dropped (#6658)",
-          "url": "https://github.com/UKGovernmentBEIS/inspect_ai/commit/c3f5102c48823ac823e6949c608d5efbe2c788ff",
-          "path": "src/inspect_ai/agent/_bridge/google_api_impl.py",
-          "testPath": "tests/agent/test_bridge_generation_config.py",
-          "match": "title"
         }
       ],
       "aliases": []
@@ -1868,17 +1732,17 @@
       "status": "HOT",
       "daysAgo": 1,
       "latest": {
-        "sha": "7e673f61",
-        "date": "2026-12-16",
-        "title": "release(langgraph): 1.3.4 (#10208)",
-        "url": "https://github.com/langchain-ai/langgraph/commit/7e673f6171dc7550f0b357f24ac5dcb645ed4c62"
+        "sha": "4748a0f9",
+        "date": "2026-12-17",
+        "title": "feat(prebuilt): name the tool call in the config ToolNode runs a tool with (#10192)",
+        "url": "https://github.com/langchain-ai/langgraph/commit/4748a0f968a89d49985f1a5fdada93897e687afe"
       },
       "code": {
-        "sha": "135904e8",
-        "date": "2026-12-16",
-        "title": "fix(checkpoint): apply allowed_json_modules to legacy lc=1 constructors (#10206)",
-        "url": "https://github.com/langchain-ai/langgraph/commit/135904e8df0d560187d761b6502a8cd51ec0d255",
-        "path": "libs/checkpoint/langgraph/checkpoint/serde/jsonplus.py"
+        "sha": "4748a0f9",
+        "date": "2026-12-17",
+        "title": "feat(prebuilt): name the tool call in the config ToolNode runs a tool with (#10192)",
+        "url": "https://github.com/langchain-ai/langgraph/commit/4748a0f968a89d49985f1a5fdada93897e687afe",
+        "path": "libs/prebuilt/langgraph/prebuilt/tool_node.py"
       },
       "inspected": 5,
       "failed": 0,
@@ -1924,56 +1788,74 @@
       "status": "HOT",
       "daysAgo": 1,
       "latest": {
-        "sha": "172089cc",
-        "date": "2026-12-17",
-        "title": "chore(deps): bump posthog from 8.10.1 to 8.15.3 (#7603)",
-        "url": "https://github.com/OpenHands/software-agent-sdk/commit/172089cc49fd15788d2dd748340996392a466135"
+        "sha": "4193e042",
+        "date": "2026-12-18",
+        "title": "Release v1.73.1 (#7647)",
+        "url": "https://github.com/OpenHands/software-agent-sdk/commit/4193e0421bc7cc2de24375888e46ff2985fbf751"
       },
       "code": {
-        "sha": "bdb77141",
-        "date": "2026-12-16",
-        "title": "fix(plugin): let conversation secrets win over the host env in a plugin's .mcp.json (#6663)",
-        "url": "https://github.com/OpenHands/software-agent-sdk/commit/bdb77141f06f41c02b4b9481dcaff4204d1e9251",
-        "path": "openhands-sdk/openhands/sdk/plugin/format/claude_code.py"
+        "sha": "0662d24e",
+        "date": "2026-12-17",
+        "title": "feat(agent-server): add the factory_dashboards experimental feature (#7635)",
+        "url": "https://github.com/OpenHands/software-agent-sdk/commit/0662d24ee6b8c26d12dc92043b17aa4f6a2c3e27",
+        "path": "openhands-agent-server/openhands/agent_server/experimental_features.py"
       },
       "inspected": 7,
       "failed": 0,
       "notable": [
         {
-          "sha": "bdb77141",
-          "date": "2026-12-16",
-          "title": "fix(plugin): let conversation secrets win over the host env in a plugin's .mcp.json (#6663)",
-          "url": "https://github.com/OpenHands/software-agent-sdk/commit/bdb77141f06f41c02b4b9481dcaff4204d1e9251",
-          "path": "openhands-sdk/openhands/sdk/plugin/format/claude_code.py",
-          "testPath": "tests/sdk/plugin/test_plugin_loader.py",
+          "sha": "0662d24e",
+          "date": "2026-12-17",
+          "title": "feat(agent-server): add the factory_dashboards experimental feature (#7635)",
+          "url": "https://github.com/OpenHands/software-agent-sdk/commit/0662d24ee6b8c26d12dc92043b17aa4f6a2c3e27",
+          "path": "openhands-agent-server/openhands/agent_server/experimental_features.py",
+          "testPath": "tests/agent_server/test_experimental_features_router.py",
+          "match": "path"
+        },
+        {
+          "sha": "89e6f1fe",
+          "date": "2026-12-17",
+          "title": "fix(agent-server): guard ConversationRunError in _run_and_publish and sync TS schema (#7634)",
+          "url": "https://github.com/OpenHands/software-agent-sdk/commit/89e6f1fe303a39a2f1cfc53fbd76f129986b355f",
+          "path": "openhands-agent-server/openhands/agent_server/event_service.py",
+          "testPath": null,
+          "match": "path"
+        },
+        {
+          "sha": "48ea02e2",
+          "date": "2026-12-17",
+          "title": "fix(agent-server): do not duplicate an error event the run already emitted (#7117)",
+          "url": "https://github.com/OpenHands/software-agent-sdk/commit/48ea02e209c0cc2a6271c8ac6e40b2af0dc021b8",
+          "path": "openhands-agent-server/openhands/agent_server/event_service.py",
+          "testPath": "tests/agent_server/test_conversation_service.py",
+          "match": "path"
+        },
+        {
+          "sha": "16c325b2",
+          "date": "2026-12-17",
+          "title": "Keep chat reasoning replay on the originating route (#7310)",
+          "url": "https://github.com/OpenHands/software-agent-sdk/commit/16c325b2c821f8bcc8af601d3838ddf04b8a5a60",
+          "path": "openhands-sdk/openhands/sdk/llm/chat_replay.py",
+          "testPath": "tests/sdk/llm/test_chat_replay.py",
+          "match": "path"
+        },
+        {
+          "sha": "0efcf286",
+          "date": "2026-12-17",
+          "title": "fix(acp): price cache and thought tokens, and stop stacking derived cost (#4444)",
+          "url": "https://github.com/OpenHands/software-agent-sdk/commit/0efcf286e2972ecf67ddfc4cbaa3f706e30aaeff",
+          "path": "openhands-sdk/openhands/sdk/agent/acp_agent.py",
+          "testPath": "tests/sdk/agent/test_acp_agent.py",
           "match": "title"
         },
         {
-          "sha": "39833204",
-          "date": "2026-12-16",
-          "title": "fix(agent-server): send sync before error replies on the session socket (#6750)",
-          "url": "https://github.com/OpenHands/software-agent-sdk/commit/398332049d5be37071c837f4ed569d0a4f53a3a6",
-          "path": "openhands-agent-server/openhands/agent_server/session_socket.py",
-          "testPath": "tests/agent_server/test_session_socket.py",
-          "match": "path"
-        },
-        {
-          "sha": "2b02ebdb",
-          "date": "2026-12-16",
-          "title": "fix(agent-server): send the Cloud webhook credential with trajectory uploads (#7616)",
-          "url": "https://github.com/OpenHands/software-agent-sdk/commit/2b02ebdb2734936335175872a715bf6700f501fb",
-          "path": "openhands-agent-server/openhands/agent_server/conversation_service.py",
-          "testPath": "tests/agent_server/test_trajectory_service.py",
-          "match": "path"
-        },
-        {
-          "sha": "e573b83e",
-          "date": "2026-12-15",
-          "title": "fix: serialize agent timestamps with timezone (#6523)",
-          "url": "https://github.com/OpenHands/software-agent-sdk/commit/e573b83e70dc78359d3569174fb7ff19c451d0c0",
-          "path": "openhands-agent-server/openhands/agent_server/event_router.py",
-          "testPath": "tests/agent_server/test_event_router.py",
-          "match": "path"
+          "sha": "b8e0b9f0",
+          "date": "2026-12-17",
+          "title": "fix(security): read the agent's flat mcp_config in ToolShield helpers (#7321)",
+          "url": "https://github.com/OpenHands/software-agent-sdk/commit/b8e0b9f0d7a57ca50096c5447bd957c98e96c770",
+          "path": "openhands-sdk/openhands/sdk/security/toolshield_helpers.py",
+          "testPath": "tests/sdk/security/test_toolshield_llm_analyzer.py",
+          "match": "title"
         }
       ],
       "aliases": []
@@ -1989,65 +1871,74 @@
       "status": "HOT",
       "daysAgo": 1,
       "latest": {
-        "sha": "f6154fab",
-        "date": "2026-12-16",
-        "title": "fix(embedding): validate Gemini batch response counts (#4723)",
-        "url": "https://github.com/agentscope-ai/agentscope/commit/f6154fab1e111ac70094cab3ed965cbcdfb6c496"
+        "sha": "29577601",
+        "date": "2026-12-17",
+        "title": "fix(workspace): prevent filtered MCP tool lists from poisoning saved catalogs (#4781)",
+        "url": "https://github.com/agentscope-ai/agentscope/commit/2957760173770269501a10c1c372522ef23a383e"
       },
       "code": {
-        "sha": "f6154fab",
-        "date": "2026-12-16",
-        "title": "fix(embedding): validate Gemini batch response counts (#4723)",
-        "url": "https://github.com/agentscope-ai/agentscope/commit/f6154fab1e111ac70094cab3ed965cbcdfb6c496",
-        "path": "src/agentscope/embedding/_gemini/_model.py"
+        "sha": "29577601",
+        "date": "2026-12-17",
+        "title": "fix(workspace): prevent filtered MCP tool lists from poisoning saved catalogs (#4781)",
+        "url": "https://github.com/agentscope-ai/agentscope/commit/2957760173770269501a10c1c372522ef23a383e",
+        "path": "src/agentscope/app/_router/_workspace.py"
       },
-      "inspected": 8,
+      "inspected": 6,
       "failed": 0,
       "notable": [
         {
-          "sha": "942ca102",
-          "date": "2026-12-16",
-          "title": "fix(workspace): keep a purged agent's skill partition from coming back (#4694)",
-          "url": "https://github.com/agentscope-ai/agentscope/commit/942ca1027eb4d83c879249f84372b98c920cc679",
-          "path": "src/agentscope/app/_app.py",
-          "testPath": "tests/hub_router_test.py",
+          "sha": "29577601",
+          "date": "2026-12-17",
+          "title": "fix(workspace): prevent filtered MCP tool lists from poisoning saved catalogs (#4781)",
+          "url": "https://github.com/agentscope-ai/agentscope/commit/2957760173770269501a10c1c372522ef23a383e",
+          "path": "src/agentscope/app/_router/_workspace.py",
+          "testPath": "tests/workspace_sandbox_tool_toggle_test.py",
           "match": "title"
         },
         {
-          "sha": "c2f8e224",
-          "date": "2026-12-16",
-          "title": "fix(pipeline): ignore stale interrupts in team replies (#4697)",
-          "url": "https://github.com/agentscope-ai/agentscope/commit/c2f8e224db2853219535e79deb73c0033d35b1ec",
-          "path": "src/agentscope/pipeline/_team_pipeline.py",
-          "testPath": "tests/pipeline_team_test.py",
-          "match": "title"
+          "sha": "d14c70fd",
+          "date": "2026-12-17",
+          "title": "fix(agent): don't replay a worker cancelled before toolkit entry (#4577)",
+          "url": "https://github.com/agentscope-ai/agentscope/commit/d14c70fd99adb498bce7e7446a13c7eafce784fd",
+          "path": "src/agentscope/agent/_agent.py",
+          "testPath": "tests/agent_interrupt_test.py",
+          "match": "path"
         },
         {
-          "sha": "9789a039",
-          "date": "2026-12-16",
-          "title": "fix(workspace): preserve offloaded context on a failed read (#4696)",
-          "url": "https://github.com/agentscope-ai/agentscope/commit/9789a039c7ff30ec0023697b8db93bb0dc77e746",
-          "path": "src/agentscope/workspace/_base.py",
-          "testPath": "tests/workspace_local_test.py",
-          "match": "title"
-        },
-        {
-          "sha": "28f43312",
-          "date": "2026-12-16",
-          "title": "feat(rag): add Markdown header chunking for knowledge bases (#4816)",
-          "url": "https://github.com/agentscope-ai/agentscope/commit/28f433123a97c7a77878d1d4b307d642f683f585",
-          "path": "src/agentscope/app/_app.py",
+          "sha": "59e83b70",
+          "date": "2026-12-17",
+          "title": "fix(rag): avoid repeating the exception name for empty indexing errors (#4807)",
+          "url": "https://github.com/agentscope-ai/agentscope/commit/59e83b7008b9a4d271bb0faabdc48b8ccb881dc7",
+          "path": "src/agentscope/app/_service/_index_worker.py",
           "testPath": "tests/index_worker_content_type_test.py",
           "match": "title"
         },
         {
-          "sha": "c302df4a",
-          "date": "2026-12-16",
-          "title": "feat(rag): support PowerPoint speaker notes (#4690)",
-          "url": "https://github.com/agentscope-ai/agentscope/commit/c302df4a71789f3f32d72e26f33f083e9fe72872",
-          "path": "src/agentscope/rag/_parser/_ppt.py",
-          "testPath": "tests/rag_parser_ppt_test.py",
+          "sha": "fcf49c27",
+          "date": "2026-12-17",
+          "title": "fix(rag): preserve blank lines inside Word table cells (#4794)",
+          "url": "https://github.com/agentscope-ai/agentscope/commit/fcf49c2727e82d23aac6c276ab3043ec797ff343",
+          "path": "src/agentscope/rag/_parser/_word.py",
+          "testPath": "tests/rag_parser_word_test.py",
           "match": "title"
+        },
+        {
+          "sha": "4d6bceae",
+          "date": "2026-12-17",
+          "title": "feat(rag): support indexing xlsm workbooks (#4791)",
+          "url": "https://github.com/agentscope-ai/agentscope/commit/4d6bceae1e08703c11d3980d99d1c7e01e1eb733",
+          "path": "src/agentscope/app/_app.py",
+          "testPath": "tests/service_knowledge_base_upload_test.py",
+          "match": "title"
+        },
+        {
+          "sha": "316f11ab",
+          "date": "2026-12-17",
+          "title": "fix(mcp): shield stateless tool discovery cleanup from repeated cancellation (#4788)",
+          "url": "https://github.com/agentscope-ai/agentscope/commit/316f11abebe413c25d58d231c806b1762391df69",
+          "path": "src/agentscope/mcp/_config.py",
+          "testPath": "tests/mcp_client_list_changed_test.py",
+          "match": "path"
         }
       ],
       "aliases": []
@@ -2062,23 +1953,59 @@
         "subagent"
       ],
       "status": "HOT",
-      "daysAgo": 0,
+      "daysAgo": 1,
       "latest": {
-        "sha": "88312bb6",
+        "sha": "8a737e18",
         "date": "2026-12-17",
-        "title": "feat(talon): make outcome ownership explicit across Main, Planner and workers (#8557)",
-        "url": "https://github.com/langchain-ai/deepagents/commit/88312bb631aa40884a8be4870c14bb0750942b92"
+        "title": "release(langchain-quickjs): 0.4.3 (#8550)",
+        "url": "https://github.com/langchain-ai/deepagents/commit/8a737e1814193724c2f98be8e084b1a29fc8fd7d"
       },
       "code": {
-        "sha": "88312bb6",
+        "sha": "2d5ed5e7",
         "date": "2026-12-17",
-        "title": "feat(talon): make outcome ownership explicit across Main, Planner and workers (#8557)",
-        "url": "https://github.com/langchain-ai/deepagents/commit/88312bb631aa40884a8be4870c14bb0750942b92",
-        "path": "libs/talon/deepagents_talon/planner.py"
+        "title": "fix(sdk): reject null characters in file paths (#8122)",
+        "url": "https://github.com/langchain-ai/deepagents/commit/2d5ed5e7454ec9d825f3b9f37846b6eb5a32541c",
+        "path": "libs/deepagents/deepagents/backends/utils.py"
       },
-      "inspected": 6,
+      "inspected": 8,
       "failed": 0,
       "notable": [
+        {
+          "sha": "2d5ed5e7",
+          "date": "2026-12-17",
+          "title": "fix(sdk): reject null characters in file paths (#8122)",
+          "url": "https://github.com/langchain-ai/deepagents/commit/2d5ed5e7454ec9d825f3b9f37846b6eb5a32541c",
+          "path": "libs/deepagents/deepagents/backends/utils.py",
+          "testPath": "libs/deepagents/tests/unit_tests/backends/test_utils.py",
+          "match": "path"
+        },
+        {
+          "sha": "e657f874",
+          "date": "2026-12-17",
+          "title": "fix(code): find a thread's agent past checkpoints that lack one (#8569)",
+          "url": "https://github.com/langchain-ai/deepagents/commit/e657f874abd8400193fc239226b35b0962d6a67a",
+          "path": "libs/code/deepagents_code/sessions.py",
+          "testPath": "libs/code/tests/unit_tests/test_sessions.py",
+          "match": "path"
+        },
+        {
+          "sha": "6b3c4fcf",
+          "date": "2026-12-17",
+          "title": "fix(code): remove the last thread-switch flicker frames (#8568)",
+          "url": "https://github.com/langchain-ai/deepagents/commit/6b3c4fcf8cd821be78104e8b53a226351328e05c",
+          "path": "libs/code/deepagents_code/app.py",
+          "testPath": "libs/code/tests/unit_tests/test_app.py",
+          "match": "path"
+        },
+        {
+          "sha": "a316c1a5",
+          "date": "2026-12-17",
+          "title": "fix(code): reserve the welcome banner's MCP row while tools load (#8566)",
+          "url": "https://github.com/langchain-ai/deepagents/commit/a316c1a5cd11052f428c12e529294a940270e14f",
+          "path": "libs/code/deepagents_code/app.py",
+          "testPath": "libs/code/tests/unit_tests/test_app.py",
+          "match": "path"
+        },
         {
           "sha": "88312bb6",
           "date": "2026-12-17",
@@ -2117,49 +2044,67 @@
         "sandbox"
       ],
       "status": "HOT",
-      "daysAgo": 0,
+      "daysAgo": 1,
       "latest": {
-        "sha": "c5e8bda6",
+        "sha": "8607ae76",
         "date": "2026-12-17",
-        "title": "chore(tests): sync tests/python/uv.lock with cli dependency specifiers",
-        "url": "https://github.com/opensandbox-group/OpenSandbox/commit/c5e8bda6e1944b80c99cc42c192be19bc4757fb5"
+        "title": "fix(egress): require the TLS SNI to name the Host for pull-mode static bindings (#3644)",
+        "url": "https://github.com/opensandbox-group/OpenSandbox/commit/8607ae763b7aa98b88cdb30174d7916a7be663d3"
       },
       "code": {
-        "sha": "dfb8883c",
+        "sha": "8607ae76",
         "date": "2026-12-17",
-        "title": "fix(cli): harden CLI lifecycle, validation, skills, and type safety",
-        "url": "https://github.com/opensandbox-group/OpenSandbox/commit/dfb8883c43456e29671173fb556a859f56a37373",
-        "path": "cli/src/opensandbox_cli/client.py"
+        "title": "fix(egress): require the TLS SNI to name the Host for pull-mode static bindings (#3644)",
+        "url": "https://github.com/opensandbox-group/OpenSandbox/commit/8607ae763b7aa98b88cdb30174d7916a7be663d3",
+        "path": "components/egress/mitmscripts/system.py"
       },
       "inspected": 8,
       "failed": 0,
       "notable": [
         {
-          "sha": "dfb8883c",
+          "sha": "6708b547",
           "date": "2026-12-17",
-          "title": "fix(cli): harden CLI lifecycle, validation, skills, and type safety",
-          "url": "https://github.com/opensandbox-group/OpenSandbox/commit/dfb8883c43456e29671173fb556a859f56a37373",
-          "path": "cli/src/opensandbox_cli/client.py",
-          "testPath": "cli/tests/test_cli_help.py",
+          "title": "fix(egress): guard post-done cache writeback and serialize post-timeout lookups",
+          "url": "https://github.com/opensandbox-group/OpenSandbox/commit/6708b54737cda1fcbfe93ab0624a19da9c6fad93",
+          "path": "components/egress/mitmscripts/system.py",
+          "testPath": "components/egress/tests/test_mitmscripts_system.py",
           "match": "title"
         },
         {
-          "sha": "590c18e5",
-          "date": "2026-12-16",
-          "title": "fix(ingress): harden verifier, panic recovery, runtime image, and chart RBAC",
-          "url": "https://github.com/opensandbox-group/OpenSandbox/commit/590c18e54807a95e121166dbddf63355cc2f2038",
-          "path": "components/ingress/main.go",
-          "testPath": "components/ingress/pkg/activity/redis_test.go",
+          "sha": "675a212f",
+          "date": "2026-12-17",
+          "title": "perf(egress): validate independent Fast Sandbox subject revisions concurrently",
+          "url": "https://github.com/opensandbox-group/OpenSandbox/commit/675a212fc8c49d5948eb7dfce17318619d2080dc",
+          "path": "components/egress/mitmscripts/revision_publication.py",
+          "testPath": "components/egress/tests/test_subject_admission.py",
           "match": "title"
         },
         {
-          "sha": "353e107c",
-          "date": "2026-12-16",
-          "title": "fix(ingress): harden connection headers, shutdown, replay cap, and redis workers",
-          "url": "https://github.com/opensandbox-group/OpenSandbox/commit/353e107c3d323e30c5cb39c1fcfce6b7a385ed46",
-          "path": "components/ingress/main.go",
-          "testPath": "components/ingress/main_test.go",
-          "match": "title"
+          "sha": "95d37921",
+          "date": "2026-12-17",
+          "title": "feat(server): support Docker preStart/periodic lifecycle hooks (OSEP-0020) (#3745)",
+          "url": "https://github.com/opensandbox-group/OpenSandbox/commit/95d379210495be393f6120088181751dde23127a",
+          "path": "server/opensandbox_server/services/docker/container_ops.py",
+          "testPath": "server/tests/test_docker_service.py",
+          "match": "path"
+        },
+        {
+          "sha": "b07d1aba",
+          "date": "2026-12-17",
+          "title": "fix(sdks): align Go and C# resume timeouts with create options",
+          "url": "https://github.com/opensandbox-group/OpenSandbox/commit/b07d1abaaae7c042ade73fa95a500ec39f27d039",
+          "path": "sdks/sandbox/go/lifecycle.go",
+          "testPath": "sdks/sandbox/go/opensandbox_test.go",
+          "match": "path"
+        },
+        {
+          "sha": "e2e991f3",
+          "date": "2026-12-17",
+          "title": "feat(sdks): expose optional Fast Sandbox resume lifetimes across clients",
+          "url": "https://github.com/opensandbox-group/OpenSandbox/commit/e2e991f39d7b4d75e323419263ba8235920434b4",
+          "path": "sdks/sandbox/go/lifecycle.go",
+          "testPath": "sdks/sandbox/go/opensandbox_test.go",
+          "match": "path"
         }
       ],
       "aliases": []
