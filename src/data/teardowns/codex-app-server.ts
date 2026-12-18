@@ -81,6 +81,30 @@ const teardown: SourceTeardown = {
       symbol: 'TurnAdmission',
       role: 'Turn 准入控制，协调并发 Turn 启动与扩展钩子准入校验',
     },
+    {
+      id: 'turn-input-kind',
+      commitSha: '16dc7ef1e1e334790a685683969d64c4190d66e7',
+      path: 'codex-rs/core/src/session/turn_input.rs',
+      symbol: 'TurnInputMode',
+      lines: [357, 396],
+      role: '演进（T-04-E5）：在 `StartIfIdle` / `ContinueIfIdle` 中按 `UserInput`、`ResponseItem` 与 `InterAgentCommunication` 区分自动/用户输入及允许的续跑载荷。',
+    },
+    {
+      id: 'test-automation-output',
+      commitSha: '16dc7ef1e1e334790a685683969d64c4190d66e7',
+      path: 'codex-rs/app-server/tests/suite/v2/turn_start.rs',
+      symbol: 'FunctionCallOutputKind::Automation',
+      lines: [863, 888],
+      role: '验证定时自动化触发的回合以 `FunctionCallOutputKind::Automation` 落盘，与普通工具输出区分。',
+    },
+    {
+      id: 'test-tooloutput-kind-reject',
+      commitSha: '16dc7ef1e1e334790a685683969d64c4190d66e7',
+      path: 'codex-rs/app-server/tests/suite/v2/turn_start.rs',
+      symbol: 'INVALID_REQUEST_ERROR_CODE',
+      lines: [2206, 2238],
+      role: '对照 `turn/start` 传入 `toolOutput.kind`：接受 `"toolResult"`，拒绝外部客户端伪传 `"delegation"` 或 `"automation"`。',
+    },
   ],
   diagramTitle: 'openai/codex · App Server 多端双向 JSON-RPC 架构（commit ec746e0）',
   diagramCaption:
@@ -175,7 +199,27 @@ const teardown: SourceTeardown = {
         '**执行器重复报 `Ready` 时：刷新策略缓存，保住同目录 MCP 配置（`#68012` `92892fd`）**：新 `Ready` 报告可能改变策略能力根，因此 `policy_is_fresh()` 校验 TTL 与 `Ready` 报告触发策略刷新；而 MCP 配置是从工作目录 `cwd` 独立读取的，只要环境、工作目录和连接没换（`matches_executor`），重复 `Ready` 不会无谓重读 MCP 配置；一旦切换环境、目录或连接则两者一起失效。',
       ],
     },
+    {
+      heading: '5. 2026.12 演进（T-04-E5）：工具输出、委派与自动化输入在协议上拆开',
+      body: [
+        '在 commit `16dc7ef1` 中，Codex 把“真正的工具输出”“子代理委派”和“定时自动化输入”在核心队列与 App Server 协议层做了清晰拆分：`turn_input.rs` 在 `StartIfIdle` 与 `ContinueIfIdle` 入口分别匹配 `UserInput`、`ResponseItem` / `AnnotatedResponseItem` 和 `InterAgentCommunication`，续跑模式只接受内部响应项或空唤醒，拒绝非空用户输入和跨代理通信混入。',
+        '在 v2 `turn/start` 协议测试里可以看到对应的边界：定时任务触发的条目落盘为带 `kind: Some(FunctionCallOutputKind::Automation)` 的 `FunctionCallOutput`；而外部客户端直接调 `turn/start` 传 `toolOutput` 时，服务端接受 `kind: "toolResult"`，但只要尝试传入 `"delegation"` 或 `"automation"`，就会以 `INVALID_REQUEST_ERROR_CODE`（报错含 `"toolOutput.kind"`）直接拒收。需要注意，协议上的 `kind` 标记只是载荷分类与入参校验边界，不等于对发送方的加密身份认证；旧客户端升级前仍需确认是否依赖无 `kind` 字段的兼容行为。',
+      ],
+      evidence: ['turn-input-kind', 'test-automation-output', 'test-tooloutput-kind-reject'],
+    },
   ],
+  verification: {
+    input:
+      '固定提交 `16dc7ef1` 的 `turn_input.rs` 与 `turn_start.rs`：定时自动化触发（`automation_cron_scheduled`），以及 `turn/start` 分别携带 `toolOutput.kind` 为 `"toolResult"`、`"delegation"` 和 `"automation"` 的请求。',
+    assertion:
+      '自动化回合记录为 `FunctionCallOutputKind::Automation`；`turn/start` 接受 `toolOutput.kind = "toolResult"` 并进入 `InProgress → turn/completed`，对 `"delegation"` / `"automation"` 返回 `INVALID_REQUEST_ERROR_CODE`。',
+    result:
+      '本轮未在本地安装 Rust 工具链运行 `cargo test`；T-04-E5 演进结论基于固定提交 `16dc7ef1e1e334790a685683969d64c4190d66e7` 源码与测试静态核对，并通过 `npm run check:sources` 在线校验全部引用路径、行号与符号文本。',
+    limit:
+      '未执行本地 Rust 测试，也未覆盖所有旧版客户端反序列化兼容路径；`kind` 标记不能替代传输层或令牌级的身份认证。',
+    command:
+      '在 codex/codex-rs 目录运行：cargo test -p codex-app-server turn_start',
+  },
   invariants: [
     '同一连接上的请求必须携带 `(ConnectionId, RequestId)` 组合键（`ConnectionRequestId`），防止多客户端复用相同自增 ID 导致响应串线。',
     '连接关闭时受 `CONNECTION_RPC_DRAIN_TIMEOUT = 30s` 约束排空在途请求，并通过 `CancellationToken` 级联取消可中断作用域（如 `ThreadSearch`、`UserVerification`）。',
@@ -219,6 +263,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/openai/codex/pull/67933',
       change:
         '【T-04-E2/E3/E4 演进】沙箱外重试分配独立 `sandbox-retry:*` 审批 ID 防迟答旧审批串单，被拒/启动失败保留原退出码与 `Command denied by sandbox`（#67933）；新增 `realtime_history_recovery_required()` 区分未知关闭（须先重载、暂停新输入，已接受回合可能仍在跑）与握手失败（无需重载）（#68030）；重复 `Ready` 仅失效策略缓存、同环境/同 `cwd`/同连接下保留 MCP 缓存，切换环境或 `cwd` 时失效（#68012）。',
+    },
+    {
+      date: '2026.12.17',
+      ref: '16dc7ef',
+      url: 'https://github.com/openai/codex/commit/16dc7ef1e1e334790a685683969d64c4190d66e7',
+      change:
+        '【T-04-E5 演进】区分工具输出、委派与自动化输入种类：核心队列按 `TurnInputMode` 校验允许载荷，自动化记录标为 `FunctionCallOutputKind::Automation`，`turn/start` 仅允许外部 `toolOutput.kind = "toolResult"` 并拒绝 `"delegation"` / `"automation"`。',
     },
   ],
   engineeringChecklist: [
