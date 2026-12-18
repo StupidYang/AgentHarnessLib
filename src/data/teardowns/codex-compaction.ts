@@ -96,6 +96,22 @@ const teardown: SourceTeardown = {
       symbol: 'run_manual_compact_task / run_inline_auto_compact_task',
       role: 'Token-Budget 模式：跳过模型/服务端摘要，直接 `start_new_context_window` 换新窗同时保留完整 Hook 生命周期',
     },
+    {
+      id: 'codex-async-suffix-framing',
+      commitSha: '1a9bbd441d6c2a3b5701cfe4df7717597a49e665',
+      path: 'codex-rs/core/src/session/compaction_replacement.rs',
+      symbol: 'async_compaction_framing',
+      lines: [80, 112],
+      role: '演进（1a9bbd44）：先过滤异步压缩期间新到后缀中的 `ResponseItem::Reasoning`，仅当剩余后缀非空且模型配置了 `async_compaction_framing()` 时才包裹前后边界提示，同时将重建上下文保留在边界之外。',
+    },
+    {
+      id: 'test-codex-framed-suffix',
+      commitSha: '1a9bbd441d6c2a3b5701cfe4df7717597a49e665',
+      path: 'codex-rs/core/tests/suite/scenarios.rs',
+      symbol: 'astra_async_compaction_with_framed_suffix',
+      lines: [5275, 5320],
+      role: '演进（1a9bbd44）：覆盖带前后边界包裹与实时后缀的场景回归。',
+    },
   ],
   diagramTitle: 'openai/codex · 投机式异步压缩与原子前缀替换状态机（commit ec746e0）',
   diagramCaption:
@@ -189,6 +205,14 @@ const teardown: SourceTeardown = {
         '**历史音频太大被拒，单独裁剪不占网络重试次数**：以前对话里语音太多被服务端拒绝时，容易和断网重试混为一谈；现在拆出独立的音频裁剪循环（按 64 MiB 预算逐步裁掉旧音频、保留文字转写），并且裁剪结果会存进检查点，崩溃恢复后依然生效。',
       ],
     },
+    {
+      heading: '5. 2026.12 演进（1a9bbd44）：异步摘要期间新到的对话，哪些保留、怎么标给模型？',
+      body: [
+        '在后台异步压缩完成、持锁把压缩前缀与新到后缀（`suffix`）拼回时，`compaction_replacement.rs` 的 `assemble_replacement()`（L86-104）先过滤掉 `ResponseItem::Reasoning { .. }` 推理项；接着通过 `ResolvedModelMessages::from_model(self.model_info).async_compaction_framing().filter(|_| retained.peek().is_some())` 决定是否包裹前后边界提示——**只有过滤掉推理项后剩余后缀非空，且模型配置了前后边界时**，才在真实新消息前后插入 `before` / `after` 两条 `DeveloperInstructions`，而前面重建好的上下文始终留在边界之外。',
+        '如果异步压缩期间只新到了推理项（`retained.peek().is_none()`），就不会插入一对空边界提示污染上下文（本机未安装 Rust 工具链，基于固定提交 `1a9bbd44` 源码与场景测试静态核验，未实测模型理解度）。',
+      ],
+      evidence: ['codex-async-suffix-framing', 'test-codex-framed-suffix'],
+    },
   ],
   invariants: [
     '前台未建立 `turn_state` 时禁止在 `PreTurn` 阶段抢跑启动后台压缩（`async_compaction.rs`），确保后端先完成模型固定（model pin）。',
@@ -251,6 +275,13 @@ let (window_number, window_ids) = state.advance_auto_compact_window();`,
       url: 'https://github.com/openai/codex/pull/66419',
       change:
         '【T-01-E1 演进】前台远端压缩复用 `ResponsesStreamRetryState` + `handle_response_stream_error`（支持断线重试、WebSocket 转 HTTP 与退避期取消），回合后压缩保持每种传输最多两次重试上限；`async_compaction::enabled()` 增加 `sess.allows_auto_compaction()` 门控；历史音频总量超限走独立 `audio_retries` + `compact_audio::retry_compaction` 裁剪并跨检查点恢复，与断网重试分账。',
+    },
+    {
+      date: '2026.12.16',
+      ref: '1a9bbd44',
+      url: 'https://github.com/openai/codex/commit/1a9bbd441d6c2a3b5701cfe4df7717597a49e665',
+      change:
+        '【T-01-E2 演进】`assemble_replacement()` 过滤异步压缩后缀中的 `ResponseItem::Reasoning`，仅在剩余后缀非空且模型配置 `async_compaction_framing()` 时才包裹前后边界提示，并将已重建上下文留在边界之外（静态核验，未运行 cargo test）。',
     },
   ],
   engineeringChecklist: [
