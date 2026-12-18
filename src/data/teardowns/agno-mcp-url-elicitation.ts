@@ -56,6 +56,38 @@ const teardown: SourceTeardown = {
       lines: [1303, 1323],
       role: '对照“服务端再次要求打开链接”：第一次 confirm 后服务端返回新提示，`confirmed` 重置为 `None`，需第二次 confirm 才完成。',
     },
+    {
+      id: 'team-resume-paused-tool',
+      commitSha: '50e323f548f98db0ce4f1ffbc5cc7f40df619baa',
+      path: 'libs/agno/agno/agent/_tools.py',
+      symbol: 'aresume_paused_tool',
+      lines: [1129, 1207],
+      role: '演进（50e323f5）：统一承载 Agent 与 `team_mode=True` 的中途暂停恢复，区分同题重问保留原 ID 与新题追加记录。',
+    },
+    {
+      id: 'refuse-sync-mid-call',
+      commitSha: '50e323f548f98db0ce4f1ffbc5cc7f40df619baa',
+      path: 'libs/agno/agno/agent/_tools.py',
+      symbol: '_refuse_mid_call_pause',
+      lines: [1209, 1214],
+      role: '演进（50e323f5）：同步 `continue_run` 在执行任何工具前即拦截带 `resume_state` 的中途暂停调用，强制要求走 `acontinue_run`。',
+    },
+    {
+      id: 'test-team-url-resume',
+      commitSha: '50e323f548f98db0ce4f1ffbc5cc7f40df619baa',
+      path: 'libs/agno/tests/unit/tools/test_mcp_pause.py',
+      symbol: 'test_a_team_pauses_on_a_link_and_the_reply_reaches_the_server',
+      lines: [1512, 1559],
+      role: '演进（50e323f5）：参数化验证 Team 自身工具与成员工具的 URL 暂停、同步 `team.continue_run` 拒绝，以及 Workflow 步骤内不暂停边界。',
+    },
+    {
+      id: 'test-team-handler-run-id',
+      commitSha: '50e323f548f98db0ce4f1ffbc5cc7f40df619baa',
+      path: 'libs/agno/tests/unit/tools/test_mcp_pause.py',
+      symbol: 'test_a_handler_answers_a_teams_link_with_the_run_that_asked',
+      lines: [1746, 1790],
+      role: '演进（50e323f5）：验证当 `where="team"` vs `where="member"` 时，elicitation 回调收到的 `run_context.run_id` 严格指向真正发起调用的那个运行。',
+    },
   ],
   diagramTitle: 'Agno MCP URL Elicitation 的三路分支：未答重问 vs 明确拒绝/接受 vs 服务端再问',
   diagramCaption: '暂停、用户应答与服务端确认是三件独立的事：客户端一次 confirm 只消费当前轮次的 pause_id。',
@@ -112,11 +144,19 @@ const teardown: SourceTeardown = {
         '此外，`input_required()` 不支持同一步骤混用链接询问和表单询问，遇到混合请求会直接返回拒绝原因字符串而不是半截暂停。',
       ],
       evidence: ['can-pause-guard'],
+    },
+    {
+      heading: '演进（50e323f5）：同一套 MCP 询问进入 Team 时，谁恢复哪个被暂停的运行？',
+      body: [
+        '在后续提交 `50e323f5` 中，Agno 将中途暂停能力从独立 Agent 扩展到了 `Team` 与成员 Agent（含嵌套子 Team），由 `libs/agno/agno/agent/_tools.py` 中的 `aresume_paused_tool(..., team_mode=...)` 统一恢复：当 Team 恢复自己的工具时传入 `team_mode=True`，当成员工具暂停时则由外层 `team.acontinue_run()` 路由到真正暂停的那条成员运行。如果服务端因未答或无效输入重问同一题（`tool.resume_state == asked`），框架保留原 `RunRequirement.id` 不新增历史；若服务端提出新问题，则把已答旧记录标为 `answered=True` 并追加新需求。',
+        '`test_a_team_pauses_on_a_link_and_the_reply_reaches_the_server` 与 `test_a_handler_answers_a_teams_link_with_the_run_that_asked` 分别用 `where="team"` 和 `where="member"` 两组输入验证了归属边界：无论是 Team 还是成员发起 `connect_accounts`，回答都会准确送回发起调用的那个 `run_id`（Team 自身的 `run.run_id` 或 `run.member_responses[0].run_id`）。但边界依然明确：同步 `team.continue_run()` 在任何工具执行前就会被 `_refuse_mid_call_pause()` 拒绝，且 `Workflow` 步骤里的 Team 依然不允许中途暂停（与 AgentOS 的持久任务机制分属两套协议，不混为一谈）。',
+      ],
+      evidence: ['team-resume-paused-tool', 'refuse-sync-mid-call', 'test-team-url-resume', 'test-team-handler-run-id'],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
         content:
-          '本轮未在本地安装 `agno` 与测试用 MCP Server 依赖运行 pytest，结论基于固定提交 `2158392b` 的 `pause.py` 与 `test_mcp_pause.py` 静态核对，不代表对真实第三方 OAuth 页面的端到端实测。',
+          '本轮未在本地安装 `agno` 与测试用 MCP Server 依赖运行 pytest，基线 `2158392b` 与演进 `50e323f5` 均基于固定提交源码与单测静态核对，不代表对真实第三方 OAuth 页面或 AgentOS 跨进程持久任务的端到端实测。',
       },
     },
   ],
@@ -126,7 +166,7 @@ const teardown: SourceTeardown = {
     assertion:
       '非 `http`/`https` 链接被拒绝；无明确 `accept`/`decline` 时本地重抛同 `pause_id` 暂停不触发服务端重试；服务端再次要求打开链接时 `confirmed` 重置为 `None`，需再次确认方能完成。',
     result:
-      '本轮未在本地安装 `agno` 测试环境运行 pytest；结论基于固定提交 `2158392b93261f4cd8e2b7e037ea0733c067bd52` 源码与单元测试静态核对，并通过 `npm run check:sources` 在线核验全部 5 条引用路径、行号与符号文本。',
+      '本轮未在本地安装 `agno` 测试环境运行 pytest；结论基于基线 `2158392b` 与演进 `50e323f5` 的源码及单元测试静态核对，并通过 `npm run check:sources` 在线核验全部 9 条引用路径、行号与符号文本。',
     limit:
       '未运行本地 pytest，未覆盖真实远程 MCP OAuth 服务超时或跨进程持久化重放。',
     command:
@@ -156,6 +196,12 @@ const teardown: SourceTeardown = {
       ref: '2158392',
       url: 'https://github.com/agno-agi/agno/commit/2158392b93261f4cd8e2b7e037ea0733c067bd52',
       change: '在 `pause.py` 中落地 MCP URL Elicitation 暂停与恢复协议，区分未答重问、明确确认/拒绝与服务端二次询问。',
+    },
+    {
+      date: '2026.12.17',
+      ref: '50e323f',
+      url: 'https://github.com/agno-agi/agno/commit/50e323f548f98db0ce4f1ffbc5cc7f40df619baa',
+      change: '扩展中途暂停与恢复到 Team 及其成员（`aresume_paused_tool`），确保回复严格路由到发起询问的 run，并保留同步 `continue_run` 与 Workflow 步骤的拒绝边界。',
     },
   ],
   engineeringChecklist: [
