@@ -86,6 +86,22 @@ const teardown: SourceTeardown = {
       symbol: 'SubagentReport.make / prepare / deliverReport',
       role: '子会话结算时的双阶段提交（`commit` 落库 Outbox → `deliver` 幂等入队父 Inbox 并 `wake`），处理父会话已删除/关闭与 ID 冲突边界',
     },
+    {
+      id: 'opencode-join-coordinator',
+      commitSha: '4e97712e1cc135002f861dbcff9dfd75ebedb836',
+      path: 'packages/core/src/session/run-coordinator.ts',
+      symbol: 'pendingWake',
+      lines: [38, 75],
+      role: '演进（4e97712e）：在会话协调器中衔接 opt-in subagent join、等待者结算与 `pendingWake` 门铃续跑。',
+    },
+    {
+      id: 'test-opencode-join-restart',
+      commitSha: '4e97712e1cc135002f861dbcff9dfd75ebedb836',
+      path: 'packages/core/test/subagent-join-restart.test.ts',
+      symbol: 'rehydrates an unclaimed held subagent',
+      lines: [132, 200],
+      role: '演进（4e97712e）：验证重启后恢复被挂起等待子任务的会话、已有待处理 inbox 时唤醒而非误报，以及嵌套孙任务不重复建行。',
+    },
   ],
   diagramTitle: 'anomalyco/opencode · 全后台 Subagent 派生与事务 Outbox 回报闭环（commit d916b9a）',
   diagramCaption:
@@ -169,6 +185,14 @@ const teardown: SourceTeardown = {
         '**默认嵌套深度从 1 层升到 2 层**：此前 `general` 子代理被禁止再派下一层；现在默认允许 `根会话 → general → 孙子代理` 两层嵌套，第三层才拦截（只读的 `explore` 代理仍不可委派）。如果把深度手动配成 `1`，子会话里不仅建不了下一层，还会直接隐藏 `subagent` 工具和嵌套 `agent()` 说明（但保留普通 `llm()` 说明），不让模型看着不能用的工具瞎折腾。',
       ],
     },
+    {
+      heading: '5. 2026.12 演进（4e97712e）：父任务已回复但仍有自己派的子任务，opt-in join 如何跨重启衔接？',
+      body: [
+        '在默认异步回报之外，OpenCode 补入了 opt-in 的 subagent join 模式：当开启该开关且父回合名下仍有未结子任务时，父回合不会在首次回复后立刻对外结清，而是保持挂起（held），等待属于本回合的子任务结清后再统一交付；而其他回合拥有的未结子任务不会错误阻塞当前回合。',
+        '`subagent-join-restart.test.ts` 验证了跨重启场景：服务重启后若被挂起会话的 `inbox` 已有待处理工作则直接唤醒而不提前回报，未认领的 held 子代理保留原 `notificationID` 与 `afterSeq` 游标只回报一次，嵌套孙任务也不会生成重复 job 行（基于固定提交 `4e97712e` 源码与单测静态核验，不把实验开关默认等同稳定版）。',
+      ],
+      evidence: ['opencode-join-coordinator', 'test-opencode-join-restart'],
+    },
   ],
   invariants: [
     '新创建的子会话若未在运行，`sessions.prompt` 必须带 `resume: false`，将首次启动权完全交给 `SubagentJob.start`，防止子会话在 Job 边界注册前抢跑。',
@@ -208,6 +232,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/anomalyco/opencode/commit/a1fe8545aa49ba558a20d8201f21e9b6140c1389',
       change:
         '【T-06-E2 演进】默认 `experimental.subagent_depth` 由 v2.5.1 的 `1` 升至 `2` 并解除 `general` 的 `subagent` deny（允许 `root → general → grandchild`、拦截第三层，`explore` 仍不可委派）；`context.ts` 在触达深度上限（如配置为 1）时同步隐藏 `subagent` 工具与嵌套 `agent()` 指引但保留 `llm()` 指引。深度仅控层级，不等同并行数/用量/外部 CLI 调度。',
+    },
+    {
+      date: '2026.12.16',
+      ref: '4e97712e',
+      url: 'https://github.com/anomalyco/opencode/commit/4e97712e1cc135002f861dbcff9dfd75ebedb836',
+      change:
+        '【T-06-E3 演进】在 `run-coordinator.ts` 与重启恢复测试中补齐 opt-in subagent join 语义：父回合按归属等待自己派出的子任务，重启后保留 `notificationID` 与 `afterSeq` 游标不重复汇报（静态核验，未运行测试）。',
     },
   ],
   engineeringChecklist: [
