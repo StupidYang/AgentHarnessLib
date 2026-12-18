@@ -71,6 +71,30 @@ const teardown: SourceTeardown = {
       symbol: 'run_loop',
       role: '流式循环在 NextStepRunAgain / NextStepHandoff 前等待输入裁决，拒绝时阻止推进',
     },
+    {
+      id: 'memory-cancel-guard',
+      commitSha: '9d839c474599dfd4b2490a527f99c4126fe80bff',
+      path: 'src/agents/run.py',
+      symbol: 'sandbox_runtime.cleanup',
+      lines: [2518, 2550],
+      role: '演进第一步（`9d839c4`）：把 `sandbox_runtime.cleanup()` 放进记忆入队之后的 `finally`，确保记忆入队被取消时仍释放沙箱；此时 `dispose_resolved_computers` 与 span 收尾仍在 `finally` 外。',
+    },
+    {
+      id: 'nested-teardown-finally',
+      commitSha: 'f7ac2cad8e334d781edc43ec7e1b7362093242f1',
+      path: 'src/agents/run.py',
+      symbol: 'dispose_resolved_computers',
+      lines: [2536, 2565],
+      role: '演进第二步（`f7ac2ca`）：用嵌套 `finally` 串联沙箱清理、computer 释放与 tracing span 收尾，防止在清理阶段中途取消导致后续资源泄漏。',
+    },
+    {
+      id: 'test-teardown-cancel',
+      commitSha: 'f7ac2cad8e334d781edc43ec7e1b7362093242f1',
+      path: 'tests/sandbox/test_runtime.py',
+      symbol: 'test_runner_releases_resources_when_cancelled_during_teardown',
+      lines: [3137, 3197],
+      role: '在 `model` / `memory` / `pre_stop` / `dispose` 四个清理阶段分别注入取消，验证沙箱删除、computer 释放、span 闭合与并发锁归还。',
+    },
   ],
   diagramTitle: 'openai/openai-agents-python · 输入护栏门控矩阵与会话持久化快路径（commit 2d094f4）',
   diagramCaption:
@@ -155,7 +179,27 @@ const teardown: SourceTeardown = {
         '**三类对照核验**：恢复执行 shell 与 apply-patch 工具前重新核查当前规则——① 规则仍许可 → 正常执行；② 规则已变严 → 拒绝沿用旧放行，要求按新规则重新确认；③ 明确拒绝 → 立即阻断不执行。全套经 `test_native_tool_resume_binding.py` 替代工具夹具验证，不执行真实命令。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进（T-21-E2）：取消发生在 runner 清理阶段，后续资源还会释放吗？',
+      body: [
+        '在 Python `asyncio` 中，`CancelledError` 属于 `BaseException` 而非 `Exception`，普通的 `except Exception` 根本拦不住它。commit `9d839c47` 先把 `sandbox_runtime.cleanup()` 挪进了记忆入队（`enqueue_memory_result` / `enqueue_memory_payload`）之后的 `finally` 块，避免记忆入队被取消时沙箱泄漏；但当时 `dispose_resolved_computers()` 以及 `current_span.finish()` / `current_task_span.finish()` 仍留在外层，若取消刚好发生在沙箱 `pre_stop` 清理阶段，computer 与追踪 span 依旧会漏掉。',
+        '随后的 commit `f7ac2cad` 把沙箱清理、computer 释放和 span 收尾改成了三层嵌套 `finally`。上游测试 `test_runner_releases_resources_when_cancelled_during_teardown` 用 stub 沙箱和假模型在 `["model", "memory", "pre_stop", "dispose"]` 四个阶段分别暂停并触发 `run.cancel()`：四种情况下都断言 `session.shutdown_calls == client.delete_calls == 1`、`disposed_by == [run]`、agent/task span 正常闭合，并且同一个 agent 可以立刻跑起第二次 `Runner.run`（证明并发守卫已归还）。注意该测试使用的是 `_FakeClient` / `FakeComputer` stub，不代表所有真实外部资源提供方在清理中途取消时都无副作用。',
+      ],
+      evidence: ['memory-cancel-guard', 'nested-teardown-finally', 'test-teardown-cancel'],
+    },
   ],
+  verification: {
+    input:
+      '固定提交 `f7ac2cad` 的 `test_runner_releases_resources_when_cancelled_during_teardown`（以及 `9d839c47` 对比）：在 `model`、`memory`、`pre_stop`、`dispose` 四个清理阶段分别挂起并取消 `Runner.run` 任务，随后对同一 agent 发起第二次运行。',
+    assertion:
+      '四个阶段取消后均抛出 `CancelledError`，且 `session.shutdown_calls == client.delete_calls == 1`、`disposed_by == [run]`、agent/task span 闭合、第二次运行成功返回 `"two"`。',
+    result:
+      '本轮未在本地安装 `openai-agents` 依赖运行 pytest；T-21-E2 演进结论基于固定提交 `9d839c474599dfd4b2490a527f99c4126fe80bff` 与 `f7ac2cad8e334d781edc43ec7e1b7362093242f1` 源码及测试静态核对，并通过 `npm run check:sources` 在线校验全部引用路径、行号与符号文本。',
+    limit:
+      '上游测试仅使用 `_FakeClient` / `_FakeSession` / `FakeComputer` stub，未覆盖真实远程沙箱、真实外部模型请求或清理回调自身再次阻塞超时场景。',
+    command:
+      '在 openai-agents-python 仓库根目录安装开发依赖后运行：uv run pytest -q tests/sandbox/test_runtime.py -k cancelled_during_teardown',
+  },
   invariants: [
     '取消请求不是事务回滚；流式首轮已执行的外部动作可能仍然存在，输入检查未通过时不得推进到下一轮模型或正式交接。',
     '子 Agent 工具等待父级输入护栏必须使用 `asyncio.shield(parent.task)`，取消权归父运行独占，子运行提前终止绝不能取消父护栏。',
@@ -194,6 +238,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/openai/openai-agents-python/pull/6692',
       change:
         '【T-21-E1 演进】暂停恢复时对 shell 与 patch 工具重新校验当前权限规则（区分仍许可、规则改变与明确拒绝），将历史审批状态与恢复后的实际权限判断分开（基于源码与夹具单测静态核验）。',
+    },
+    {
+      date: '2026.12.17',
+      ref: '9d839c4 / f7ac2ca',
+      url: 'https://github.com/openai/openai-agents-python/commit/f7ac2cad8e334d781edc43ec7e1b7362093242f1',
+      change:
+        '【T-21-E2 演进】先在 `9d839c4` 保证记忆入队被取消时沙箱仍释放，再在 `f7ac2ca` 用嵌套 `finally` 保护沙箱清理、computer 释放与 span 收尾，经四阶段取消测试（stub）静态核验。',
     },
   ],
   engineeringChecklist: [
