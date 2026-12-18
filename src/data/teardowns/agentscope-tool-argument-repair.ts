@@ -76,6 +76,22 @@ const teardown: SourceTeardown = {
       lines: [366, 404],
       role: '检查权限输入、实参及原始工具调用记录。',
     },
+    {
+      id: 'tool-base-dispatch',
+      commitSha: 'a6a86d819ff5bee2f62bfec743f529ba8a58ff0d',
+      path: 'src/agentscope/tool/_base.py',
+      symbol: '_call_from_json',
+      lines: [208, 240],
+      role: '演进（a6a86d81）：在 JSON 语法修补之后，统一衔接 schema 验证、别名与 Python 类型转换以及中间件链调度。',
+    },
+    {
+      id: 'test-tool-alias-coerce',
+      commitSha: 'a6a86d819ff5bee2f62bfec743f529ba8a58ff0d',
+      path: 'tests/tool_middleware_test.py',
+      symbol: 'test_alias_ownership',
+      lines: [337, 385],
+      role: '演进（a6a86d81）：验证别名归属、嵌套值转换与校验失败时不进入实际工具执行。',
+    },
   ],
   sections: [
     {
@@ -109,6 +125,13 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['validate', 'dispatch', 'permission', 'dropped'],
     },
+    {
+      heading: '2026.12 演进（a6a86d81）：修复 JSON 之后，交给工具的是字符串还是有类型的 Python 对象？',
+      body: [
+        '语法修补只是第一关。提交 `a6a86d81` 在 `src/agentscope/tool/_base.py` 的 `_call_from_json()` 与工具中间件链中补齐了从 JSON 文本到验证、别名映射、Python 类型转换与最终调度的完整分层：模型传入的别名参数与嵌套值会先通过 schema 校验与类型转换，变成目标 Python 类型对象再进入工具函数；任何无效或越界参数都在校验层拦截，绝不进入底层工具执行（`tool_middleware_test.py` L337-385 静态核验，未覆盖全部第三方框架适配与自定义类型）。',
+      ],
+      evidence: ['tool-base-dispatch', 'test-tool-alias-coerce'],
+    },
   ],
   verification: {
     input: '中间和末尾各放一次未加引号的 celsius，再加入字符串整数、半截数组和嵌套缺失字段。',
@@ -139,6 +162,12 @@ const teardown: SourceTeardown = {
       ref: '082d600',
       url: 'https://github.com/agentscope-ai/agentscope/commit/082d6006161f543e26e06f962c16387cb8322151',
       change: '增加最小修复对照，拒绝把分隔符吸收到裸值中的流式修复。',
+    },
+    {
+      date: '2026.12.16',
+      ref: 'a6a86d81',
+      url: 'https://github.com/agentscope-ai/agentscope/commit/a6a86d819ff5bee2f62bfec743f529ba8a58ff0d',
+      change: '【T-36-E1 演进】在 `tool/_base.py` 补齐语法修补后的验证、别名映射、Python 类型转换与中间件调度分层，无效参数不得进入工具函数（静态核验，未运行 pytest）。',
     },
   ],
   engineeringChecklist: ['把裸值放在首位、中间和末尾各测一次，打印值的完整表示。', '分别断言输入原文、权限参数和工具实际接收值。', '补测没有可靠对照时的行为，以及合法对象经修复后丢字段的情形。'],
