@@ -86,6 +86,22 @@ const teardown: SourceTeardown = {
       symbol: 'root_handoff',
       role: '子代理与根会话之间的控制权与结果交接机制',
     },
+    {
+      id: 'codex-exec-launch-flags',
+      commitSha: '809ed3d5e4d4a83158cde1f4383e173df01fb9bd',
+      path: 'codex-rs/exec/src/launch_flags.rs',
+      symbol: 'ExecLaunchFlags',
+      lines: [7, 40],
+      role: '演进（809ed3d5）：定义仅用于新建本地 `codex exec` 会话的子代理启动参数（`--subagents` / `--no-subagents`），通过 `apply_launch_flags()` 转为 `agents.enabled` 覆盖并拒绝 `resume`/`fork`/`review`/`--remote`/`--cloud`。',
+    },
+    {
+      id: 'test-codex-exec-launch-flags',
+      commitSha: '809ed3d5e4d4a83158cde1f4383e173df01fb9bd',
+      path: 'codex-rs/exec/src/cli_tests.rs',
+      symbol: 'subagent_flags_require_a_fresh_local_exec_prompt',
+      lines: [170, 200],
+      role: '演进（809ed3d5）：对照本地新会话参数按最后出现标志生效，以及 `resume`/`fork`/`review`/`--remote`/`--cloud` 传入子代理开关时直接报错拒绝。',
+    },
   ],
   diagramTitle: 'openai/codex · LocalAgentControl 多代理控制面架构（commit ec746e0）',
   diagramCaption:
@@ -176,6 +192,13 @@ const teardown: SourceTeardown = {
         '**委派/定时回合的“开场项”识别（`#67995` `29c1cba`）**：子代理委派（`<codex_delegation>`）或定时自动化（`automation_run` / `automation_update` / `<heartbeat>`）往往以一条工具输出作为开场；旧摘要只找第一条 `UserMessage`，会导致后续人类中途插话（steering）反客为主变成“开场提示”。现在 `TurnItemsView::Summary` 先跳过开头的压缩项，用 `is_delivered_prompt()` 识别合法委派/定时开场（否则回退第一条 `UserMessage`），且 `TurnCache` 在发布回合元数据前会核对存储历史中该 `prompt_id` 确实存在，确保实时与持久化摘要认同一个开场项，后续插话老实记为 steer。',
       ],
     },
+    {
+      heading: '5. 2026.12 演进（809ed3d5）：`codex exec` 新建线程 vs 恢复旧线程，子代理开关为何不通用？',
+      body: [
+        '在 `codex-rs/exec/src/launch_flags.rs` 中，Codex 为本地新建的 `codex exec` 会话引入了 `ExecLaunchFlags`（`--subagents` / `--no-subagents`），按最后一个标志覆盖生成 `agents.enabled=true|false`。但恢复旧线程（`exec resume`）、分叉（`fork`）、评审（`review`）以及 `--remote` / `--cloud` 入口均会直接拒绝这类启动专用开关（`subagent_flags_require_a_fresh_local_exec_prompt`），防止在已有历史和工具声明的旧会话上临时改写子代理工具集导致前后不一致（静态核验，未验证远程或云端入口）。',
+      ],
+      evidence: ['codex-exec-launch-flags', 'test-codex-exec-launch-flags'],
+    },
   ],
   invariants: [
     '派生边状态写入严格保序：`PendingSpawn::drop` 必须先等待挂起的 `Open` 边写入完成，才能执行 `Closed` 边更新，杜绝数据库乱序覆盖。',
@@ -220,6 +243,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/openai/codex/pull/67995',
       change:
         '【T-03-E2 演进】`TurnItemsView::Summary` 与 `TurnCache` 跳过开头压缩项后优先以 `is_delivered_prompt()` 识别委派/定时开场（否则回退首条 `UserMessage`），并在发布回合元数据前向存储历史确认该 `prompt_id` 存在，保证实时与存储摘要一致、后续用户插话准确记为 steer。',
+    },
+    {
+      date: '2026.12.16',
+      ref: '809ed3d5',
+      url: 'https://github.com/openai/codex/commit/809ed3d5e4d4a83158cde1f4383e173df01fb9bd',
+      change:
+        '【T-03-E3 演进】`ExecLaunchFlags` 限定 `--subagents`/`--no-subagents` 仅适用于新建本地 `codex exec` 会话，在 `resume`/`fork`/`review`/`--remote`/`--cloud` 入口显式报错拒绝（静态核验，未运行 cargo test）。',
     },
   ],
   engineeringChecklist: [
