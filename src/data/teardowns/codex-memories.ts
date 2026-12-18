@@ -91,6 +91,22 @@ const teardown: SourceTeardown = {
       symbol: 'read / list / search / ad_hoc_note',
       role: '暴露给模型的记忆扩展工具集，支持主动检索记忆目录与写入临时笔记',
     },
+    {
+      id: 'codex-exec-memory-options',
+      commitSha: '4cfd1fbb1c9c9caf7496ff810ce1f95a7fdd1f51',
+      path: 'codex-rs/exec/src/conversation_options.rs',
+      symbol: 'MemoryOptions',
+      lines: [31, 56],
+      role: '演进（4cfd1fbb）：定义 `--read-memories` / `--no-read-memories` 单次命令行开关，按最后出现标志覆盖 profile 的记忆读取设置（仅控读入，不删记忆）。',
+    },
+    {
+      id: 'test-codex-exec-memory-override',
+      commitSha: '4cfd1fbb1c9c9caf7496ff810ce1f95a7fdd1f51',
+      path: 'codex-rs/exec/tests/suite/memories.rs',
+      symbol: 'memory_preference_overrides_the_profile_for_one_prompt',
+      lines: [7, 55],
+      role: '演进（4cfd1fbb）：对照 profile 开启/关闭与单次命令参数，核对实际提示是否包含既有记忆摘要。',
+    },
   ],
   diagramTitle: 'openai/codex · 两阶段后台记忆巩固管线（commit ec746e0）',
   diagramCaption:
@@ -178,6 +194,14 @@ const teardown: SourceTeardown = {
         '没有淘汰机制的记忆库用两个月就会堆满过时偏好。Codex 专门在读记忆时解析模型到底引用了哪几条，把真实的引用次数（`usage_count`）和最后使用时间写回数据库。长期无人问津的旧记忆会被定期清理，下次整理时 Git Diff 里出现“删除记录”，巩固代理就会顺手把过时条目从 `MEMORY.md` 里删干净。',
       ],
     },
+    {
+      heading: '4. 2026.12 演进（4cfd1fbb）：单次 `codex exec` 能否覆盖 profile 的记忆读取设置？',
+      body: [
+        '在自动化脚本或一次性排查任务里，用户有时希望临时关闭或开启既有记忆注入，而不改动全局 profile 配置。提交 `4cfd1fbb` 在 `codex-rs/exec/src/conversation_options.rs` 中引入 `MemoryOptions`（`--read-memories` / `--no-read-memories`），通过 `memory_preference()` 仅对本次新建本地 prompt 或 review 覆盖 profile 的记忆读取开关。',
+        '`memories.rs`（`memory_preference_overrides_the_profile_for_one_prompt`）对照 profile 开关与单次命令参数检查发往模型的实际提示是否包含既有摘要。需要明确边界：关闭读入只是本次不注入记忆，绝不等于删除磁盘上的既有记忆文件（静态核验，未运行真实 Codex 请求或 cargo test）。',
+      ],
+      evidence: ['codex-exec-memory-options', 'test-codex-exec-memory-override'],
+    },
   ],
   invariants: [
     '仅非临时、非子代理的 Root Session 启动时触发写管线，防止子代理递归触发后台记忆抽取风暴。',
@@ -208,6 +232,12 @@ const teardown: SourceTeardown = {
       ref: 'ec746e0',
       url: 'https://github.com/openai/codex/commit/ec746e0366ab26dae37f3a24d46fc081238e4c05',
       change: '基准拆解：记录 `codex-memories-read` / `write` 双 Crate 分离、Git Baseline Diff 驱动巩固与 `usage_count` 淘汰闭环。',
+    },
+    {
+      date: '2026.12.18',
+      ref: '4cfd1fbb',
+      url: 'https://github.com/openai/codex/commit/4cfd1fbb1c9c9caf7496ff810ce1f95a7fdd1f51',
+      change: '【T-02-E1 演进】`MemoryOptions` 支持在单次 `codex exec` 中用 `--read-memories` / `--no-read-memories` 覆盖 profile 的记忆读取设置；关闭读入仅影响本次提示注入，不删除磁盘记忆（静态核验，未运行 cargo test）。',
     },
   ],
   engineeringChecklist: [
