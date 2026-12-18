@@ -76,6 +76,22 @@ const teardown: SourceTeardown = {
       symbol: 'OpenKruise Sandbox Backend',
       role: '基于 OpenKruise SandboxSet 的云原生弹性沙箱后端适配，支持动态卷挂载与原地镜像升级',
     },
+    {
+      id: 'agentteams-notif-etag-cache',
+      commitSha: '3a6962a8fcdba92de51a2e2e3bed435e51f5bcf4',
+      path: 'agentteams-controller/internal/server/task_notifications.go',
+      symbol: 'isSettledTaskVersion',
+      lines: [34, 65],
+      role: '演进（3a6962a8）：缓存已结清任务对象的 `(key, etag)` 版本，仅当列表 ETag 与已核验结清版本一致时跳过重复对象读。',
+    },
+    {
+      id: 'test-agentteams-notif-cache',
+      commitSha: '3a6962a8fcdba92de51a2e2e3bed435e51f5bcf4',
+      path: 'agentteams-controller/internal/server/task_notifications_cache_test.go',
+      symbol: 'TestRecoverySkipsOnlyUnchangedSettledTasks',
+      lines: [64, 125],
+      role: '演进（3a6962a8）：对照已结清未变（跳过读）、待恢复/ETag 不可靠/缓存满与畸形值（继续读），验证扫描减少对象读且不漏补送。',
+    },
   ],
   diagramTitle: 'agentscope-ai/AgentTeams · K8s 控制器编排与防脑裂 Runtime Handoff 状态机（commit 74de68f）',
   diagramCaption:
@@ -178,6 +194,13 @@ const teardown: SourceTeardown = {
           '上述 2026.12 演进均基于固定提交（`2a09f86`、`391650c`、`95be2218`、`e5b4cc00`、`ef1cd385`、`02743790`、`b29d61d`、`2c6abfd`、`b06118e`）的源码与单测静态核验，上游合入不等同于已随正式版发布。',
       },
     },
+    {
+      heading: '5. 2026.12 演进（3a6962a8）：恢复扫描怎么少读元数据，又不会漏掉待补送通知？',
+      body: [
+        '在周期性扫描对象存储以补送未达任务通知时，每轮都全量 `GetObject` 读取已结清任务会造成大量冗余 IO。提交 `3a6962a8` 在 `task_notifications.go` 中为已结清任务增加 `(key, etag)` 缓存（`isSettledTaskVersion` / `rememberSettledTaskVersion`）：只有在列表返回的 ETag 可靠且与缓存中“已核验无待恢复工作（`taskHasNoRecoveryWork`）”的版本完全一致时，才跳过本次对象正文读取；只要任务仍有待补送通知、ETag 不可靠、缓存容量已满或先前值是畸形 JSON，都会照常重新读取（`task_notifications_cache_test.go` L64-125 静态核验；列表调用仍会发生，未验真实存储负载）。',
+      ],
+      evidence: ['agentteams-notif-etag-cache', 'test-agentteams-notif-cache'],
+    },
   ],
   invariants: [
     'Kubernetes 运行时移交在确认旧 Pod 所有容器均由 kubelet 上报确定终止态前，绝不摘除 `agentteams.io/confirm-runtime-stop` Finalizer，且绝不使用强制删除绕过停机观测。',
@@ -238,6 +261,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/agentscope-ai/AgentTeams/pull/1873',
       change:
         '【T-19-E5/E6 演进】公开阶段摘要与完整报告分开封口保存，Matrix 重试投递校验相同封口字节、保留显式提交产物与投递身份，并固定六个已验 Harness 修订版（#1873/#1874）；严校节点 ID 且仅允许原房间原 Leader 恢复未保存的首版规划（非所有者/跨房间拒，队伍角色 ≠ 跨房间授权，不涉已派活任务）（#1868）。',
+    },
+    {
+      date: '2026.12.16',
+      ref: '3a6962a8',
+      url: 'https://github.com/agentscope-ai/AgentTeams/commit/3a6962a8fcdba92de51a2e2e3bed435e51f5bcf4',
+      change:
+        '【T-19-E7 演进】`task_notifications.go` 仅对已核验结清且 ETag 未变的对象跳过二次读取，对有待恢复工作、ETag 不可靠、缓存满及畸形值继续重读（静态核验，未运行 go test）。',
     },
   ],
   engineeringChecklist: [
