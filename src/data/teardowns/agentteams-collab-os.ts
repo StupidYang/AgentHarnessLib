@@ -108,6 +108,22 @@ const teardown: SourceTeardown = {
       lines: [14, 135],
       role: '演进（4d74a2bc）：对照 30 秒内跳过、超窗重刷、策略变更立即刷新及部分失败不缓存立即重试。',
     },
+    {
+      id: 'agentteams-phase-recovery',
+      commitSha: 'bc66b6bd51d12fccb839a95b40fd00f4023bdef5',
+      path: 'agentteams-controller/internal/server/coordination_retry.go',
+      symbol: 'recoverUnfinishedPhase',
+      lines: [39, 78],
+      role: '演进（T-19-E9）：派单已确认投递但 Leader 阶段未终结时，通过 `recoverUnfinishedPhase` 与 `coordinationPhasePending` 在重启后沿原阶段恢复，不重复发送公开发言。',
+    },
+    {
+      id: 'test-agentteams-phase-recovery',
+      commitSha: 'bc66b6bd51d12fccb839a95b40fd00f4023bdef5',
+      path: 'agentteams-controller/internal/server/coordination_retry_test.go',
+      symbol: 'TestLeaderCompletionRecoveryAfterFinalReply',
+      lines: [422, 470],
+      role: '对照已确认投递但阶段未终结、重启恢复原阶段与完成态，以及与 `#1935` 漏派单（`TestLostHandoffRetriesThroughOutbox`）的区别。',
+    },
   ],
   diagramTitle: 'agentscope-ai/AgentTeams · K8s 控制器编排与防脑裂 Runtime Handoff 状态机（commit 74de68f）',
   diagramCaption:
@@ -224,6 +240,14 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['agentteams-minio-refresh-ttl', 'test-agentteams-minio-refresh'],
     },
+    {
+      heading: '7. 2026.12 演进（T-19-E9）：派单已确认但 Leader 没走完，恢复从哪一阶段继续？',
+      body: [
+        '如果控制面已经确认派单送达，但 Leader 在当前阶段尚未走到终结态就发生进程重启，简单重发派单会导致重复发言或状态倒退。提交 `bc66b6bd` 在 `coordination_retry.go` 中引入 `recoverUnfinishedPhase` 与 `coordinationPhasePending`：只有当当前阶段尝试的最终回复确实已投递（且阶段仍未结清）时，才在重启后沿原阶段继续推进到完成状态，而不是从头重新派单。',
+        '这一机制与 `#1935` 解决的“漏派单通过 outbox 重试（`TestLostHandoffRetriesThroughOutbox`）”属于两个不同故障面；上游单测 `TestLeaderCompletionRecoveryAfterFinalReply` 与 `TestCoordinationPhaseCallbackIsScopedAndRetryIsDurable` 在控制面夹具下验证了原阶段恢复与不重复公开发言（静态核验，不外推 Matrix 实服送达）。',
+      ],
+      evidence: ['agentteams-phase-recovery', 'test-agentteams-phase-recovery'],
+    },
   ],
   verification: {
     input: '固定提交 `3a6962a8`（任务通知 ETag 缓存）与 `4d74a2bc`（MinIO 30 秒重刷窗口与部分失败重试）对应的源码与 Go 单测。',
@@ -304,6 +328,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/agentscope-ai/AgentTeams/commit/4d74a2bce7669fc3ae25eae8d584053caca7dac6',
       change:
         '【T-19-E8 演进】`minio_admin.go` 引入 30 秒不延期 `refreshWindow` 与摘要缓存，常规重刷短期跳过重复管理写，策略变更或部分失败立即重试（静态核验，未运行 go test）。',
+    },
+    {
+      date: '2026.12.19',
+      ref: 'bc66b6b',
+      url: 'https://github.com/agentscope-ai/AgentTeams/commit/bc66b6bd51d12fccb839a95b40fd00f4023bdef5',
+      change:
+        '【T-19-E9 演进】`coordination_retry.go` 增加 `recoverUnfinishedPhase`，针对派单已确认但 Leader 阶段未终结的场景在重启后恢复原阶段与完成状态，区分于 `#1935` 漏派单（静态核验，不外推 Matrix 实服）。',
     },
   ],
   engineeringChecklist: [
