@@ -140,6 +140,22 @@ const teardown: SourceTeardown = {
       lines: [72, 102],
       role: '对照单附件报告随正确版本同事件到场，以及多附件与无附件情形；夹具验证不等同真实 Matrix 投递。',
     },
+    {
+      id: 'agentteams-accept-recheck-cancel',
+      commitSha: '7b845a8af097a275f55fb8e46dc96f523009870f',
+      path: 'plugins/teamharness/mcp/project/flow.py',
+      symbol: 'rebase_acceptance',
+      lines: [287, 340],
+      role: '演进（T-19-E11）：Leader 验收重试在写回前重新同步权威项目状态（`rebase_acceptance`），若期间本任务或兄弟任务已被取消，重读后保留取消态，不被旧快照覆写回去。',
+    },
+    {
+      id: 'test-agentteams-accept-recheck-cancel',
+      commitSha: '7b845a8af097a275f55fb8e46dc96f523009870f',
+      path: 'plugins/tests/teamharness/test_pause_gate.py',
+      symbol: 'test_accept_task_result_rechecks_cancellation',
+      lines: [2085, 2170],
+      role: '在读取与接受之间插入本任务取消或并发兄弟任务取消，验证重读后保留取消态而不被旧快照回滚。',
+    },
   ],
   diagramTitle: 'agentscope-ai/AgentTeams · K8s 控制器编排与防脑裂 Runtime Handoff 状态机（commit 74de68f）',
   diagramCaption:
@@ -272,6 +288,14 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['agentteams-single-artifact-matrix', 'test-agentteams-single-artifact'],
     },
+    {
+      heading: '9. 2026.12 演进（T-19-E11）：重试 Leader 验收时，取消状态会被旧快照改回去吗？',
+      body: [
+        '在 Leader 发起验收（`accept_task_result`）与真正落盘之间，如果并发插入了本任务或兄弟任务的取消事件，直接拿初次读取的旧计划快照做重试写回会把取消状态覆盖掉。提交 `7b845a8a` 在 `plugins/teamharness/mcp/project/flow.py`（L287-340）中通过 `_sync_project(..., accepting_task_id=task_id, rebase_acceptance=apply_decision)` 强制在验收写回前重拉权威任务记录并重新校验任务状态（`submitted`）与提交身份，确保重试不会绕过门控或把已取消任务改回完成态。',
+        '上游单测 `test_accept_task_result_rechecks_cancellation` 与 `test_accept_preserves_concurrent_sibling_cancellation` 在读取与接受的窗口之间分别注入本任务取消和并发兄弟取消，验证重读后两者取消状态都被完整保留（静态核验，范围限于 teamharness 插件验收流，不外推其他存储和前端）。',
+      ],
+      evidence: ['agentteams-accept-recheck-cancel', 'test-agentteams-accept-recheck-cancel'],
+    },
   ],
   verification: {
     input: '固定提交 `3a6962a8`（任务通知 ETag 缓存）与 `4d74a2bc`（MinIO 30 秒重刷窗口与部分失败重试）对应的源码与 Go 单测。',
@@ -366,6 +390,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/agentscope-ai/AgentTeams/commit/1f4913f4216deb47ce005893e1bfe47a57ebe286',
       change:
         '【T-19-E10 演进】单附件交活时在 `coordination_transport.go` 中将报告与正确版本附件合入同一原生 Matrix 事件发送，多附件/无附件另作对照（静态核验，不把 fixture 当真实投递）。',
+    },
+    {
+      date: '2026.12.21',
+      ref: '7b845a8',
+      url: 'https://github.com/agentscope-ai/AgentTeams/commit/7b845a8af097a275f55fb8e46dc96f523009870f',
+      change:
+        '【T-19-E11 演进】`plugins/teamharness/mcp/project/flow.py` 验收重试前经 `rebase_acceptance` 重同步权威状态，防止读取与接受间隙插入的本任务或兄弟任务取消被旧快照覆盖（静态核验，不外推其他存储与前端）。',
     },
   ],
   engineeringChecklist: [
