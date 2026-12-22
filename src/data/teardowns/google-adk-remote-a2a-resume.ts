@@ -35,6 +35,22 @@ const teardown: SourceTeardown = {
       lines: [270, 345],
       role: '验证远程 A2A 转交目标在暂停恢复时启用 `rerun_on_resume`、重绑回调并收到中断回复。',
     },
+    {
+      id: 'adk-remote-a2a-clone-client',
+      commitSha: 'd0cc51ed3d7bce13dada588f21b53c80d57569ec',
+      path: 'src/google/adk/a2a/agent/_remote_a2a_agent.py',
+      symbol: '_mark_a2a_task_failed_event',
+      lines: [185, 225],
+      role: '演进（T-90-E1）：远程 A2A Agent 每轮克隆复用 AgentCard 与底层 HTTP 客户端管理，由原对象负责清理克隆创建的 client，并隔离不同事件循环。',
+    },
+    {
+      id: 'test-adk-remote-a2a-clone',
+      commitSha: 'd0cc51ed3d7bce13dada588f21b53c80d57569ec',
+      path: 'tests/unittests/a2a/agent/test_remote_a2a_agent.py',
+      symbol: '_make_agent_card',
+      lines: [90, 140],
+      role: '跨两轮假 HTTP 统计 AgentCard 获取次数，并验证原对象清理 clone 创建的 client 及不同事件循环对照。',
+    },
   ],
   diagramTitle: 'Google ADK 工作流恢复远程 A2A 转交目标：重入 + 重绑回调 + 携带中断回复',
   diagramCaption: '普通已完成节点恢复时跳过；远程 A2A 转交目标在暂停后必须重新驱动以把中断回复送达远端。',
@@ -77,8 +93,15 @@ const teardown: SourceTeardown = {
         type: 'warning',
         title: '静态核对范围说明',
         content:
-          '本轮未在本地安装 `google-adk` 依赖运行 pytest，也未联调真实远端 A2A 服务器；结论基于固定提交 `2b6986a9` 源码与单测静态核对。',
+          '本轮未在本地安装 `google-adk` 依赖运行 pytest，也未联调真实远端 A2A 服务器；结论基于固定提交 `2b6986a9` 与 `d0cc51ed` 源码与单测静态核对。',
       },
+    },
+    {
+      heading: '演进（T-90-E1）：远程 A2A Agent 每轮克隆，谁复用连接又由谁关闭？',
+      body: [
+        '工作流每轮克隆 `RemoteA2aAgent` 时，如果每个克隆都重新拉取 AgentCard 并各自新建却没人关闭 HTTP client，很快就会引发连接泄漏和重复握手。提交 `d0cc51ed` 在 `_remote_a2a_agent.py` 与 `test_remote_a2a_agent.py` 中明确了连接与 card 归属：同事件循环下跨轮复用已解析的 AgentCard 与底层客户端，并由原对象统一清理 clone 创建的 client；切换到不同事件循环时另做隔离对照（静态核验，不推导网络重试保证）。',
+      ],
+      evidence: ['adk-remote-a2a-clone-client', 'test-adk-remote-a2a-clone'],
     },
   ],
   verification: {
@@ -116,6 +139,12 @@ const teardown: SourceTeardown = {
       ref: '2b6986a',
       url: 'https://github.com/google/adk-python/commit/2b6986a9fd17a1197e6d88ab1183d87de0a8ae87',
       change: '在 `_workflow_graph_utils.py` 中为远程 A2A 转交目标启用 `rerun_on_resume`、重绑回调并传递中断回复。',
+    },
+    {
+      date: '2026.12.19',
+      ref: 'd0cc51e',
+      url: 'https://github.com/google/adk-python/commit/d0cc51ed3d7bce13dada588f21b53c80d57569ec',
+      change: '【T-90-E1 演进】梳理远程 A2A Agent 每轮克隆的连接与 AgentCard 复用归属、原对象清理 clone client 及跨事件循环隔离（静态核验）。',
     },
   ],
   engineeringChecklist: [
