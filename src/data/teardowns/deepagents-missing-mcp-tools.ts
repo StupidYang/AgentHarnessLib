@@ -63,6 +63,22 @@ const teardown: SourceTeardown = {
       lines: [198, 243],
       role: '对照 `claude-sonnet-5-5`（补声明且插 `tool_removal`）与 `claude-sonnet-5`（仅补声明、无中间系统变更块）。',
     },
+    {
+      id: 'talon-mcp-unavailable',
+      commitSha: '7c331f6485264ed5835495abdec9d66c75736d45',
+      path: 'libs/talon/deepagents_talon/mcp.py',
+      symbol: 'MCPConfigError',
+      lines: [110, 155],
+      role: '演进（T-38-E1）：在 MCP 发现与配置层区分“服务成功返回空工具列表”与“已注册 MCP 服务无法加载/不可用”。',
+    },
+    {
+      id: 'test-talon-mcp-search',
+      commitSha: '7c331f6485264ed5835495abdec9d66c75736d45',
+      path: 'libs/talon/tests/unit_tests/test_mcp_search.py',
+      symbol: '_catalog_tool',
+      lines: [20, 80],
+      role: '对照已注册但加载失败的 MCP 服务与成功返回空列表的发现输出，覆盖已加载与未加载状态。',
+    },
   ],
   diagramTitle: 'DeepAgents 处理“历史工具已撤”的两段式策略：占位保合法 + 能力门控撤回',
   diagramCaption: '先保住历史引用不触发 API 校验失败，再只在模型支持对话中工具变更时向后追加 removal/addition 系统块。',
@@ -129,8 +145,15 @@ const teardown: SourceTeardown = {
         type: 'warning',
         title: '静态核对范围说明',
         content:
-          '本轮未在本地安装 `deepagents` 依赖运行 pytest，结论基于固定提交 `a034066b` 的 `mcp_tool_changes.py` 与 `test_mcp_tool_changes.py` 静态核对；占位声明在不同非 Anthropic 提供方上的兼容性及真实缓存命中率未在本文实测。',
+          '本轮未在本地安装 `deepagents` 依赖运行 pytest，结论基于固定提交 `a034066b` 与 `7c331f64` 源码与单测静态核对；占位声明在不同非 Anthropic 提供方上的兼容性及真实网络行为未在本文实测。',
       },
+    },
+    {
+      heading: '演进（T-38-E1）：发现结果应怎样区分“无工具”和“MCP 服务不可用”？',
+      body: [
+        '工具搜索结果返回空列表时，模型必须知道这是“该 MCP 服务正常响应但确实没有匹配工具”，还是“该已注册的 MCP 服务根本连不上或加载失败”。提交 `7c331f64` 在 `libs/talon/deepagents_talon/mcp.py` 与 `test_mcp_search.py` 中将两种状态显式区分开：把无法加载的已注册服务与成功返回空列表的发现输出分开呈现，并覆盖已加载与未加载对照（静态核验，不外推真实网络行为）。',
+      ],
+      evidence: ['talon-mcp-unavailable', 'test-talon-mcp-search'],
     },
   ],
   verification: {
@@ -172,6 +195,12 @@ if supports_tool_changes(model):
       ref: 'a034066',
       url: 'https://github.com/langchain-ai/deepagents/commit/a034066b1181c1a3d4998429e3f494422a7708a2',
       change: '新增 `mcp_tool_changes.py`，通过历史缺失工具占位声明与按模型能力门控的 `tool_removal`/`tool_addition` 锚点插入，兼容 MCP 工具动态撤回与恢复。',
+    },
+    {
+      date: '2026.12.19',
+      ref: '7c331f6',
+      url: 'https://github.com/langchain-ai/deepagents/commit/7c331f6485264ed5835495abdec9d66c75736d45',
+      change: '【T-38-E1 演进】`libs/talon/deepagents_talon/mcp.py` 与 `test_mcp_search.py` 明确区分“服务成功返回空工具列表”与“已注册 MCP 服务加载失败/不可用”（静态核验）。',
     },
   ],
   engineeringChecklist: [
