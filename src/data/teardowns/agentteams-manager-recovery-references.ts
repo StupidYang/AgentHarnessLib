@@ -35,6 +35,22 @@ const teardown: SourceTeardown = {
       lines: [31, 104],
       role: '对照中断后重开、明确停止、同房间认证终态完成三条路径，验证恢复引用的保留与清除时机。',
     },
+    {
+      id: 'agentteams-checkpoint-unreadable',
+      commitSha: 'a8761957a0928618c5dc414beb64b8c298d070bc',
+      path: 'shared/lib/task_recovery.py',
+      symbol: 'RecoveryUnavailable',
+      lines: [88, 115],
+      role: '演进（T-114-E1）：恢复检查点写入收到空或不可解析响应时抛出 `RecoveryUnavailable` 并要求先只读确认当前 Task 状态，禁止盲目重做可能已成功的写操作。',
+    },
+    {
+      id: 'test-agentteams-checkpoint-unreadable',
+      commitSha: 'a8761957a0928618c5dc414beb64b8c298d070bc',
+      path: 'tests/test_task_recovery.py',
+      symbol: 'test_metadata_retry_preserves_execution_fences_and_is_bounded',
+      lines: [386, 468],
+      role: '对照结构化冲突重试与执行栅栏保留、旧容器/已取消任务拒写，以及回复上传先于检查点与事务复用。',
+    },
   ],
   sections: [
     {
@@ -50,6 +66,14 @@ const teardown: SourceTeardown = {
         content:
           '本地持久化回执只代表本机控制面完成状态登记，不构成 Matrix 服务器已投递或终端用户已读的证明。',
       },
+    },
+    {
+      heading: '演进（T-114-E1）：恢复检查点响应不可读，如何不重做可能已成功的写操作？',
+      body: [
+        '写恢复检查点时最危险的故障不是明确返回 4xx/5xx，而是“服务端可能已经提交成功，但响应在传输中变成空包或不可解析文本”。提交 `a8761957` 在 `shared/lib/task_recovery.py`（L88-115）中明确区分了不确定写结果：一旦检查点响应不可读或连接断开，直接抛出 `RecoveryUnavailable` 并提示调用方先只读查询当前 Task 状态，而不是把写请求原地重发一遍。',
+        '上游单测 `tests/test_task_recovery.py`（L386-468）进一步验证了有界结构化冲突重试、执行栅栏防旧容器写入、取消/改派任务拒写，以及仅在只读确认已存在或可复用原事务时避免重复写；边界在于并非所有外部后端都提供可只读确认的状态接口。',
+      ],
+      evidence: ['agentteams-checkpoint-unreadable', 'test-agentteams-checkpoint-unreadable'],
     },
   ],
   verification: {
@@ -69,6 +93,12 @@ const teardown: SourceTeardown = {
       ref: 'c10b742',
       url: 'https://github.com/agentscope-ai/AgentTeams/commit/c10b742244d55a87145e6eb8ef13dbc62fe309fc',
       change: '【T-114 首次建立】拆解 Manager 私聊中断后的持久化恢复引用生命周期与同房间终态清除边界（静态核验）。',
+    },
+    {
+      date: '2026.12.21',
+      ref: 'a876195',
+      url: 'https://github.com/agentscope-ai/AgentTeams/commit/a8761957a0928618c5dc414beb64b8c298d070bc',
+      change: '【T-114-E1 演进】`shared/lib/task_recovery.py` 在恢复检查点响应不可读时抛出 `RecoveryUnavailable` 要求先只读确认当前 Task，避免盲目重做可能已提交的写操作（静态核验）。',
     },
   ],
   engineeringChecklist: [
