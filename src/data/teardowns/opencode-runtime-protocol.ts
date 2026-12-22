@@ -92,6 +92,22 @@ const teardown: SourceTeardown = {
       lines: [1405, 1430],
       role: '演进（987c5a30）：验证当快照携带旧版宿主版本号（如 `"1.0.0"`）而非当前 `RUN_STATE_FORMAT` 时丢弃快照并只报告一次脚本中断；同格式跨宿主升级可继续续跑。',
     },
+    {
+      id: 'opencode-codemode-llm-isolation',
+      commitSha: '6d62256fea729ba16f4ed403871fdc3ce8557eb3',
+      path: 'packages/core/src/tool/plugin/codemode-agents.ts',
+      symbol: 'Plugin',
+      lines: [55, 95],
+      role: '演进（T-06D-E5）：Code Mode 内发起的多次 `llm` 调用相互独立，不共享前一次调用或父会话的对话历史。',
+    },
+    {
+      id: 'test-opencode-codemode-llm-isolation',
+      commitSha: '6d62256fea729ba16f4ed403871fdc3ce8557eb3',
+      path: 'packages/core/test/codemode-agents-e2e.test.ts',
+      symbol: 'SubagentTool',
+      lines: [1, 40],
+      role: 'Code Mode 端到端测试：对照带 `system` 与不带 `system` 的两次 `llm` 调用，验证 provider 请求历史不含前一次调用或父会话内容。',
+    },
   ],
   diagramTitle: 'anomalyco/opencode · 门铃执行协调器、持久化 Bus 与背压 SSE 数据流（commit d916b9a）',
   diagramCaption:
@@ -195,6 +211,13 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['opencode-codemode-run-format', 'test-opencode-codemode-format'],
     },
+    {
+      heading: '6. 2026.12 演进（T-06D-E5）：Code Mode 的两次 `llm` 调用为何不应共享会话历史？',
+      body: [
+        '延续 Code Mode 路径，在脚本中连续发起多次 `llm` 辅助调用时，如果底层把它们挂在同一条持久会话上，第二次调用就会意外带着第一次调用或父会话的上下文。提交 `6d62256f` 在 `codemode-agents.ts` 与 `codemode-agents-e2e.test.ts` 中分别验证带 `system` 与不带 `system` 的两次调用：发往 provider 的请求与历史彼此隔离，既不混入前一次 `llm` 调用也不混入父会话历史（静态核验）。',
+      ],
+      evidence: ['opencode-codemode-llm-isolation', 'test-opencode-codemode-llm-isolation'],
+    },
   ],
   verification: {
     input: '固定提交 `987c5a30` 的 `codemode/tool.ts` 与 `durable-tool-restart.test.ts`：对照同格式跨宿主升级与旧版版本号快照。',
@@ -247,6 +270,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/anomalyco/opencode/commit/987c5a30be0c2370c53108929d0ba5978d6e4a1e',
       change:
         '【T-06D-E4 演进】Code Mode 持久化快照改由 `RUN_STATE_FORMAT = "run-state/1"` 与 `psychoscript` 引擎相容性判定，同格式宿主升级可续跑，格式变化则丢弃快照并仅报告一次中断（静态核验，未运行测试）。',
+    },
+    {
+      date: '2026.12.20',
+      ref: '6d62256',
+      url: 'https://github.com/anomalyco/opencode/commit/6d62256fea729ba16f4ed403871fdc3ce8557eb3',
+      change:
+        '【T-06D-E5 演进】`codemode-agents.ts` 保证 Code Mode 内带/不带 `system` 的两次 `llm` 调用互不共享前一次调用或父会话历史（静态核验）。',
     },
   ],
   engineeringChecklist: [
