@@ -360,23 +360,23 @@ code {
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(circle at 92% 10%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 44%),
-    radial-gradient(circle at 6% 96%, color-mix(in srgb, var(--openai) 12%, transparent), transparent 46%),
+    radial-gradient(ellipse 60% 70% at 96% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 60%),
+    radial-gradient(ellipse 50% 60% at 4% 100%, color-mix(in srgb, var(--openai) 9%, transparent), transparent 60%),
     var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 44px 40px 38px;
+  padding: 40px 40px 34px;
   margin-bottom: 36px;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
 }
 
 .hero::before {
   content: '';
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(color-mix(in srgb, var(--border-strong) 45%, transparent) 1px, transparent 1px);
-  background-size: 24px 24px;
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.45), transparent 72%);
+  background-image: radial-gradient(color-mix(in srgb, var(--border-strong) 38%, transparent) 1px, transparent 1px);
+  background-size: 26px 26px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.35), transparent 65%);
   pointer-events: none;
 }
 
@@ -400,10 +400,11 @@ code {
 }
 
 .hero h1 {
-  font-size: clamp(28px, 3.8vw, 42px);
-  line-height: 1.2;
+  font-size: clamp(28px, 3.6vw, 40px);
+  font-weight: 700;
+  line-height: 1.22;
   letter-spacing: -0.025em;
-  margin: 0 0 14px;
+  margin: 0 0 12px;
 }
 
 .hero-desc {
@@ -465,26 +466,26 @@ code {
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
-  gap: 14px;
+  gap: 12px;
 }
 
 .stat-box {
-  background: color-mix(in srgb, var(--bg) 78%, var(--bg-elevated));
-  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-subtle) 72%, var(--bg-elevated));
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
-  padding: 16px 18px;
-  transition: border-color 0.16s ease, transform 0.16s ease;
+  padding: 15px 18px;
+  transition: border-color 0.16s ease, background 0.16s ease;
 }
 
 .stat-box:hover {
-  border-color: var(--border-strong);
-  transform: translateY(-1px);
+  border-color: var(--border);
+  background: var(--bg-elevated);
 }
 
 .stat-num {
-  font-size: 25px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
@@ -518,6 +519,12 @@ code {
 }
 
 /* Grids */
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
 .grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -735,32 +742,32 @@ code {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg);
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: var(--bg-subtle);
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  transition: all 0.14s ease;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
 .chip:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+  border-color: var(--border);
   color: var(--text);
   background: var(--bg-elevated);
 }
 
 .chip.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 30%, transparent);
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg-elevated);
+  font-weight: 600;
 }
 
 .chip.is-empty {
-  opacity: 0.45;
+  opacity: 0.42;
 }
 
 .chip.is-empty:hover {
@@ -1139,7 +1146,14 @@ tbody tr:hover td {
   color: var(--text-muted);
 }
 
+@media (max-width: 1120px) {
+  .grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 960px) {
+  .grid-4,
   .grid-3 {
     grid-template-columns: minmax(0, 1fr);
   }

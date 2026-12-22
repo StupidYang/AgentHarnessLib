@@ -190,7 +190,6 @@ export const RadarPage: React.FC<Props> = ({ onNavigate }) => {
           </div>
         </div>
       </div>
-      <p role="status">当前显示 {filtered.length} 个仓库。最近提交列包含文档、发布和依赖更新。</p>
       {/* Repo Liveness Matrix */}
       <div className="table-wrap" style={{ marginBottom: 28 }}>
         <table>
@@ -270,21 +269,30 @@ export const RadarPage: React.FC<Props> = ({ onNavigate }) => {
                   </td>
                   <td>
                     {matchedTeardowns.length > 0 ? (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                        {matchedTeardowns.map((td) => (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {matchedTeardowns.slice(0, 2).map((td) => (
                           <button
                             key={td.id}
                             className="btn-secondary"
-                            style={{ padding: '5px 9px', fontSize: 12, textAlign: 'left', whiteSpace: 'normal', justifyContent: 'space-between' }}
+                            style={{ padding: '5px 9px', fontSize: 12, textAlign: 'left', whiteSpace: 'normal', justifyContent: 'space-between', lineHeight: 1.4 }}
                             onClick={() => onNavigate({ page: 'teardowns', teardownId: td.id })}
                           >
                             <span>
                               <FileCode2 size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-                              {td.title}
+                              {td.title.length > 34 ? `${td.title.slice(0, 34)}…` : td.title}
                             </span>
-                            <ArrowRight size={12} />
+                            <ArrowRight size={12} style={{ flexShrink: 0 }} />
                           </button>
                         ))}
+                        {matchedTeardowns.length > 2 && (
+                          <button
+                            className="chip-toggle-btn"
+                            style={{ alignSelf: 'flex-start' }}
+                            onClick={() => onNavigate({ page: 'teardowns', repo: matchedTeardowns[0].repo })}
+                          >
+                            查看全部 {matchedTeardowns.length} 篇拆解 →
+                          </button>
+                        )}
                       </div>
                     ) : (
                       <a

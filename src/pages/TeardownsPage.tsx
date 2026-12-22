@@ -176,8 +176,8 @@ export const TeardownsPage: React.FC<Props> = ({
   }, []);
 
   const displayedRepos = useMemo(() => {
-    if (showAllRepos || repos.length <= 12) return repos;
-    const top = repos.slice(0, 12);
+    if (showAllRepos || repos.length <= 10) return repos;
+    const top = repos.slice(0, 10);
     if (repo !== 'all' && !top.some(([name]) => name === repo)) {
       const current = repos.find(([name]) => name === repo);
       if (current) return [...top, current];
@@ -288,8 +288,8 @@ export const TeardownsPage: React.FC<Props> = ({
               <span className="badge badge-neutral">核对：{selected.analyzedDate}</span>
             </div>
 
-            <h1 className="teardown-title">{selected.title}</h1>
-            <p className="teardown-subtitle">{selected.subtitle}</p>
+            <h1 className="teardown-title"><InlineText text={selected.title} /></h1>
+            <p className="teardown-subtitle"><InlineText text={selected.subtitle} /></p>
 
             <div className="article-links" style={{ marginTop: 0 }}>
               <a
@@ -819,7 +819,7 @@ export const TeardownsPage: React.FC<Props> = ({
         <div className="filter-row">
           <div className="filter-row-head">
             <span className="filter-label">按仓库筛选（{repos.length} 个项目）</span>
-            {repos.length > 12 && (
+            {repos.length > 10 && (
               <button
                 className="chip-toggle-btn"
                 onClick={() => setShowAllRepos((v) => !v)}
@@ -979,7 +979,7 @@ export const TeardownsPage: React.FC<Props> = ({
                     </span>
                   </div>
 
-                  <h3 className="teardown-card-title">{item.title}</h3>
+                  <h3 className="teardown-card-title"><InlineText text={item.title} /></h3>
                   <p className="teardown-card-desc">
                     <InlineText text={item.oneLiner} />
                   </p>

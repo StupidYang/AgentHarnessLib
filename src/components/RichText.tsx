@@ -7,17 +7,25 @@ import type { CodeBlockData } from '../types';
  * so raw backticks never leak into rendered prose.
  */
 export const InlineText: React.FC<{ text: string }> = ({ text }) => {
-  const tokens = text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
+  const renderCode = (segment: string, keyPrefix: string) => {
+    const parts = segment.split(/(`[^`]+`)/g);
+    return parts.map((part, idx) =>
+      part.startsWith('`') && part.endsWith('`') && part.length > 2 ? (
+        <code key={`${keyPrefix}-${idx}`}>{part.slice(1, -1)}</code>
+      ) : (
+        <React.Fragment key={`${keyPrefix}-${idx}`}>{part}</React.Fragment>
+      )
+    );
+  };
+
+  const tokens = text.split(/(\*\*[^*]+\*\*)/g);
   return (
     <>
       {tokens.map((tok, i) => {
-        if (tok.startsWith('`') && tok.endsWith('`') && tok.length > 2) {
-          return <code key={i}>{tok.slice(1, -1)}</code>;
-        }
         if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
-          return <strong key={i}>{tok.slice(2, -2)}</strong>;
+          return <strong key={i}>{renderCode(tok.slice(2, -2), `b${i}`)}</strong>;
         }
-        return <React.Fragment key={i}>{tok}</React.Fragment>;
+        return <React.Fragment key={i}>{renderCode(tok, `t${i}`)}</React.Fragment>;
       })}
     </>
   );

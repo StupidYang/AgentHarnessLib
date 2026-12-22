@@ -105,27 +105,49 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
         </button>
       </div>
 
-      <div className="grid-3">
+      <div className="grid-4">
         {(Object.keys(SUBSYSTEM_LABELS) as TeardownSubsystem[]).map((sub) => {
           const count = ALL_TEARDOWNS.filter((t) => t.subsystem === sub).length;
           return (
             <div
               key={sub}
               className="card card-interactive"
+              style={{ padding: '18px 18px', display: 'flex', flexDirection: 'column', gap: 8 }}
               onClick={() => onNavigate({ page: 'teardowns', subsystem: sub })}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                 <span className={`badge ${SUBSYSTEM_BADGE_CLASS[sub]}`}>{SUBSYSTEM_LABELS[sub]}</span>
-                <span style={{ fontSize: 12, fontWeight: 700, color: count > 0 ? 'var(--accent)' : 'var(--text-muted)' }}>
-                  {count > 0 ? `${count} 篇已上线` : '待认领'}
+                <span style={{ fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-mono)', color: count > 0 ? 'var(--text-secondary)' : 'var(--text-muted)' }}>
+                  {count} 篇
                 </span>
               </div>
-              <p style={{ margin: 0, fontSize: 13.2, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+              <p style={{ margin: 0, fontSize: 12.8, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
                 {SUBSYSTEM_DESCS[sub]}
               </p>
             </div>
           );
         })}
+        <div
+          className="card card-interactive"
+          style={{
+            padding: '18px 18px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: 8,
+            background: 'linear-gradient(135deg, var(--accent-soft), var(--bg-elevated))',
+            borderColor: 'var(--accent-border)',
+          }}
+          onClick={() => onNavigate({ page: 'teardowns' })}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span className="badge badge-core">全部拆解索引</span>
+            <ArrowRight size={15} color="var(--accent)" />
+          </div>
+          <p style={{ margin: 0, fontSize: 12.8, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            按 {new Set(ALL_TEARDOWNS.map((t) => t.repo)).size} 个一线开源仓库、子系统或关键词检索全部 {ALL_TEARDOWNS.length} 篇固定版本拆解。
+          </p>
+        </div>
       </div>
 
       {/* Latest Source Teardowns */}
@@ -169,7 +191,7 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
                   {done ? '✓ 已研读' : `${item.language} · ${item.readMinutes} 分钟`}
                 </span>
               </div>
-              <h3 className="teardown-card-title">{item.title}</h3>
+              <h3 className="teardown-card-title"><InlineText text={item.title} /></h3>
               <p className="teardown-card-desc"><InlineText text={item.oneLiner} /></p>
               <div className="teardown-card-footer">
                 <span>{item.sourceFiles.length} 条源码引用 · {item.invariants.length} 条工程不变量</span>
