@@ -34,6 +34,22 @@ const teardown: SourceTeardown = {
       lines: [314, 351],
       role: '测试 949a3c3（`949a3c3`）：围绕 `test_cli_dispatch_preserves_approval_and_replays_after_model_change` 核对固定实现或对照测试边界。',
     },
+    {
+      id: 't-194-e1-ev-1',
+      commitSha: 'd5ae2aafbc8b510e24d42aa60e2699277101cc1f',
+      path: 'libs/code/deepagents_code/agent.py',
+      symbol: '_mcp_tool_search_middleware',
+      lines: [2642, 2690],
+      role: '演进（T-194-E1）：实现 d5ae2aa（`d5ae2aa`）：围绕 `_mcp_tool_search_middleware` 核对固定实现或对照测试边界。',
+    },
+    {
+      id: 't-194-e1-ev-2',
+      commitSha: 'd5ae2aafbc8b510e24d42aa60e2699277101cc1f',
+      path: 'libs/code/tests/unit_tests/test_provider_tool_search.py',
+      symbol: 'test_cli_subagent_dispatches_mcp_tools_like_the_main_agent',
+      lines: [323, 352],
+      role: '演进（T-194-E1）：测试 d5ae2aa（`d5ae2aa`）：围绕 `test_cli_subagent_dispatches_mcp_tools_like_the_main_agent` 核对固定实现或对照测试边界。',
+    },
   ],
   sections: [
     {
@@ -48,6 +64,14 @@ const teardown: SourceTeardown = {
         title: '核验范围与局限',
         content: '本篇基于固定提交 `949a3c3` 的源码与单测静态核对，未在本机安装上游依赖运行测试套件；不外推各模型账单或未知提供商。',
       },
+    },
+    {
+      heading: '演进（T-194-E1）：父子 Agent 的工具检索模式为何要一致？',
+      body: [
+        '本轮复核默认分支改动。建议验收：开启延迟发现，核父回合与子任务均可搜索且配置一致，对照显式关闭模式。',
+        '固定提交 `d5ae2aa` 在 `libs/code/deepagents_code/agent.py`（`_mcp_tool_search_middleware`）中落地该演进，并由 `libs/code/tests/unit_tests/test_provider_tool_search.py`（`test_cli_subagent_dispatches_mcp_tools_like_the_main_agent`）提供对照测试。边界说明：不测提供方真实检索结果。（静态核验，未运行本地测试）。',
+      ],
+      evidence: ['t-194-e1-ev-1', 't-194-e1-ev-2'],
     },
   ],
   verification: {
@@ -66,6 +90,12 @@ const teardown: SourceTeardown = {
       ref: 'T-194 (949a3c3)',
       url: 'https://github.com/langchain-ai/deepagents/commit/949a3c3b88063a5b4a4e66d3e16c30e9204aff46',
       change: '【T-194 首次建立】拆解 DeepAgents「同样延迟发现 MCP 工具，客户端与提供方选哪条派发路径？」的固定提交实现与对照测试边界（静态核验）。',
+    },
+    {
+      date: '2026.12.22',
+      ref: 'T-194-E1 (d5ae2aa)',
+      url: 'https://github.com/langchain-ai/deepagents/commit/d5ae2aafbc8b510e24d42aa60e2699277101cc1f',
+      change: '【T-194-E1 演进】父子 Agent 的工具检索模式为何要一致？ 本轮复核默认分支改动。建议验收：开启延迟发现，核父回合与子任务均可搜索且配置一致，对照显式关闭模式。（静态核验）。',
     },
   ],
   engineeringChecklist: [
