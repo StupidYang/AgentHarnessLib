@@ -1,0 +1,79 @@
+import type { SourceTeardown } from '../../types';
+
+const teardown: SourceTeardown = {
+  id: 'deerflow-subtask-projection-identity',
+  repo: 'bytedance/deer-flow',
+  repoUrl: 'https://github.com/bytedance/deer-flow',
+  language: 'TypeScript',
+  subsystem: 'subagent',
+  commitSha: 'c3a301ce10d2072cc69d435a743187a0fccbcefc',
+  analyzedDate: '2026.12',
+  sortOrder: 20261220,
+  title: 'DeerFlow：同一运行复用调用 ID，为什么两张子任务卡不能合在一起？',
+  subtitle: '拆解 `subtask-render.ts` 与 `subtask-card.spec.ts`（c3a301c）：围绕该场景的触发边界、核心实现与对照回归测试逐项核对。',
+  difficulty: '进阶',
+  readMinutes: 6,
+  oneLiner: '同一运行复用调用 ID，为什么两张子任务卡不能合在一起？ 本轮默认分支改动。建议验收：先输入一成一败、各不同用量，再注入迟到历史；核对结果、分步和 Token 仍在各自卡片；只测前端投影，不写成服务端计费修复。',
+  keyFindings: [
+    '核心实现位于 `frontend/src/core/tasks/subtask-render.ts`（`c3a301c` L1-48，符号 `getSubtaskKey`），用于约束该路径上的状态推进与失败出口。',
+    '对照测试见 `frontend/tests/e2e/subtask-card.spec.ts`（`c3a301c` L218-329，符号 `shows failed after a stopped task thread is reloaded`），覆盖最小验收条件与关键反例。',
+    '适用边界：仅基于固定提交源码与测试静态核对，未运行本地测试套件，也不外推未覆盖的外部后端。',
+  ],
+  sourceFiles: [
+    {
+      id: 't-140-ev-1',
+      path: 'frontend/src/core/tasks/subtask-render.ts',
+      symbol: 'getSubtaskKey',
+      lines: [1, 48],
+      role: '实现（`c3a301c`）：围绕 `getSubtaskKey` 核对固定实现或对照测试边界。',
+    },
+    {
+      id: 't-140-ev-2',
+      path: 'frontend/tests/e2e/subtask-card.spec.ts',
+      symbol: 'shows failed after a stopped task thread is reloaded',
+      lines: [218, 329],
+      role: '测试（`c3a301c`）：围绕 `shows failed after a stopped task thread is reloaded` 核对固定实现或对照测试边界。',
+    },
+  ],
+  sections: [
+    {
+      heading: '同一运行复用调用 ID，为什么两张子任务卡不能合在一起？',
+      body: [
+        '本轮默认分支改动。建议验收：先输入一成一败、各不同用量，再注入迟到历史；核对结果、分步和 Token 仍在各自卡片；只测前端投影，不写成服务端计费修复。',
+        '从固定提交（`c3a301c`）源码可以看到，实现侧在 `frontend/src/core/tasks/subtask-render.ts`（`getSubtaskKey`）明确收口了这一边界，并由 `frontend/tests/e2e/subtask-card.spec.ts` 中的 `shows failed after a stopped task thread is reloaded` 提供确定性对照测试。在工程落地时务必注意其适用范围：仅基于固定提交源码与测试静态核对，未运行本地测试套件，也不外推未覆盖的外部后端。',
+      ],
+      evidence: ['t-140-ev-1', 't-140-ev-2'],
+      callout: {
+        type: 'warning',
+        title: '核验范围与局限',
+        content: '本篇基于固定提交 `c3a301c` 的源码与单测静态核对，未在本机安装上游依赖运行测试套件；仅基于固定提交源码与测试静态核对，未运行本地测试套件，也不外推未覆盖的外部后端。',
+      },
+    },
+  ],
+  verification: {
+    input: '固定提交 `c3a301c` 的 `subtask-render.ts` 与 `subtask-card.spec.ts`：本轮默认分支改动。建议验收：先输入一成一败、各不同用量，再注入迟到历史；核对结果、分步和 Token 仍在各自卡片；只测前端投影，不写成服务端计费修复。',
+    assertion: '实现路径（`getSubtaskKey`）与对照用例（`shows failed after a stopped task thread is reloaded`）在触发条件、状态记录与反例边界上保持一致。',
+    result: '本轮未在本地安装上游测试依赖运行自动化测试；结论基于固定提交 `c3a301c` 源码与测试静态核对，并通过 `npm run check:sources` 在线校验全部 2 条引用路径、行号与符号文本。',
+    limit: '未运行本地测试套件；仅基于固定提交源码与测试静态核对，未运行本地测试套件，也不外推未覆盖的外部后端。',
+  },
+  invariants: [
+    '围绕 `getSubtaskKey` 的关键状态判定必须以固定实现与对照测试的显式条件为准，不得混淆中间态与终态。',
+    '适用边界须严格限定：仅基于固定提交源码与测试静态核对，未运行本地测试套件，也不外推未覆盖的外部后端。',
+  ],
+  evolutionLog: [
+    {
+      date: '2026.12.20',
+      ref: 'T-140 (c3a301c)',
+      url: 'https://github.com/bytedance/deer-flow/commit/c3a301ce10d2072cc69d435a743187a0fccbcefc',
+      change: '【T-140 首次建立】拆解 DeerFlow「同一运行复用调用 ID，为什么两张子任务卡不能合在一起？」的固定提交实现与对照测试边界（静态核验）。',
+    },
+  ],
+  engineeringChecklist: [
+    '复现该类边界问题时，先按最小对照用例把正常路径、异常/迟到路径与反例分开断言。',
+    '落盘状态、缓存视图或本地回执不等同于外部系统最终生效，上线前按适用边界补齐端到端兜底。',
+  ],
+  relatedLessonIds: ['multi-agent-and-harness2', 'agent-loop-protocol'],
+  relatedArticleIds: ['anthropic-building-effective-agents'],
+};
+
+export default teardown;
