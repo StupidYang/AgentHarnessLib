@@ -96,7 +96,7 @@ export const SearchModal: React.FC<Props> = ({ open, onClose, onNavigate }) => {
             aria-label="搜索关键词"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder={`全局搜索基础课、代码实战 Lab 或 ${ALL_ARTICLES.length} 篇文献与工程案例...`}
+            placeholder={`全局搜索 ${ALL_TEARDOWNS.length} 篇源码拆解、基础课、代码实战 Lab 或 ${ALL_ARTICLES.length} 篇文献...`}
             style={{
               flex: 1,
               border: 'none',
@@ -106,6 +106,7 @@ export const SearchModal: React.FC<Props> = ({ open, onClose, onNavigate }) => {
               outline: 'none',
             }}
           />
+          <span className="kbd-hint">ESC</span>
           <button
             onClick={onClose}
             aria-label="关闭搜索"

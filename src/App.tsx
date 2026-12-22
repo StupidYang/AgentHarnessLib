@@ -236,6 +236,7 @@ export const App: React.FC = () => {
             >
               <Search size={15} />
               <span className="topbar-action-label">搜索</span>
+              <span className="kbd-hint topbar-action-label">⌘K</span>
             </button>
             <button
               className="icon-btn"
@@ -273,15 +274,15 @@ export const App: React.FC = () => {
       <main className="main-container">
         {/* In-page switcher for "从零手写" */}
         {(route.page === 'fundamentals' || route.page === 'labs') && (
-          <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="subnav-tabs" role="tablist" aria-label="从零手写视图切换">
             <button
-              className={`chip ${route.page === 'fundamentals' ? 'active' : ''}`}
+              className={`subnav-tab ${route.page === 'fundamentals' ? 'active' : ''}`}
               onClick={() => navigate({ page: 'fundamentals', lessonId: FUNDAMENTAL_LESSONS[0]?.id })}
             >
               Step 00–11 基础教程 ({FUNDAMENTAL_LESSONS.length})
             </button>
             <button
-              className={`chip ${route.page === 'labs' ? 'active' : ''}`}
+              className={`subnav-tab ${route.page === 'labs' ? 'active' : ''}`}
               onClick={() => navigate({ page: 'labs', labId: HANDS_ON_LABS[0]?.id })}
             >
               单点机制 Lab ({HANDS_ON_LABS.length})
@@ -291,21 +292,21 @@ export const App: React.FC = () => {
 
         {/* In-page switcher for "归档资料" */}
         {(route.page === 'library' || route.page === 'compare' || route.page === 'roadmap') && (
-          <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="subnav-tabs" role="tablist" aria-label="归档资料视图切换">
             <button
-              className={`chip ${route.page === 'library' ? 'active' : ''}`}
+              className={`subnav-tab ${route.page === 'library' ? 'active' : ''}`}
               onClick={() => navigate({ page: 'library' })}
             >
               一手文献与案例 ({ALL_ARTICLES.length})
             </button>
             <button
-              className={`chip ${route.page === 'compare' ? 'active' : ''}`}
+              className={`subnav-tab ${route.page === 'compare' ? 'active' : ''}`}
               onClick={() => navigate({ page: 'compare' })}
             >
               三家路线对比
             </button>
             <button
-              className={`chip ${route.page === 'roadmap' ? 'active' : ''}`}
+              className={`subnav-tab ${route.page === 'roadmap' ? 'active' : ''}`}
               onClick={() => navigate({ page: 'roadmap' })}
             >
               路线与知识图谱

@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Circle,
   Code2,
   ExternalLink,
@@ -12,10 +14,12 @@ import {
   GitCompare,
   History,
   Lightbulb,
+  RotateCcw,
   Search,
   ShieldCheck,
   Sparkles,
   Wrench,
+  X,
 } from 'lucide-react';
 import { CodeBlock, InlineText } from '../components/RichText';
 import { getArticleById } from '../data/articles';
@@ -157,6 +161,11 @@ export const TeardownsPage: React.FC<Props> = ({
   onToggleComplete,
 }) => {
   const [query, setQuery] = useState('');
+  const [showAllRepos, setShowAllRepos] = useState(false);
+  const [sortBy, setSortBy] = useState<'latest' | 'refs'>('latest');
+  const filterKey = `${repo}|${subsystem}|${query}|${sortBy}`;
+  const [pagination, setPagination] = useState<{ key: string; count: number }>({ key: filterKey, count: 24 });
+  const visibleCount = pagination.key === filterKey ? pagination.count : 24;
 
   const repos = useMemo(() => {
     const counts = new Map<string, number>();
@@ -166,20 +175,71 @@ export const TeardownsPage: React.FC<Props> = ({
     return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   }, []);
 
+  const displayedRepos = useMemo(() => {
+    if (showAllRepos || repos.length <= 12) return repos;
+    const top = repos.slice(0, 12);
+    if (repo !== 'all' && !top.some(([name]) => name === repo)) {
+      const current = repos.find(([name]) => name === repo);
+      if (current) return [...top, current];
+    }
+    return top;
+  }, [repos, showAllRepos, repo]);
+
   const selected = teardownId ? getTeardownById(teardownId) : undefined;
 
-  const filtered = useMemo(() => {
+  const queryMatches = useMemo(() => {
     const q = query.trim().toLowerCase();
+    if (!q) return ALL_TEARDOWNS;
     return ALL_TEARDOWNS.filter((t) => {
+      const hay = `${t.repo} ${t.language} ${SUBSYSTEM_LABELS[t.subsystem]} ${t.title} ${t.subtitle} ${t.oneLiner} ${t.sourceFiles.map((f) => `${f.path} ${f.symbol ?? ''}`).join(' ')} ${t.keyFindings.join(' ')}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [query]);
+
+  const subsystemCounts = useMemo(() => {
+    const counts = new Map<TeardownSubsystem, number>();
+    for (const t of queryMatches) {
+      if (repo !== 'all' && t.repo !== repo) continue;
+      counts.set(t.subsystem, (counts.get(t.subsystem) ?? 0) + 1);
+    }
+    return counts;
+  }, [queryMatches, repo]);
+
+  const totalForCurrentRepo = useMemo(() => {
+    let total = 0;
+    for (const c of subsystemCounts.values()) total += c;
+    return total;
+  }, [subsystemCounts]);
+
+  const filtered = useMemo(() => {
+    const list = queryMatches.filter((t) => {
       if (subsystem !== 'all' && t.subsystem !== subsystem) return false;
       if (repo !== 'all' && t.repo !== repo) return false;
-      if (q) {
-        const hay = `${t.repo} ${t.language} ${SUBSYSTEM_LABELS[t.subsystem]} ${t.title} ${t.subtitle} ${t.oneLiner} ${t.sourceFiles.map((f) => `${f.path} ${f.symbol ?? ''}`).join(' ')} ${t.keyFindings.join(' ')}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
       return true;
     });
-  }, [subsystem, repo, query]);
+    if (sortBy === 'refs') {
+      return [...list].sort((a, b) => b.sourceFiles.length - a.sourceFiles.length || b.sortOrder - a.sortOrder);
+    }
+    return list;
+  }, [queryMatches, subsystem, repo, sortBy]);
+
+  const hasActiveFilters = repo !== 'all' || subsystem !== 'all' || query.trim().length > 0;
+
+  const handleSelectRepo = (nextRepo: string | 'all') => {
+    if (nextRepo !== 'all' && subsystem !== 'all') {
+      const hasMatch = queryMatches.some((t) => t.repo === nextRepo && t.subsystem === subsystem);
+      if (!hasMatch) {
+        onNavigate({ page: 'teardowns', subsystem: 'all', repo: nextRepo }, true);
+        return;
+      }
+    }
+    onNavigate({ page: 'teardowns', subsystem, repo: nextRepo }, true);
+  };
+
+  const handleResetFilters = () => {
+    setQuery('');
+    onNavigate({ page: 'teardowns', subsystem: 'all', repo: 'all' }, true);
+  };
 
   if (selected) {
     const completionKey = `teardown:${selected.id}`;
@@ -723,17 +783,16 @@ export const TeardownsPage: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Filter Bar */}
-      <div className="filter-bar">
-        <div style={{ position: 'relative', flex: 1, minWidth: 220 }}>
+      {/* Filter Panel */}
+      <div className="filter-panel">
+        <div className="search-wrap">
           <Search
             size={15}
             style={{
               position: 'absolute',
-              left: 11,
-              top: '50%',
-              transform: 'translateY(-50%)',
+              left: 12,
               color: 'var(--text-muted)',
+              pointerEvents: 'none',
             }}
           />
           <input
@@ -744,104 +803,219 @@ export const TeardownsPage: React.FC<Props> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-        </div>
-
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <button
-            className={`chip ${repo === 'all' ? 'active' : ''}`}
-            aria-pressed={repo === 'all'}
-            onClick={() => onNavigate({ page: 'teardowns', subsystem, repo: 'all' }, true)}
-          >
-            全部仓库 ({ALL_TEARDOWNS.length})
-          </button>
-          {repos.map(([repoName, count]) => (
+          {query && (
             <button
-              key={repoName}
-              className={`chip ${repo === repoName ? 'active' : ''}`}
-              aria-pressed={repo === repoName}
-              style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}
-              onClick={() => onNavigate({ page: 'teardowns', subsystem, repo: repoName }, true)}
+              className="search-clear-btn"
+              onClick={() => setQuery('')}
+              aria-label="清除搜索词"
+              title="清除搜索词"
             >
-              {repoName} ({count})
+              <X size={14} />
             </button>
-          ))}
+          )}
         </div>
-      </div>
 
-      {/* Subsystem Filter */}
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 20 }}>
-        <button
-          className={`chip ${subsystem === 'all' ? 'active' : ''}`}
-          aria-pressed={subsystem === 'all'}
-          onClick={() => onNavigate({ page: 'teardowns', subsystem: 'all', repo }, true)}
-        >
-          全部子系统
-        </button>
-        {(Object.keys(SUBSYSTEM_LABELS) as TeardownSubsystem[]).map((sub) => (
-          <button
-            key={sub}
-            className={`chip ${subsystem === sub ? 'active' : ''}`}
-            aria-pressed={subsystem === sub}
-            onClick={() => onNavigate({ page: 'teardowns', subsystem: sub, repo }, true)}
-          >
-            {SUBSYSTEM_LABELS[sub]}
-          </button>
-        ))}
+        {/* Repo Filter Row */}
+        <div className="filter-row">
+          <div className="filter-row-head">
+            <span className="filter-label">按仓库筛选（{repos.length} 个项目）</span>
+            {repos.length > 12 && (
+              <button
+                className="chip-toggle-btn"
+                onClick={() => setShowAllRepos((v) => !v)}
+              >
+                {showAllRepos ? (
+                  <>收起长尾仓库 <ChevronUp size={12} style={{ verticalAlign: -1 }} /></>
+                ) : (
+                  <>展开全部 {repos.length} 个仓库 <ChevronDown size={12} style={{ verticalAlign: -1 }} /></>
+                )}
+              </button>
+            )}
+          </div>
+          <div className="filter-chips">
+            <button
+              className={`chip ${repo === 'all' ? 'active' : ''}`}
+              aria-pressed={repo === 'all'}
+              onClick={() => handleSelectRepo('all')}
+            >
+              全部仓库 <span className="chip-count">{ALL_TEARDOWNS.length}</span>
+            </button>
+            {displayedRepos.map(([repoName, count]) => (
+              <button
+                key={repoName}
+                className={`chip ${repo === repoName ? 'active' : ''}`}
+                aria-pressed={repo === repoName}
+                style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}
+                onClick={() => handleSelectRepo(repoName)}
+              >
+                {repoName} <span className="chip-count">{count}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Subsystem Filter Row */}
+        <div className="filter-row">
+          <div className="filter-row-head">
+            <span className="filter-label">
+              按子系统筛选{repo !== 'all' ? `（当前仓库：${repo}）` : ''}
+            </span>
+          </div>
+          <div className="filter-chips">
+            <button
+              className={`chip ${subsystem === 'all' ? 'active' : ''}`}
+              aria-pressed={subsystem === 'all'}
+              onClick={() => onNavigate({ page: 'teardowns', subsystem: 'all', repo }, true)}
+            >
+              全部子系统 <span className="chip-count">{totalForCurrentRepo}</span>
+            </button>
+            {(Object.keys(SUBSYSTEM_LABELS) as TeardownSubsystem[]).map((sub) => {
+              const count = subsystemCounts.get(sub) ?? 0;
+              return (
+                <button
+                  key={sub}
+                  className={`chip ${subsystem === sub ? 'active' : ''} ${count === 0 && subsystem !== sub ? 'is-empty' : ''}`}
+                  aria-pressed={subsystem === sub}
+                  onClick={() => onNavigate({ page: 'teardowns', subsystem: sub, repo }, true)}
+                >
+                  {SUBSYSTEM_LABELS[sub]} <span className="chip-count">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Summary & Sort Bar */}
+        <div className="filter-summary">
+          <div>
+            当前显示 <strong>{filtered.length}</strong> / {ALL_TEARDOWNS.length} 篇拆解
+            {repo !== 'all' && <> · 仓库 <code>{repo}</code></>}
+            {subsystem !== 'all' && <> · 子系统 <strong>{SUBSYSTEM_LABELS[subsystem]}</strong></>}
+          </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <button
+              className={`chip ${sortBy === 'latest' ? 'active' : ''}`}
+              style={{ padding: '4px 10px', fontSize: 12 }}
+              onClick={() => setSortBy('latest')}
+            >
+              最新优先
+            </button>
+            <button
+              className={`chip ${sortBy === 'refs' ? 'active' : ''}`}
+              style={{ padding: '4px 10px', fontSize: 12 }}
+              onClick={() => setSortBy('refs')}
+            >
+              引用最多
+            </button>
+            {hasActiveFilters && (
+              <button
+                className="btn-secondary"
+                style={{ padding: '4px 10px', fontSize: 12 }}
+                onClick={handleResetFilters}
+              >
+                <RotateCcw size={12} /> 清空筛选
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Teardown Cards */}
       {filtered.length === 0 ? (
-        <div className="card" style={{ textAlign: 'center', padding: 48, color: 'var(--text-muted)' }}>
-          当前筛选下暂无源码拆解，可清空筛选条件，或前往仓库 <code>docs/TEARDOWN-TASK-BOARD.md</code> 认领任务补充新拆解。
+        <div className="card empty-state">
+          <div>
+            当前筛选下暂无源码拆解
+            {repo !== 'all' && subsystem !== 'all' && (
+              <>（<code>{repo}</code> 暂无「{SUBSYSTEM_LABELS[subsystem]}」类拆解）</>
+            )}
+            。
+          </div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+            {hasActiveFilters && (
+              <button className="btn-primary" onClick={handleResetFilters}>
+                <RotateCcw size={14} /> 清空全部筛选
+              </button>
+            )}
+            {repo !== 'all' && subsystem !== 'all' && (
+              <button
+                className="btn-secondary"
+                onClick={() => onNavigate({ page: 'teardowns', subsystem: 'all', repo }, true)}
+              >
+                查看 {repo} 全部子系统 ({totalForCurrentRepo})
+              </button>
+            )}
+          </div>
         </div>
       ) : (
-        <div className="grid-2">
-          {filtered.map((item) => {
-            const done = completedIds.has(`teardown:${item.id}`);
-            return (
-              <div
-                key={item.id}
-                className="card card-interactive"
-                onClick={() => onNavigate({ page: 'teardowns', teardownId: item.id, subsystem, repo })}
+        <>
+          <div className="grid-2">
+            {filtered.slice(0, visibleCount).map((item) => {
+              const done = completedIds.has(`teardown:${item.id}`);
+              return (
+                <div
+                  key={item.id}
+                  className="card card-interactive teardown-card"
+                  onClick={() => onNavigate({ page: 'teardowns', teardownId: item.id, subsystem, repo })}
+                >
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
+                    <span className={`badge ${SUBSYSTEM_BADGE_CLASS[item.subsystem]}`}>
+                      {SUBSYSTEM_LABELS[item.subsystem]}
+                    </span>
+                    <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
+                      {item.repo}
+                    </span>
+                    <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
+                      @{item.commitSha.slice(0, 7)}
+                    </span>
+                    <span
+                      style={{
+                        marginLeft: 'auto',
+                        fontSize: 12,
+                        color: done ? 'var(--ok-text)' : 'var(--text-muted)',
+                        fontWeight: done ? 700 : 400,
+                      }}
+                    >
+                      {done ? '✓ 已研读' : `${item.language} · ${item.readMinutes} 分钟`}
+                    </span>
+                  </div>
+
+                  <h3 className="teardown-card-title">{item.title}</h3>
+                  <p className="teardown-card-desc">
+                    <InlineText text={item.oneLiner} />
+                  </p>
+
+                  <div className="teardown-card-footer">
+                    <span>{item.sourceFiles.length} 条源码引用</span>
+                    {item.evolutionLog && item.evolutionLog.length > 1 && (
+                      <span>· {item.evolutionLog.length} 次演进</span>
+                    )}
+                    {item.crossRepoCompare && item.crossRepoCompare.length > 0 && (
+                      <span>· {item.crossRepoCompare.length} 仓对比</span>
+                    )}
+                    <span style={{ marginLeft: 'auto', color: 'var(--accent)', fontWeight: 600 }}>进入拆解 →</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {visibleCount < filtered.length && (
+            <div className="load-more-bar">
+              <button
+                className="btn-primary"
+                onClick={() => setPagination({ key: filterKey, count: visibleCount + 24 })}
               >
-                <div style={{ display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
-                  <span className={`badge ${SUBSYSTEM_BADGE_CLASS[item.subsystem]}`}>
-                    {SUBSYSTEM_LABELS[item.subsystem]}
-                  </span>
-                  <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)' }}>
-                    {item.repo}
-                  </span>
-                  <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)' }}>
-                    @{item.commitSha.slice(0, 7)}
-                  </span>
-                  <span
-                    style={{
-                      marginLeft: 'auto',
-                      fontSize: 12,
-                      color: done ? 'var(--ok-text)' : 'var(--text-muted)',
-                      fontWeight: done ? 700 : 400,
-                    }}
-                  >
-                    {done ? '✓ 已研读' : `${item.language} · ${item.readMinutes} 分钟`}
-                  </span>
-                </div>
-
-                <h3 style={{ margin: '0 0 6px', fontSize: 17 }}>{item.title}</h3>
-                <p style={{ margin: '0 0 12px', fontSize: 13.5, color: 'var(--text-secondary)' }}>
-                  <InlineText text={item.oneLiner} />
-                </p>
-
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 12, color: 'var(--text-muted)' }}>
-                  <span>{item.sourceFiles.length} 条源码引用</span>
-                  {item.crossRepoCompare && item.crossRepoCompare.length > 0 && (
-                    <span>· 含 {item.crossRepoCompare.length} 仓库横向对比</span>
-                  )}
-                  <span style={{ marginLeft: 'auto', color: 'var(--accent)', fontWeight: 600 }}>进入拆解 →</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                加载更多（剩余 {filtered.length - visibleCount} 篇）
+              </button>
+              <button
+                className="btn-secondary"
+                onClick={() => setPagination({ key: filterKey, count: filtered.length })}
+              >
+                展开全部 {filtered.length} 篇
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

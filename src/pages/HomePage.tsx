@@ -145,17 +145,17 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
           return (
             <div
               key={item.id}
-              className="card card-interactive"
+              className="card card-interactive teardown-card"
               onClick={() => onNavigate({ page: 'teardowns', teardownId: item.id })}
             >
-              <div style={{ display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
                 <span className={`badge ${SUBSYSTEM_BADGE_CLASS[item.subsystem]}`}>
                   {SUBSYSTEM_LABELS[item.subsystem]}
                 </span>
-                <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)' }}>
+                <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
                   {item.repo}
                 </span>
-                <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)' }}>
+                <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
                   @{item.commitSha.slice(0, 7)}
                 </span>
                 <span
@@ -169,10 +169,11 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
                   {done ? '✓ 已研读' : `${item.language} · ${item.readMinutes} 分钟`}
                 </span>
               </div>
-              <h3 style={{ margin: '0 0 6px', fontSize: 16.5 }}>{item.title}</h3>
-              <p style={{ margin: '0 0 10px', fontSize: 13.5, color: 'var(--text-secondary)' }}><InlineText text={item.oneLiner} /></p>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                {item.sourceFiles.length} 条源码引用 · {item.invariants.length} 条工程不变量
+              <h3 className="teardown-card-title">{item.title}</h3>
+              <p className="teardown-card-desc"><InlineText text={item.oneLiner} /></p>
+              <div className="teardown-card-footer">
+                <span>{item.sourceFiles.length} 条源码引用 · {item.invariants.length} 条工程不变量</span>
+                <span style={{ marginLeft: 'auto', color: 'var(--accent)', fontWeight: 600 }}>进入拆解 →</span>
               </div>
             </div>
           );

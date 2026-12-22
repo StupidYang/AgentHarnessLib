@@ -7,6 +7,9 @@ import {
   Flame,
   GitCommitHorizontal,
   Radio,
+  RotateCcw,
+  Search,
+  X,
 } from 'lucide-react';
 import { radarSnapshot, TRACK_LABELS } from '../data/radar';
 import { ALL_TEARDOWNS } from '../data/teardowns';
@@ -103,40 +106,89 @@ export const RadarPage: React.FC<Props> = ({ onNavigate }) => {
       </div>
 
       {/* Filters */}
-      <div className="filter-bar" style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {Object.entries({ all: '全部赛道', ...TRACK_LABELS }).map(([key, label]) => (
-            <button
-              key={key}
-              className={`chip ${track === key ? 'active' : ''}`}
-              aria-pressed={track === key}
-              onClick={() => setTrack(key)}
-            >
-              {label}
+      <div className="filter-panel">
+        <div className="search-wrap">
+          <Search
+            size={15}
+            style={{ position: 'absolute', left: 12, color: 'var(--text-muted)', pointerEvents: 'none' }}
+          />
+          <input
+            className="search-input"
+            style={{ width: '100%' }}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜索监控仓库、语言或子系统..."
+            aria-label="搜索雷达仓库"
+          />
+          {query && (
+            <button className="search-clear-btn" onClick={() => setQuery('')} aria-label="清除搜索词">
+              <X size={14} />
             </button>
-          ))}
+          )}
         </div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginLeft: 'auto' }}>
-          {Object.entries({ all: '全部状态', ...STATUS_LABELS }).map(([val, label]) => (
-            <button
-              key={val}
-              className={`chip ${statusFilter === val ? 'active' : ''}`}
-              aria-pressed={statusFilter === val}
-              onClick={() => setStatusFilter(val)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
 
-      <div className="filter-bar">
-        <input className="search-input" type="search" value={query} style={{ maxWidth: 450, paddingLeft: 14 }}
-          onChange={(e) => setQuery(e.target.value)} placeholder="搜索仓库、语言或子系统" aria-label="搜索雷达仓库" />
-        <a href="#radar-changes" onClick={(e) => {
-          e.preventDefault();
-          document.getElementById('radar-changes')?.scrollIntoView({ block: 'start' });
-        }}>查看筛选结果中的候选提交 ↓</a>
+        <div className="filter-row">
+          <span className="filter-label">按赛道筛选</span>
+          <div className="filter-chips">
+            {Object.entries({ all: '全部赛道', ...TRACK_LABELS }).map(([key, label]) => (
+              <button
+                key={key}
+                className={`chip ${track === key ? 'active' : ''}`}
+                aria-pressed={track === key}
+                onClick={() => setTrack(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="filter-row">
+          <span className="filter-label">按活跃状态筛选</span>
+          <div className="filter-chips">
+            {Object.entries({ all: '全部状态', ...STATUS_LABELS }).map(([val, label]) => (
+              <button
+                key={val}
+                className={`chip ${statusFilter === val ? 'active' : ''}`}
+                aria-pressed={statusFilter === val}
+                onClick={() => setStatusFilter(val)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="filter-summary">
+          <div>
+            匹配 <strong>{filtered.length}</strong> / {radarSnapshot.repos.length} 个仓库 · <strong>{candidates.length}</strong> 条候选提交
+          </div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            {(track !== 'all' || statusFilter !== 'all' || query.trim()) && (
+              <button
+                className="btn-secondary"
+                style={{ padding: '4px 10px', fontSize: 12 }}
+                onClick={() => {
+                  setTrack('all');
+                  setStatusFilter('all');
+                  setQuery('');
+                }}
+              >
+                <RotateCcw size={12} /> 清空筛选
+              </button>
+            )}
+            <a
+              href="#radar-changes"
+              style={{ fontSize: 13, fontWeight: 600 }}
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById('radar-changes')?.scrollIntoView({ block: 'start' });
+              }}
+            >
+              查看筛选结果中的候选提交 ↓
+            </a>
+          </div>
+        </div>
       </div>
       <p role="status">当前显示 {filtered.length} 个仓库。最近提交列包含文档、发布和依赖更新。</p>
       {/* Repo Liveness Matrix */}

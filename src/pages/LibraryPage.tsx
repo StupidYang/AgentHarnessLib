@@ -6,10 +6,12 @@ import {
   CheckCircle2,
   Circle,
   Lightbulb,
+  RotateCcw,
   Search,
   Sparkles,
   Star,
   Wrench,
+  X,
 } from 'lucide-react';
 import { ArticleLinks } from '../components/ArticleLinks';
 import { DiagramRenderer } from '../components/DiagramRenderer';
@@ -260,18 +262,12 @@ export const LibraryPage: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Filter Bar */}
-      <div className="filter-bar">
-        <div style={{ position: 'relative', flex: 1, minWidth: 220 }}>
+      {/* Filter Panel */}
+      <div className="filter-panel">
+        <div className="search-wrap">
           <Search
             size={15}
-            style={{
-              position: 'absolute',
-              left: 11,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--text-muted)',
-            }}
+            style={{ position: 'absolute', left: 12, color: 'var(--text-muted)', pointerEvents: 'none' }}
           />
           <input
             className="search-input"
@@ -281,54 +277,108 @@ export const LibraryPage: React.FC<Props> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-        </div>
-
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {vendorOptions.map(([val, label]) => (
-            <button
-              key={val}
-              className={`chip ${vendor === val ? 'active' : ''}`}
-              aria-pressed={vendor === val}
-              onClick={() => onNavigate({ page: 'library', vendor: val, tag }, true)}
-            >
-              {label}
+          {query && (
+            <button className="search-clear-btn" onClick={() => setQuery('')} aria-label="清除搜索词">
+              <X size={14} />
             </button>
-          ))}
-          <button
-            className={`chip ${mustOnly ? 'active' : ''}`}
-            aria-pressed={mustOnly}
-            onClick={() => setMustOnly((v) => !v)}
-          >
-            ★ 仅看优先精读
-          </button>
+          )}
         </div>
-      </div>
 
-      {/* Topic Tags Filter */}
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 20 }}>
-        <button
-          className={`chip ${tag === 'all' ? 'active' : ''}`}
-          aria-pressed={tag === 'all'}
-          onClick={() => onNavigate({ page: 'library', vendor, tag: 'all' }, true)}
-        >
-          全部主题
-        </button>
-        {(Object.keys(TOPIC_LABELS) as TopicTag[]).map((t) => (
-          <button
-            key={t}
-            className={`chip ${tag === t ? 'active' : ''}`}
-            aria-pressed={tag === t}
-            onClick={() => onNavigate({ page: 'library', vendor, tag: t }, true)}
-          >
-            {TOPIC_LABELS[t]}
-          </button>
-        ))}
+        <div className="filter-row">
+          <span className="filter-label">按来源筛选</span>
+          <div className="filter-chips">
+            {vendorOptions.map(([val, label]) => (
+              <button
+                key={val}
+                className={`chip ${vendor === val ? 'active' : ''}`}
+                aria-pressed={vendor === val}
+                onClick={() => {
+                  const nextVendor = val;
+                  if (nextVendor !== 'all' && tag !== 'all') {
+                    const hasMatch = ALL_ARTICLES.some((a) => a.vendor === nextVendor && a.tags.includes(tag));
+                    if (!hasMatch) {
+                      onNavigate({ page: 'library', vendor: nextVendor, tag: 'all' }, true);
+                      return;
+                    }
+                  }
+                  onNavigate({ page: 'library', vendor: nextVendor, tag }, true);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+            <button
+              className={`chip ${mustOnly ? 'active' : ''}`}
+              aria-pressed={mustOnly}
+              onClick={() => setMustOnly((v) => !v)}
+            >
+              ★ 仅看优先精读
+            </button>
+          </div>
+        </div>
+
+        <div className="filter-row">
+          <span className="filter-label">按主题筛选</span>
+          <div className="filter-chips">
+            <button
+              className={`chip ${tag === 'all' ? 'active' : ''}`}
+              aria-pressed={tag === 'all'}
+              onClick={() => onNavigate({ page: 'library', vendor, tag: 'all' }, true)}
+            >
+              全部主题
+            </button>
+            {(Object.keys(TOPIC_LABELS) as TopicTag[]).map((t) => {
+              const count = ALL_ARTICLES.filter(
+                (a) => (vendor === 'all' || a.vendor === vendor) && (!mustOnly || a.mustRead) && a.tags.includes(t)
+              ).length;
+              return (
+                <button
+                  key={t}
+                  className={`chip ${tag === t ? 'active' : ''} ${count === 0 && tag !== t ? 'is-empty' : ''}`}
+                  aria-pressed={tag === t}
+                  onClick={() => onNavigate({ page: 'library', vendor, tag: t }, true)}
+                >
+                  {TOPIC_LABELS[t]} <span className="chip-count">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="filter-summary">
+          <div>
+            当前显示 <strong>{filtered.length}</strong> / {ALL_ARTICLES.length} 篇文献与工程案例
+          </div>
+          {(vendor !== 'all' || tag !== 'all' || mustOnly || query.trim()) && (
+            <button
+              className="btn-secondary"
+              style={{ padding: '4px 10px', fontSize: 12 }}
+              onClick={() => {
+                setQuery('');
+                setMustOnly(false);
+                onNavigate({ page: 'library', vendor: 'all', tag: 'all' }, true);
+              }}
+            >
+              <RotateCcw size={12} /> 清空筛选
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Article Cards */}
       {filtered.length === 0 ? (
-        <div className="card" style={{ textAlign: 'center', padding: 48, color: 'var(--text-muted)' }}>
-          没有找到匹配的文献，试试清空筛选条件或更换搜索词。
+        <div className="card empty-state">
+          <div>没有找到匹配的文献，试试清空筛选条件或更换搜索词。</div>
+          <button
+            className="btn-primary"
+            onClick={() => {
+              setQuery('');
+              setMustOnly(false);
+              onNavigate({ page: 'library', vendor: 'all', tag: 'all' }, true);
+            }}
+          >
+            <RotateCcw size={14} /> 清空全部筛选
+          </button>
         </div>
       ) : (
         <div className="grid-2">
