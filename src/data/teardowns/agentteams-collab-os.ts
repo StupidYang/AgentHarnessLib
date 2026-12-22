@@ -124,6 +124,22 @@ const teardown: SourceTeardown = {
       lines: [422, 470],
       role: '对照已确认投递但阶段未终结、重启恢复原阶段与完成态，以及与 `#1935` 漏派单（`TestLostHandoffRetriesThroughOutbox`）的区别。',
     },
+    {
+      id: 'agentteams-single-artifact-matrix',
+      commitSha: '1f4913f4216deb47ce005893e1bfe47a57ebe286',
+      path: 'agentteams-controller/internal/server/coordination_transport.go',
+      symbol: 'projectFinalArtifacts',
+      lines: [393, 425],
+      role: '演进（T-19-E10）：交活仅选中单个已验收附件时，在 `projectFinalArtifacts` 与 Matrix 通知发送中将报告与精确版本合在同一原生 Matrix 事件发送（并用事务 ID 保重试幂等）。',
+    },
+    {
+      id: 'test-agentteams-single-artifact',
+      commitSha: '1f4913f4216deb47ce005893e1bfe47a57ebe286',
+      path: 'tests/test_teamharness_notification_wait.py',
+      symbol: 'test_delivery_requires_one_native_file_with_the_report_and_matching_version',
+      lines: [72, 102],
+      role: '对照单附件报告随正确版本同事件到场，以及多附件与无附件情形；夹具验证不等同真实 Matrix 投递。',
+    },
   ],
   diagramTitle: 'agentscope-ai/AgentTeams · K8s 控制器编排与防脑裂 Runtime Handoff 状态机（commit 74de68f）',
   diagramCaption:
@@ -248,6 +264,14 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['agentteams-phase-recovery', 'test-agentteams-phase-recovery'],
     },
+    {
+      heading: '8. 2026.12 演进（T-19-E10）：验收选中一个附件时，报告为何能原生随文件到场？',
+      body: [
+        '延续 E4/E5 的精确产物版本选择规则，当 Leader 验收交活时只选中**单个**已验收附件，提交 `1f4913f4` 在 `coordination_transport.go`（L393-425）的 `projectFinalArtifacts` 与 `sendMatrixEvent` 中将最终报告正文与该精确版本的附件合并进同一条原生 Matrix 事件（并依靠 `matrixTransactionID()` 保障不确定发送的重试幂等）。',
+        '上游测试 `test_delivery_requires_one_native_file_with_the_report_and_matching_version` 核对单附件随报告与匹配版本同事件投递，而多附件与无附件仍走各自对照路径；需注意夹具测试验证的是事件构造与等待契约，不能把 fixture 当成真实 Matrix 服务器的端到端投递。',
+      ],
+      evidence: ['agentteams-single-artifact-matrix', 'test-agentteams-single-artifact'],
+    },
   ],
   verification: {
     input: '固定提交 `3a6962a8`（任务通知 ETag 缓存）与 `4d74a2bc`（MinIO 30 秒重刷窗口与部分失败重试）对应的源码与 Go 单测。',
@@ -335,6 +359,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/agentscope-ai/AgentTeams/commit/bc66b6bd51d12fccb839a95b40fd00f4023bdef5',
       change:
         '【T-19-E9 演进】`coordination_retry.go` 增加 `recoverUnfinishedPhase`，针对派单已确认但 Leader 阶段未终结的场景在重启后恢复原阶段与完成状态，区分于 `#1935` 漏派单（静态核验，不外推 Matrix 实服）。',
+    },
+    {
+      date: '2026.12.20',
+      ref: '1f4913f',
+      url: 'https://github.com/agentscope-ai/AgentTeams/commit/1f4913f4216deb47ce005893e1bfe47a57ebe286',
+      change:
+        '【T-19-E10 演进】单附件交活时在 `coordination_transport.go` 中将报告与正确版本附件合入同一原生 Matrix 事件发送，多附件/无附件另作对照（静态核验，不把 fixture 当真实投递）。',
     },
   ],
   engineeringChecklist: [
