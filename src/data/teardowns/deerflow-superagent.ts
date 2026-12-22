@@ -140,6 +140,22 @@ const teardown: SourceTeardown = {
       lines: [1373, 1445],
       role: '对照完整无用量、空响应、失败响应以及补报实测 0，验证修订同一调用不重复计次。',
     },
+    {
+      id: 'context-window-invalid-tc',
+      commitSha: 'f8fa22e2e23adef1ad27a17b9a006b7f39b56f8f',
+      path: 'backend/packages/harness/deerflow/agents/middlewares/context_window.py',
+      symbol: '_has_tool_calls',
+      lines: [107, 130],
+      role: '演进（T-18-E13）：`_has_tool_calls` 同时识别结构化 `tool_calls`、`invalid_tool_calls` 以及 `additional_kwargs["tool_calls"]` 原始载荷，确保预算裁剪把调用与对应结果成组保留或整组丢弃。',
+    },
+    {
+      id: 'test-context-window-invalid-tc',
+      commitSha: 'f8fa22e2e23adef1ad27a17b9a006b7f39b56f8f',
+      path: 'backend/tests/test_context_budget_middleware.py',
+      symbol: 'test_message_units_groups_invalid_and_raw_tool_calls_with_tool_results',
+      lines: [583, 685],
+      role: '混放普通、无效与原始工具调用，收紧预算后核对调用与结果成组保留或整组丢弃、不留孤儿 `ToolMessage`。',
+    },
   ],
   diagramTitle: 'bytedance/deer-flow · DAG 批调度、抗压缩验收证据与清理栅栏架构（commit 830027f）',
   diagramCaption:
@@ -283,6 +299,13 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['journal-missing-usage', 'test-journal-missing-usage'],
     },
+    {
+      heading: '10. 2026.12 演进（T-18-E13）：被标成无效的工具调用，裁剪时还能和结果一起留住吗？',
+      body: [
+        '如果模型发出的工具调用参数解析失败（落入 `invalid_tool_calls`）或只留在供应商原始载荷 `additional_kwargs["tool_calls"]` 中，上下文裁剪中间件若只检查 `message.tool_calls`，就会把这条 `AIMessage` 当成普通消息裁掉而留下孤儿 `ToolMessage`。提交 `f8fa22e2` 在 `context_window.py`（L107-130）把 `_has_tool_calls` 扩展为同时检查 `tool_calls`、`invalid_tool_calls` 与 `additional_kwargs["tool_calls"]`，使三类工具调用都和后续 `ToolMessage` 绑定为同一消息单元成组保留或整组丢弃（`test_context_budget_middleware.py` L583-685 静态核验；范围限于裁剪中间件）。',
+      ],
+      evidence: ['context-window-invalid-tc', 'test-context-window-invalid-tc'],
+    },
   ],
   verification: {
     input:
@@ -383,6 +406,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/bytedance/deer-flow/commit/2ca766d2c2f745391a2063721ec99ed80fb28aa9',
       change:
         '【T-18-E12 演进】`journal.py` 将真正完成但缺 Token 的调用记入 `missing_usage_calls`、排除空/失败响应，补报实际 0 时修订同一调用不重复计次（静态核验，不等同外部账单）。',
+    },
+    {
+      date: '2026.12.22',
+      ref: 'f8fa22e',
+      url: 'https://github.com/bytedance/deer-flow/commit/f8fa22e2e23adef1ad27a17b9a006b7f39b56f8f',
+      change:
+        '【T-18-E13 演进】`context_window.py` 的 `_has_tool_calls` 同时覆盖普通、无效与原始工具调用，收紧预算时与对应 `ToolMessage` 成组裁剪不拆散（静态核验，仅测中间件）。',
     },
   ],
   engineeringChecklist: [
