@@ -95,6 +95,22 @@ const teardown: SourceTeardown = {
       lines: [3137, 3197],
       role: '在 `model` / `memory` / `pre_stop` / `dispose` 四个清理阶段分别注入取消，验证沙箱删除、computer 释放、span 闭合与并发锁归还。',
     },
+    {
+      id: 'nonstream-run-cancel',
+      commitSha: 'efd5a2db80cca05c4f45d4bc4cc2ec17f5d2e536',
+      path: 'src/agents/run_internal/run_cancellation.py',
+      symbol: '_Owner',
+      lines: [117, 160],
+      role: '演进（T-21-E3）：非流式运行协作式停止状态机（`_Owner` / `_Callback` / `_forwarded_stop`），在模型解析、工具发现、应用回调和并发容量等待前检查停止信号。',
+    },
+    {
+      id: 'test-nonstream-run-cancel',
+      commitSha: 'efd5a2db80cca05c4f45d4bc4cc2ec17f5d2e536',
+      path: 'tests/test_run_cancellation_dispatch.py',
+      symbol: 'test_stopped_approval_resume_skips_discovery_and_can_retry',
+      lines: [94, 145],
+      role: '对照回合接受后、审批恢复发现前、准备阶段应用回调前、发现后归还连接及容量等待中触发 stop 时的阻断、清理与 Runner 再用。',
+    },
   ],
   diagramTitle: 'openai/openai-agents-python · 输入护栏门控矩阵与会话持久化快路径（commit 2d094f4）',
   diagramCaption:
@@ -187,6 +203,14 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['memory-cancel-guard', 'nested-teardown-finally', 'test-teardown-cancel'],
     },
+    {
+      heading: '5. 2026.12 演进（T-21-E3）：非流式 Runner 收到 stop 后，哪些入口会阻止下一步工具工作？',
+      body: [
+        '在非流式 `Runner` 运行中，取消不是等整个回合自然结束才生效，而是通过 `run_cancellation.py`（`efd5a2db`）中的协作式停止作用域（`_Owner`、`_Callback` 与 `_forwarded_stop`）向下传播停止状态。上游在五个关键入口前检查是否已收到 stop：① 回合已接受但尚未解析模型（`test_stop_after_accepted_turn_skips_model_resolution`）；② 审批恢复后尚未开始工具发现（`test_stopped_approval_resume_skips_discovery_and_can_retry`）；③ Agent 准备阶段调用应用回调前（`test_preparing_agent_checks_stop_before_using_application_callback`）；④ 工具发现被停止后归还连接（`test_return_connection_after_stopped_discovery`）；⑤ 等待并发容量时被停止（`test_stop_while_waiting_for_capacity`）。',
+        '这些检查点保证收到协作式 stop 后不再启动下一步工具发现或调度，并及时清理连接/锁，使同一个 `Runner` 可以干净地发起下一次重试或新运行。边界同样需要说清：该机制属于协作式门控，**不承诺强杀已经在外部进程或远端服务里跑起来的工具**。',
+      ],
+      evidence: ['nonstream-run-cancel', 'test-nonstream-run-cancel'],
+    },
   ],
   verification: {
     input:
@@ -245,6 +269,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/openai/openai-agents-python/commit/f7ac2cad8e334d781edc43ec7e1b7362093242f1',
       change:
         '【T-21-E2 演进】先在 `9d839c4` 保证记忆入队被取消时沙箱仍释放，再在 `f7ac2ca` 用嵌套 `finally` 保护沙箱清理、computer 释放与 span 收尾，经四阶段取消测试（stub）静态核验。',
+    },
+    {
+      date: '2026.12.19',
+      ref: 'efd5a2d',
+      url: 'https://github.com/openai/openai-agents-python/commit/efd5a2db80cca05c4f45d4bc4cc2ec17f5d2e536',
+      change:
+        '【T-21-E3 演进】`run_cancellation.py` 建立非流式 Runner 协作式停止门控，在模型解析、审批恢复发现、应用回调与容量等待前阻断下一步工作并清理资源以便 Runner 再用；不承诺强杀已在外部运行的工具（静态核验）。',
     },
   ],
   engineeringChecklist: [
