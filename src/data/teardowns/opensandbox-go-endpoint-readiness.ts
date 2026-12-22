@@ -49,6 +49,22 @@ const teardown: SourceTeardown = {
       lines: [314, 339],
       role: '验证端点解析与健康探测共用同一超时预算，不会把两个阶段各自叠加成双倍等待。',
     },
+    {
+      id: 'k8s-batchsandbox-status',
+      commitSha: '88adf455ec5a8ab573f71ebbbc60a6bf542c84ca',
+      path: 'kubernetes/internal/controller/batchsandbox_status.go',
+      symbol: 'setConditionInStatus',
+      lines: [45, 90],
+      role: '演进（T-40-E1）：服务端控制器侧在 Pod 处于 Pending 且尚未分配 IP 时延后写批量端点，不提前写入空端点，待地址就绪后再补写。',
+    },
+    {
+      id: 'test-k8s-batchsandbox-endpoints',
+      commitSha: '88adf455ec5a8ab573f71ebbbc60a6bf542c84ca',
+      path: 'kubernetes/internal/controller/batchsandbox_status_test.go',
+      symbol: 'TestPatchBatchSandboxEndpoints',
+      lines: [150, 220],
+      role: '对照 Pending 无 IP 不写空端点、地址就绪后补写以及已有地址保留；envtest 不代表真实 K8s 网络。',
+    },
   ],
   diagramTitle: 'OpenSandbox Go SDK 接入契约：Running 之后的端点解析分流',
   diagramCaption: '状态 Running 不等于端点可达；SDK 用错误码白名单区分“Pod IP 尚未分配”与“沙箱已不存在”。',
@@ -100,8 +116,15 @@ const teardown: SourceTeardown = {
         type: 'warning',
         title: '静态核对与边界说明',
         content:
-          '本机未安装 Go 工具链，未运行 `go test`。结论基于固定提交 `74de453f` 的 `sandbox.go` 与 `sandbox_endpoint_readiness_test.go` 静态核对；创建后就绪失败时的清理仅做一次尝试，未在真实 Kubernetes 集群验证回收表现。',
+          '本机未安装 Go 工具链，未运行 `go test`。结论基于固定提交 `74de453f` 与 `88adf455` 源码与单测静态核对；envtest 控制器测试不代表真实 Kubernetes 集群网络表现。',
       },
+    },
+    {
+      heading: '演进（T-40-E1）：服务端视角——Pod 尚未分配 IP，批量端点应该先空写还是延后？',
+      body: [
+        '补齐服务端控制器侧证据：在 `kubernetes/internal/controller/batchsandbox_status.go`（`88adf455`）中，当 Pod 仍处于 Pending 且尚未拿到 IP 时，控制器不再提前把空端点写进 `BatchSandbox` 状态，而是延后到 Pod 地址真正就绪后再补写端点，并与已有地址的增量更新区分开（`TestPatchBatchSandboxEndpoints` 静态核验）。这样与下游 Go SDK 的 `POD_IP_NOT_AVAILABLE` 暂态等待形成两端闭环；但仍需注意 envtest 不代表真实 Kubernetes CNI 网络行为。',
+      ],
+      evidence: ['k8s-batchsandbox-status', 'test-k8s-batchsandbox-endpoints'],
     },
   ],
   verification: {
@@ -143,6 +166,12 @@ if !errors.As(err, &apiErr) || apiErr.StatusCode != 404 ||
       ref: '74de453',
       url: 'https://github.com/opensandbox-group/OpenSandbox/commit/74de453f1bcc084c18c77e445407d8d1e6177b49',
       change: '在 Go SDK 中将 `waitForExecd` 纳入创建与连接就绪流程，按精确错误码重试并共享健康探测超时预算。',
+    },
+    {
+      date: '2026.12.20',
+      ref: '88adf45',
+      url: 'https://github.com/alibaba/OpenSandbox/commit/88adf455ec5a8ab573f71ebbbc60a6bf542c84ca',
+      change: '【T-40-E1 演进】补齐服务端控制器证据：`batchsandbox_status.go` 在 Pod Pending 且无 IP 时延后写端点而非先写空端点，地址就绪后再补写（静态核验，envtest 不代表真实 K8s 网络）。',
     },
   ],
   engineeringChecklist: [
