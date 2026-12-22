@@ -34,6 +34,22 @@ const teardown: SourceTeardown = {
       lines: [12, 61],
       role: '测试（`2e66aa0`）：围绕 `run_agent` 核对固定实现或对照测试边界。',
     },
+    {
+      id: 't-152-e1-ev-1',
+      commitSha: '3907a0ebe7a7514f9ae33fd2931d443754560ca5',
+      path: 'src/agents/function_schema.py',
+      symbol: '_alias_paths_overlap',
+      lines: [359, 387],
+      role: '演进（T-152-E1）：实现 3907a0e（`3907a0e`）：围绕 `_alias_paths_overlap` 核对固定实现或对照测试边界。',
+    },
+    {
+      id: 't-152-e1-ev-2',
+      commitSha: '3907a0ebe7a7514f9ae33fd2931d443754560ca5',
+      path: 'tests/test_function_tool_approval_arguments.py',
+      symbol: 'test_alias_path_uses_checked_sibling_even_after_approval',
+      lines: [130, 159],
+      role: '演进（T-152-E1）：测试 3907a0e（`3907a0e`）：围绕 `test_alias_path_uses_checked_sibling_even_after_approval` 核对固定实现或对照测试边界。',
+    },
   ],
   sections: [
     {
@@ -48,6 +64,14 @@ const teardown: SourceTeardown = {
         title: '核验范围与局限',
         content: '本篇基于固定提交 `2e66aa0` 的源码与单测静态核对，未在本机安装上游依赖运行测试套件；仅基于固定提交源码与测试静态核对，未运行本地测试套件，也不外推未覆盖的外部后端。',
       },
+    },
+    {
+      heading: '演进（T-152-E1）：两个 AliasPath 共用前缀，怎样不串参数？',
+      body: [
+        '本轮复核默认分支改动。建议验收：对照重叠字典键、列表下标和审批恢复，保留两条原绑定；缺失兄弟参数不能凭新扁平名补进。',
+        '固定提交 `3907a0e` 在 `src/agents/function_schema.py`（`_alias_paths_overlap`）中落地该演进，并由 `tests/test_function_tool_approval_arguments.py`（`test_alias_path_uses_checked_sibling_even_after_approval`）提供对照测试。边界说明：不外推非 Pydantic 工具。（静态核验，未运行本地测试）。',
+      ],
+      evidence: ['t-152-e1-ev-1', 't-152-e1-ev-2'],
     },
   ],
   verification: {
@@ -66,6 +90,12 @@ const teardown: SourceTeardown = {
       ref: 'T-152 (2e66aa0)',
       url: 'https://github.com/openai/openai-agents-python/commit/2e66aa013ca738e06b1cd4d4890a0511de687065',
       change: '【T-152 首次建立】拆解 OpenAI Agents SDK「Schema 显示 city，为何运行绑定也必须接受 city？」的固定提交实现与对照测试边界（静态核验）。',
+    },
+    {
+      date: '2026.12.21',
+      ref: 'T-152-E1 (3907a0e)',
+      url: 'https://github.com/openai/openai-agents-python/commit/3907a0ebe7a7514f9ae33fd2931d443754560ca5',
+      change: '【T-152-E1 演进】两个 AliasPath 共用前缀，怎样不串参数？ 本轮复核默认分支改动。建议验收：对照重叠字典键、列表下标和审批恢复，保留两条原绑定；缺失兄弟参数不能凭新扁平名补进。（静态核验）。',
     },
   ],
   engineeringChecklist: [
