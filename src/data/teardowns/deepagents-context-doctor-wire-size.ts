@@ -50,6 +50,22 @@ const teardown: SourceTeardown = {
       lines: [240, 268],
       role: '演进（T-146-E1）：测试 792890f（`792890f`）：围绕 `test_predicted_mode_defers_mcp_tools_before_any_request` 核对固定实现或对照测试边界。',
     },
+    {
+      id: 't-146-e2-ev-1',
+      commitSha: 'bcceac1c6a9ca289b110e0455c8656db7fdfcec8',
+      path: 'libs/code/deepagents_code/agent.py',
+      symbol: '_searched_mcp_tools',
+      lines: [2662, 2690],
+      role: '演进（T-146-E2）：实现 bcceac1（`bcceac1`）：围绕 `_searched_mcp_tools` 核对固定实现或对照测试边界。',
+    },
+    {
+      id: 't-146-e2-ev-2',
+      commitSha: 'bcceac1c6a9ca289b110e0455c8656db7fdfcec8',
+      path: 'libs/code/tests/unit_tests/test_compact_tool.py',
+      symbol: '_mcp_tool',
+      lines: [130, 158],
+      role: '演进（T-146-E2）：测试 bcceac1（`bcceac1`）：围绕 `_mcp_tool` 核对固定实现或对照测试边界。',
+    },
   ],
   sections: [
     {
@@ -72,6 +88,14 @@ const teardown: SourceTeardown = {
         '固定提交 `792890f` 在 `libs/code/deepagents_code/context_doctor.py`（`ContextDoctorRow`）中落地该演进，并由 `libs/code/tests/unit_tests/test_context_doctor.py`（`test_predicted_mode_defers_mcp_tools_before_any_request`）提供对照测试。边界说明：不把估算当计费。（静态核验，未运行本地测试）。',
       ],
       evidence: ['t-146-e1-ev-1', 't-146-e1-ev-2'],
+    },
+    {
+      heading: '演进（T-146-E2）：已延迟搜索的 MCP 工具该不该吃压缩预算？',
+      body: [
+        '本轮复核默认分支改动。建议验收：对照常驻定义和搜索目录里的工具，核手动或自动压缩估算是否使用同一口径。',
+        '固定提交 `bcceac1` 在 `libs/code/deepagents_code/agent.py`（`_searched_mcp_tools`）中落地该演进，并由 `libs/code/tests/unit_tests/test_compact_tool.py`（`_mcp_tool`）提供对照测试。边界说明：不等于真实计费。（静态核验，未运行本地测试）。',
+      ],
+      evidence: ['t-146-e2-ev-1', 't-146-e2-ev-2'],
     },
   ],
   verification: {
@@ -96,6 +120,12 @@ const teardown: SourceTeardown = {
       ref: 'T-146-E1 (792890f)',
       url: 'https://github.com/langchain-ai/deepagents/commit/792890fe829b4b2c77b32ba45367ac1731c8759c',
       change: '【T-146-E1 演进】首次请求前怎样估算延迟挂载后的工具开销？ 本轮复核默认分支改动。建议验收：冷会话先查诊断，再对照请求后测得数据；冷启动的预判仍区分 MCP 与常驻工具。（静态核验）。',
+    },
+    {
+      date: '2026.12.22',
+      ref: 'T-146-E2 (bcceac1)',
+      url: 'https://github.com/langchain-ai/deepagents/commit/bcceac1c6a9ca289b110e0455c8656db7fdfcec8',
+      change: '【T-146-E2 演进】已延迟搜索的 MCP 工具该不该吃压缩预算？ 本轮复核默认分支改动。建议验收：对照常驻定义和搜索目录里的工具，核手动或自动压缩估算是否使用同一口径。（静态核验）。',
     },
   ],
   engineeringChecklist: [
