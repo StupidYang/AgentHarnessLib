@@ -69,7 +69,7 @@ const teardown: SourceTeardown = {
     '把工具 schema 开销纳入上下文预算，不要只统计对话消息正文。',
     '用最近一次供应商实测 `input_tokens` 校准本地估算倍率，并让守卫与裁剪器共用同一重算函数。',
   ],
-  relatedLessonIds: ['context-engineering', 'compaction-and-summarization'],
+  relatedLessonIds: ['context-engineering', 'agent-loop-protocol'],
   relatedArticleIds: ['anthropic-context-engineering'],
 };
 

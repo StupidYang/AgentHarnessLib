@@ -69,7 +69,7 @@ const teardown: SourceTeardown = {
     '异步摘要提交必须校验写入时的 `(branch, generation)` 与拍照时一致，不一致即放弃落盘。',
     '为“压缩中途切分支”和“压缩中途新消息追加”编写并发冲突测试。',
   ],
-  relatedLessonIds: ['compaction-and-summarization', 'memory-and-long-running'],
+  relatedLessonIds: ['context-engineering', 'memory-and-long-running'],
   relatedArticleIds: ['openai-codex-platform'],
 };
 
