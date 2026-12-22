@@ -34,6 +34,22 @@ const teardown: SourceTeardown = {
       lines: [218, 329],
       role: '测试（`c3a301c`）：围绕 `shows failed after a stopped task thread is reloaded` 核对固定实现或对照测试边界。',
     },
+    {
+      id: 't-140-e1-ev-1',
+      commitSha: '7039093b835a7489d0092b6c57161280cc3255df',
+      path: 'frontend/src/core/tasks/subtask-render.ts',
+      symbol: 'RenderedSubtasks',
+      lines: [32, 65],
+      role: '演进（T-140-E1）：实现 7039093（`7039093`）：围绕 `RenderedSubtasks` 核对固定实现或对照测试边界。',
+    },
+    {
+      id: 't-140-e1-ev-2',
+      commitSha: '7039093b835a7489d0092b6c57161280cc3255df',
+      path: 'frontend/tests/e2e/subtask-backfill.spec.ts',
+      symbol: 'keeps sibling tool output and a delayed result above Steer',
+      lines: [337, 427],
+      role: '演进（T-140-E1）：测试 7039093（`7039093`）：围绕 `keeps sibling tool output and a delayed result above Steer` 核对固定实现或对照测试边界。',
+    },
   ],
   sections: [
     {
@@ -48,6 +64,14 @@ const teardown: SourceTeardown = {
         title: '核验范围与局限',
         content: '本篇基于固定提交 `c3a301c` 的源码与单测静态核对，未在本机安装上游依赖运行测试套件；仅基于固定提交源码与测试静态核对，未运行本地测试套件，也不外推未覆盖的外部后端。',
       },
+    },
+    {
+      heading: '演进（T-140-E1）：Steer 后迟到结果还认得原来的子任务卡吗？',
+      body: [
+        '本轮复核默认分支改动。建议验收：暂停时插入指令，再加载旧历史并送迟到结果，检查兄弟工具输出和任务状态保持各自归属。',
+        '固定提交 `7039093` 在 `frontend/src/core/tasks/subtask-render.ts`（`RenderedSubtasks`）中落地该演进，并由 `frontend/tests/e2e/subtask-backfill.spec.ts`（`keeps sibling tool output and a delayed result above Steer`）提供对照测试。边界说明：只讨论投影，不代表工具重新执行。（静态核验，未运行本地测试）。',
+      ],
+      evidence: ['t-140-e1-ev-1', 't-140-e1-ev-2'],
     },
   ],
   verification: {
@@ -66,6 +90,12 @@ const teardown: SourceTeardown = {
       ref: 'T-140 (c3a301c)',
       url: 'https://github.com/bytedance/deer-flow/commit/c3a301ce10d2072cc69d435a743187a0fccbcefc',
       change: '【T-140 首次建立】拆解 DeerFlow「同一运行复用调用 ID，为什么两张子任务卡不能合在一起？」的固定提交实现与对照测试边界（静态核验）。',
+    },
+    {
+      date: '2026.12.21',
+      ref: 'T-140-E1 (7039093)',
+      url: 'https://github.com/bytedance/deer-flow/commit/7039093b835a7489d0092b6c57161280cc3255df',
+      change: '【T-140-E1 演进】Steer 后迟到结果还认得原来的子任务卡吗？ 本轮复核默认分支改动。建议验收：暂停时插入指令，再加载旧历史并送迟到结果，检查兄弟工具输出和任务状态保持各自归属。（静态核验）。',
     },
   ],
   engineeringChecklist: [
