@@ -108,6 +108,22 @@ const teardown: SourceTeardown = {
       lines: [444, 469],
       role: '对照单次调用报告越界 `cache_read` 与后续正常调用汇总，断言先逐调用限幅再累加，防止异常值污染其他调用。',
     },
+    {
+      id: 'unnamed-result-slots',
+      commitSha: '64f6d83e43893e6af8abfe3590905537ebe5095c',
+      path: 'backend/packages/harness/deerflow/agents/middlewares/dangling_tool_call_middleware.py',
+      symbol: '_unnamed_result_slots',
+      lines: [100, 155],
+      role: '演进（T-18-E11）：先让具名工具结果优先占槽，剩余槽位才按位置分配给早到的无名结果，缺证时不强行乱配。',
+    },
+    {
+      id: 'test-unnamed-result-slots',
+      commitSha: '64f6d83e43893e6af8abfe3590905537ebe5095c',
+      path: 'backend/tests/test_dangling_tool_call_middleware.py',
+      symbol: 'test_reused_tool_call_ids_across_ai_turns_keep_their_own_tool_results',
+      lines: [538, 615],
+      role: '对照早到无名结果与后发具名结果以及跨回合重用 ID 场景，验证具名优先占槽与缺证不乱补。',
+    },
   ],
   diagramTitle: 'bytedance/deer-flow · DAG 批调度、抗压缩验收证据与清理栅栏架构（commit 830027f）',
   diagramCaption:
@@ -236,6 +252,14 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['cache-read-clamp', 'test-cache-read-clamp'],
     },
+    {
+      heading: '8. 2026.12 演进（T-18-E11）：无名结果先到，会不会占掉后面具名工具的槽位？',
+      body: [
+        '接 T-18-E5 的跨回合工具 ID 重用修复：如果重放历史中某个不带工具名（unnamed）的 `ToolMessage` 先到达，而后面才出现带明确工具名（named）的 `ToolMessage`，单纯按到达顺序分配槽位会让早到的无名结果抢走具名工具的调用槽位。提交 `64f6d83e` 在 `dangling_tool_call_middleware.py` 中引入 `_unnamed_result_slots`：先为所有具名结果锁定对应同名槽位，剩余未占用的槽位才按位置配给无名结果；遇到缺乏足够证据的歧义项时宁可留空也不乱补。',
+        '该规则只针对 DeerFlow `DanglingToolCallMiddleware` 的消息配对契约（`test_dangling_tool_call_middleware.py` L538-615 静态核验），不要把特定供应商的特殊元数据判定外推到所有模型提供方。',
+      ],
+      evidence: ['unnamed-result-slots', 'test-unnamed-result-slots'],
+    },
   ],
   verification: {
     input:
@@ -322,6 +346,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/bytedance/deer-flow/commit/e01ac221afee55d64d1d39d717a92964ac788a97',
       change:
         '【T-18-E10 演进】在单次模型调用采集时即对 `cache_read` 按 `[0, input_tokens]` 限幅再汇总，防止单条越界记录污染其他调用统计（不代表供应商账单）。',
+    },
+    {
+      date: '2026.12.20',
+      ref: '64f6d83',
+      url: 'https://github.com/bytedance/deer-flow/commit/64f6d83e43893e6af8abfe3590905537ebe5095c',
+      change:
+        '【T-18-E11 演进】`dangling_tool_call_middleware.py` 引入 `_unnamed_result_slots`，具名工具结果优先占槽，剩余才按位置配给早到无名结果，缺证不乱补（静态核验）。',
     },
   ],
   engineeringChecklist: [
