@@ -156,6 +156,22 @@ const teardown: SourceTeardown = {
       lines: [583, 685],
       role: '混放普通、无效与原始工具调用，收紧预算后核对调用与结果成组保留或整组丢弃、不留孤儿 `ToolMessage`。',
     },
+    {
+      id: 'token-collector-missing-cost',
+      commitSha: '13896534e833fff52022f63ffd7ff44147958351',
+      path: 'backend/packages/harness/deerflow/subagents/token_collector.py',
+      symbol: 'usage_missing',
+      lines: [70, 110],
+      role: '演进（T-18-E14）：批次中存在缺报用量的调用时保留 `usage_missing=1` 标记，防止把部分可计价金额误展示为整批完整成本。',
+    },
+    {
+      id: 'test-token-collector-missing-cost',
+      commitSha: '13896534e833fff52022f63ffd7ff44147958351',
+      path: 'backend/tests/test_subagent_token_collector.py',
+      symbol: 'test_missing_usage_counts_once_without_inventing_tokens',
+      lines: [128, 195],
+      role: '对照缺报用量、实报 0 与正常收费批次，核对缺报标记保留且不把部分金额当完整成本。',
+    },
   ],
   diagramTitle: 'bytedance/deer-flow · DAG 批调度、抗压缩验收证据与清理栅栏架构（commit 830027f）',
   diagramCaption:
@@ -306,6 +322,13 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['context-window-invalid-tc', 'test-context-window-invalid-tc'],
     },
+    {
+      heading: '11. 2026.12 演进（T-18-E14）：有批次缺报用量，成本还能当完整数吗？',
+      body: [
+        '当一批子代理调用里既有正常上报并可计价的调用，又混入了明确缺报用量的调用时，直接把可计价部分求和展示会让用户误以为这就是全部花费。提交 `13896534` 在 `token_collector.py`（L70-110）与批次归集中严格保留 `usage_missing = 1` 标记，将其与“实报 0”（`test_reported_zero_counts_without_marking_usage_missing`）区分开来：缺报调用计数一次但不编造 Token，也不把部分金额冒充为完整成本（`test_subagent_token_collector.py` L128-195 静态核验；本地统计不作为外部账单对账）。',
+      ],
+      evidence: ['token-collector-missing-cost', 'test-token-collector-missing-cost'],
+    },
   ],
   verification: {
     input:
@@ -413,6 +436,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/bytedance/deer-flow/commit/f8fa22e2e23adef1ad27a17b9a006b7f39b56f8f',
       change:
         '【T-18-E13 演进】`context_window.py` 的 `_has_tool_calls` 同时覆盖普通、无效与原始工具调用，收紧预算时与对应 `ToolMessage` 成组裁剪不拆散（静态核验，仅测中间件）。',
+    },
+    {
+      date: '2026.12.22',
+      ref: '1389653',
+      url: 'https://github.com/bytedance/deer-flow/commit/13896534e833fff52022f63ffd7ff44147958351',
+      change:
+        '【T-18-E14 演进】`token_collector.py` 在批次存在缺报用量调用时保留 `usage_missing` 状态，与实报 0 区分且不把部分金额当完整成本（静态核验，不是账单对账）。',
     },
   ],
   engineeringChecklist: [
