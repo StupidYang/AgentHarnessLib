@@ -34,6 +34,22 @@ const teardown: SourceTeardown = {
       lines: [12, 56],
       role: '测试（`a31e7e5`）：围绕 `expectNotifications` 核对固定实现或对照测试边界。',
     },
+    {
+      id: 't-157-e1-ev-1',
+      commitSha: 'e0ba69f2f619166d654f87040f273729f17e80b8',
+      path: 'src/cron/service/timer-outcomes.ts',
+      symbol: 'state',
+      lines: [172, 199],
+      role: '演进（T-157-E1）：实现 e0ba69f（`e0ba69f`）：围绕 `state` 核对固定实现或对照测试边界。',
+    },
+    {
+      id: 't-157-e1-ev-2',
+      commitSha: 'e0ba69f2f619166d654f87040f273729f17e80b8',
+      path: 'src/cron/service/failure-alerts.outcome.test.ts',
+      symbol: 'sendCronFailureAlert',
+      lines: [639, 666],
+      role: '演进（T-157-E1）：测试 e0ba69f（`e0ba69f`）：围绕 `sendCronFailureAlert` 核对固定实现或对照测试边界。',
+    },
   ],
   sections: [
     {
@@ -48,6 +64,14 @@ const teardown: SourceTeardown = {
         title: '核验范围与局限',
         content: '本篇基于固定提交 `a31e7e5` 的源码与单测静态核对，未在本机安装上游依赖运行测试套件；仅基于固定提交源码与测试静态核对，未运行本地测试套件，也不外推未覆盖的外部后端。',
       },
+    },
+    {
+      heading: '演进（T-157-E1）：静默时段压住的旧失败告警什么时候补送？',
+      body: [
+        '本轮复核默认分支改动。建议验收：旧失败尚未送达、下一次任务被跳过，离开静默时段仅补一次；记录不能伪造成这次跳过失败。',
+        '固定提交 `e0ba69f` 在 `src/cron/service/timer-outcomes.ts`（`state`）中落地该演进，并由 `src/cron/service/failure-alerts.outcome.test.ts`（`sendCronFailureAlert`）提供对照测试。边界说明：不证明外部渠道恰好一次。（静态核验，未运行本地测试）。',
+      ],
+      evidence: ['t-157-e1-ev-1', 't-157-e1-ev-2'],
     },
   ],
   verification: {
@@ -66,6 +90,12 @@ const teardown: SourceTeardown = {
       ref: 'T-157 (a31e7e5)',
       url: 'https://github.com/openclaw/openclaw/commit/a31e7e54679bf078649e46c94b3427ebd860e83f',
       change: '【T-157 首次建立】拆解 OpenClaw「修复任务迟到，旧告警为何不能照常发布？」的固定提交实现与对照测试边界（静态核验）。',
+    },
+    {
+      date: '2026.12.21',
+      ref: 'T-157-E1 (e0ba69f)',
+      url: 'https://github.com/openclaw/openclaw/commit/e0ba69f2f619166d654f87040f273729f17e80b8',
+      change: '【T-157-E1 演进】静默时段压住的旧失败告警什么时候补送？ 本轮复核默认分支改动。建议验收：旧失败尚未送达、下一次任务被跳过，离开静默时段仅补一次；记录不能伪造成这次跳过失败。（静态核验）。',
     },
   ],
   engineeringChecklist: [
