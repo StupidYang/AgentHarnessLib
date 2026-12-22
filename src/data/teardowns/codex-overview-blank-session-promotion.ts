@@ -34,6 +34,22 @@ const teardown: SourceTeardown = {
       lines: [1, 46],
       role: '测试（`c1d4e2d`）：围绕 `make_test_app_with_chat` 核对固定实现或对照测试边界。',
     },
+    {
+      id: 't-160-e1-ev-1',
+      commitSha: '456339c5d4b87e654fb85aab080a17ba35a91ee7',
+      path: 'codex-rs/tui/src/app/agents_overview_archive.rs',
+      symbol: 'threads',
+      lines: [92, 106],
+      role: '演进（T-160-E1）：实现 456339c（`456339c`）：围绕 `threads` 核对固定实现或对照测试边界。',
+    },
+    {
+      id: 't-160-e1-ev-2',
+      commitSha: '456339c5d4b87e654fb85aab080a17ba35a91ee7',
+      path: 'codex-rs/tui/src/app/agents_overview_tests.rs',
+      symbol: 'overview_restores_unarchived_session_without_search',
+      lines: [1620, 1649],
+      role: '演进（T-160-E1）：测试 456339c（`456339c`）：围绕 `overview_restores_unarchived_session_without_search` 核对固定实现或对照测试边界。',
+    },
   ],
   sections: [
     {
@@ -48,6 +64,14 @@ const teardown: SourceTeardown = {
         title: '核验范围与局限',
         content: '本篇基于固定提交 `c1d4e2d` 的源码与单测静态核对，未在本机安装上游依赖运行测试套件；仅基于固定提交源码与测试静态核对，未运行本地测试套件，也不外推未覆盖的外部后端。',
       },
+    },
+    {
+      heading: '演进（T-160-E1）：没有搜索时，取消归档的会话怎么回到总览？',
+      body: [
+        '本轮复核默认分支改动。建议验收：关闭搜索后取消归档，检查对应会话出现；与有搜索不匹配作对照。',
+        '固定提交 `456339c` 在 `codex-rs/tui/src/app/agents_overview_archive.rs`（`threads`）中落地该演进，并由 `codex-rs/tui/src/app/agents_overview_tests.rs`（`overview_restores_unarchived_session_without_search`）提供对照测试。边界说明：只针对 TUI 总览。（静态核验，未运行本地测试）。',
+      ],
+      evidence: ['t-160-e1-ev-1', 't-160-e1-ev-2'],
     },
   ],
   verification: {
@@ -66,6 +90,12 @@ const teardown: SourceTeardown = {
       ref: 'T-160 (c1d4e2d)',
       url: 'https://github.com/openai/codex/commit/c1d4e2d284de0ad171d22952f8e139e70a5c97e3',
       change: '【T-160 首次建立】拆解 Codex「别的窗口刚开空会话，为何不直接进任务总览？」的固定提交实现与对照测试边界（静态核验）。',
+    },
+    {
+      date: '2026.12.21',
+      ref: 'T-160-E1 (456339c)',
+      url: 'https://github.com/openai/codex/commit/456339c5d4b87e654fb85aab080a17ba35a91ee7',
+      change: '【T-160-E1 演进】没有搜索时，取消归档的会话怎么回到总览？ 本轮复核默认分支改动。建议验收：关闭搜索后取消归档，检查对应会话出现；与有搜索不匹配作对照。（静态核验）。',
     },
   ],
   engineeringChecklist: [
