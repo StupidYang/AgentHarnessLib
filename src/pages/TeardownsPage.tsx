@@ -4,8 +4,6 @@ import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Circle,
   Code2,
   ExternalLink,
@@ -161,7 +159,7 @@ export const TeardownsPage: React.FC<Props> = ({
   onToggleComplete,
 }) => {
   const [query, setQuery] = useState('');
-  const [showAllRepos, setShowAllRepos] = useState(false);
+  const [repoQuery, setRepoQuery] = useState('');
   const [sortBy, setSortBy] = useState<'latest' | 'refs'>('latest');
   const filterKey = `${repo}|${subsystem}|${query}|${sortBy}`;
   const [pagination, setPagination] = useState<{ key: string; count: number }>({ key: filterKey, count: 24 });
@@ -175,15 +173,11 @@ export const TeardownsPage: React.FC<Props> = ({
     return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   }, []);
 
-  const displayedRepos = useMemo(() => {
-    if (showAllRepos || repos.length <= 10) return repos;
-    const top = repos.slice(0, 10);
-    if (repo !== 'all' && !top.some(([name]) => name === repo)) {
-      const current = repos.find(([name]) => name === repo);
-      if (current) return [...top, current];
-    }
-    return top;
-  }, [repos, showAllRepos, repo]);
+  const visibleRepos = useMemo(() => {
+    const q = repoQuery.trim().toLowerCase();
+    if (!q) return repos;
+    return repos.filter(([name]) => name.toLowerCase().includes(q));
+  }, [repos, repoQuery]);
 
   const selected = teardownId ? getTeardownById(teardownId) : undefined;
 
@@ -783,240 +777,230 @@ export const TeardownsPage: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Filter Panel */}
-      <div className="filter-panel">
-        <div className="search-wrap">
-          <Search
-            size={15}
-            style={{
-              position: 'absolute',
-              left: 12,
-              color: 'var(--text-muted)',
-              pointerEvents: 'none',
-            }}
-          />
-          <input
-            className="search-input"
-            style={{ width: '100%' }}
-            aria-label="搜索源码拆解"
-            placeholder="搜索仓库、子系统、文件名或机制（如 codex、compact.rs、memories、serena）..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {query && (
-            <button
-              className="search-clear-btn"
-              onClick={() => setQuery('')}
-              aria-label="清除搜索词"
-              title="清除搜索词"
-            >
-              <X size={14} />
-            </button>
-          )}
-        </div>
-
-        {/* Repo Filter Row */}
-        <div className="filter-row">
-          <div className="filter-row-head">
-            <span className="filter-label">按仓库筛选（{repos.length} 个项目）</span>
-            {repos.length > 10 && (
-              <button
-                className="chip-toggle-btn"
-                onClick={() => setShowAllRepos((v) => !v)}
-              >
-                {showAllRepos ? (
-                  <>收起长尾仓库 <ChevronUp size={12} style={{ verticalAlign: -1 }} /></>
-                ) : (
-                  <>展开全部 {repos.length} 个仓库 <ChevronDown size={12} style={{ verticalAlign: -1 }} /></>
-                )}
-              </button>
-            )}
+      <div className="teardowns-layout">
+        {/* Left Sticky Repo Sidebar */}
+        <aside className="repo-sidebar" aria-label="按仓库筛选">
+          <div className="repo-sidebar-head">
+            <span>仓库目录</span>
+            <span style={{ fontFamily: 'var(--font-mono)' }}>{repos.length}</span>
           </div>
-          <div className="filter-chips">
+          <input
+            className="repo-sidebar-search"
+            aria-label="过滤仓库列表"
+            placeholder="过滤仓库名..."
+            value={repoQuery}
+            onChange={(e) => setRepoQuery(e.target.value)}
+          />
+          <div className="repo-nav-list">
             <button
-              className={`chip ${repo === 'all' ? 'active' : ''}`}
+              className={`repo-nav-item is-all ${repo === 'all' ? 'active' : ''}`}
               aria-pressed={repo === 'all'}
               onClick={() => handleSelectRepo('all')}
             >
-              全部仓库 <span className="chip-count">{ALL_TEARDOWNS.length}</span>
+              <span className="repo-nav-name">全部仓库</span>
+              <span className="repo-nav-count">{ALL_TEARDOWNS.length}</span>
             </button>
-            {displayedRepos.map(([repoName, count]) => (
+            {visibleRepos.map(([repoName, count]) => (
               <button
                 key={repoName}
-                className={`chip ${repo === repoName ? 'active' : ''}`}
+                className={`repo-nav-item ${repo === repoName ? 'active' : ''}`}
                 aria-pressed={repo === repoName}
-                style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}
+                title={repoName}
                 onClick={() => handleSelectRepo(repoName)}
               >
-                {repoName} <span className="chip-count">{count}</span>
+                <span className="repo-nav-name">{repoName}</span>
+                <span className="repo-nav-count">{count}</span>
               </button>
             ))}
           </div>
-        </div>
+        </aside>
 
-        {/* Subsystem Filter Row */}
-        <div className="filter-row">
-          <div className="filter-row-head">
-            <span className="filter-label">
-              按子系统筛选{repo !== 'all' ? `（当前仓库：${repo}）` : ''}
-            </span>
-          </div>
-          <div className="filter-chips">
-            <button
-              className={`chip ${subsystem === 'all' ? 'active' : ''}`}
-              aria-pressed={subsystem === 'all'}
-              onClick={() => onNavigate({ page: 'teardowns', subsystem: 'all', repo }, true)}
-            >
-              全部子系统 <span className="chip-count">{totalForCurrentRepo}</span>
-            </button>
-            {(Object.keys(SUBSYSTEM_LABELS) as TeardownSubsystem[]).map((sub) => {
-              const count = subsystemCounts.get(sub) ?? 0;
-              return (
+        {/* Right Main Explorer */}
+        <div className="teardowns-main">
+          <div className="filter-panel" style={{ padding: '14px 16px', gap: 12 }}>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              <div className="search-wrap">
+                <Search
+                  size={15}
+                  style={{
+                    position: 'absolute',
+                    left: 12,
+                    color: 'var(--text-muted)',
+                    pointerEvents: 'none',
+                  }}
+                />
+                <input
+                  className="search-input"
+                  style={{ width: '100%' }}
+                  aria-label="搜索源码拆解"
+                  placeholder="搜索机制、文件名或符号（如 compact.rs、handoff、sqlite）..."
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+                {query && (
+                  <button
+                    className="search-clear-btn"
+                    onClick={() => setQuery('')}
+                    aria-label="清除搜索词"
+                    title="清除搜索词"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
                 <button
-                  key={sub}
-                  className={`chip ${subsystem === sub ? 'active' : ''} ${count === 0 && subsystem !== sub ? 'is-empty' : ''}`}
-                  aria-pressed={subsystem === sub}
-                  onClick={() => onNavigate({ page: 'teardowns', subsystem: sub, repo }, true)}
+                  className={`chip ${sortBy === 'latest' ? 'active' : ''}`}
+                  onClick={() => setSortBy('latest')}
                 >
-                  {SUBSYSTEM_LABELS[sub]} <span className="chip-count">{count}</span>
+                  最新优先
                 </button>
-              );
-            })}
-          </div>
-        </div>
+                <button
+                  className={`chip ${sortBy === 'refs' ? 'active' : ''}`}
+                  onClick={() => setSortBy('refs')}
+                >
+                  引用最多
+                </button>
+              </div>
+            </div>
 
-        {/* Summary & Sort Bar */}
-        <div className="filter-summary">
-          <div>
-            当前显示 <strong>{filtered.length}</strong> / {ALL_TEARDOWNS.length} 篇拆解
-            {repo !== 'all' && <> · 仓库 <code>{repo}</code></>}
-            {subsystem !== 'all' && <> · 子系统 <strong>{SUBSYSTEM_LABELS[subsystem]}</strong></>}
-          </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <button
-              className={`chip ${sortBy === 'latest' ? 'active' : ''}`}
-              style={{ padding: '4px 10px', fontSize: 12 }}
-              onClick={() => setSortBy('latest')}
-            >
-              最新优先
-            </button>
-            <button
-              className={`chip ${sortBy === 'refs' ? 'active' : ''}`}
-              style={{ padding: '4px 10px', fontSize: 12 }}
-              onClick={() => setSortBy('refs')}
-            >
-              引用最多
-            </button>
-            {hasActiveFilters && (
+            <div className="filter-chips">
               <button
-                className="btn-secondary"
-                style={{ padding: '4px 10px', fontSize: 12 }}
-                onClick={handleResetFilters}
-              >
-                <RotateCcw size={12} /> 清空筛选
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Teardown Cards */}
-      {filtered.length === 0 ? (
-        <div className="card empty-state">
-          <div>
-            当前筛选下暂无源码拆解
-            {repo !== 'all' && subsystem !== 'all' && (
-              <>（<code>{repo}</code> 暂无「{SUBSYSTEM_LABELS[subsystem]}」类拆解）</>
-            )}
-            。
-          </div>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-            {hasActiveFilters && (
-              <button className="btn-primary" onClick={handleResetFilters}>
-                <RotateCcw size={14} /> 清空全部筛选
-              </button>
-            )}
-            {repo !== 'all' && subsystem !== 'all' && (
-              <button
-                className="btn-secondary"
+                className={`chip ${subsystem === 'all' ? 'active' : ''}`}
+                aria-pressed={subsystem === 'all'}
                 onClick={() => onNavigate({ page: 'teardowns', subsystem: 'all', repo }, true)}
               >
-                查看 {repo} 全部子系统 ({totalForCurrentRepo})
+                全部子系统 <span className="chip-count">{totalForCurrentRepo}</span>
               </button>
-            )}
-          </div>
-        </div>
-      ) : (
-        <>
-          <div className="grid-2">
-            {filtered.slice(0, visibleCount).map((item) => {
-              const done = completedIds.has(`teardown:${item.id}`);
-              return (
-                <div
-                  key={item.id}
-                  className="card card-interactive teardown-card"
-                  onClick={() => onNavigate({ page: 'teardowns', teardownId: item.id, subsystem, repo })}
-                >
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
-                    <span className={`badge ${SUBSYSTEM_BADGE_CLASS[item.subsystem]}`}>
-                      {SUBSYSTEM_LABELS[item.subsystem]}
-                    </span>
-                    <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
-                      {item.repo}
-                    </span>
-                    <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
-                      @{item.commitSha.slice(0, 7)}
-                    </span>
-                    <span
-                      style={{
-                        marginLeft: 'auto',
-                        fontSize: 12,
-                        color: done ? 'var(--ok-text)' : 'var(--text-muted)',
-                        fontWeight: done ? 700 : 400,
-                      }}
-                    >
-                      {done ? '✓ 已研读' : `${item.language} · ${item.readMinutes} 分钟`}
-                    </span>
-                  </div>
-
-                  <h3 className="teardown-card-title"><InlineText text={item.title} /></h3>
-                  <p className="teardown-card-desc">
-                    <InlineText text={item.oneLiner} />
-                  </p>
-
-                  <div className="teardown-card-footer">
-                    <span>{item.sourceFiles.length} 条源码引用</span>
-                    {item.evolutionLog && item.evolutionLog.length > 1 && (
-                      <span>· {item.evolutionLog.length} 次演进</span>
-                    )}
-                    {item.crossRepoCompare && item.crossRepoCompare.length > 0 && (
-                      <span>· {item.crossRepoCompare.length} 仓对比</span>
-                    )}
-                    <span style={{ marginLeft: 'auto', color: 'var(--accent)', fontWeight: 600 }}>进入拆解 →</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {visibleCount < filtered.length && (
-            <div className="load-more-bar">
-              <button
-                className="btn-primary"
-                onClick={() => setPagination({ key: filterKey, count: visibleCount + 24 })}
-              >
-                加载更多（剩余 {filtered.length - visibleCount} 篇）
-              </button>
-              <button
-                className="btn-secondary"
-                onClick={() => setPagination({ key: filterKey, count: filtered.length })}
-              >
-                展开全部 {filtered.length} 篇
-              </button>
+              {(Object.keys(SUBSYSTEM_LABELS) as TeardownSubsystem[]).map((sub) => {
+                const count = subsystemCounts.get(sub) ?? 0;
+                return (
+                  <button
+                    key={sub}
+                    className={`chip ${subsystem === sub ? 'active' : ''} ${count === 0 && subsystem !== sub ? 'is-empty' : ''}`}
+                    aria-pressed={subsystem === sub}
+                    onClick={() => onNavigate({ page: 'teardowns', subsystem: sub, repo }, true)}
+                  >
+                    {SUBSYSTEM_LABELS[sub]} <span className="chip-count">{count}</span>
+                  </button>
+                );
+              })}
             </div>
+
+            <div className="filter-summary" style={{ paddingTop: 10 }}>
+              <div>
+                显示 <strong>{filtered.length}</strong> / {ALL_TEARDOWNS.length} 篇
+                {repo !== 'all' && <> · <code>{repo}</code></>}
+                {subsystem !== 'all' && <> · <strong>{SUBSYSTEM_LABELS[subsystem]}</strong></>}
+              </div>
+              {hasActiveFilters && (
+                <button
+                  className="btn-secondary"
+                  style={{ padding: '4px 10px', fontSize: 12 }}
+                  onClick={handleResetFilters}
+                >
+                  <RotateCcw size={12} /> 清空筛选
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Teardown Cards */}
+          {filtered.length === 0 ? (
+            <div className="card empty-state">
+              <div>
+                当前筛选下暂无源码拆解
+                {repo !== 'all' && subsystem !== 'all' && (
+                  <>（<code>{repo}</code> 暂无「{SUBSYSTEM_LABELS[subsystem]}」类拆解）</>
+                )}
+                。
+              </div>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+                {hasActiveFilters && (
+                  <button className="btn-primary" onClick={handleResetFilters}>
+                    <RotateCcw size={14} /> 清空全部筛选
+                  </button>
+                )}
+                {repo !== 'all' && subsystem !== 'all' && (
+                  <button
+                    className="btn-secondary"
+                    onClick={() => onNavigate({ page: 'teardowns', subsystem: 'all', repo }, true)}
+                  >
+                    查看 {repo} 全部子系统 ({totalForCurrentRepo})
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="grid-2">
+                {filtered.slice(0, visibleCount).map((item) => {
+                  const done = completedIds.has(`teardown:${item.id}`);
+                  return (
+                    <div
+                      key={item.id}
+                      className="card card-interactive teardown-card"
+                      onClick={() => onNavigate({ page: 'teardowns', teardownId: item.id, subsystem, repo })}
+                    >
+                      <div className="card-meta-row">
+                        <span className={`badge ${SUBSYSTEM_BADGE_CLASS[item.subsystem]}`}>
+                          {SUBSYSTEM_LABELS[item.subsystem]}
+                        </span>
+                        <span className="card-meta-mono">
+                          {item.repo} · @{item.commitSha.slice(0, 7)}
+                        </span>
+                        <span
+                          style={{
+                            marginLeft: 'auto',
+                            fontSize: 12,
+                            color: done ? 'var(--ok-text)' : 'var(--text-muted)',
+                            fontWeight: done ? 600 : 400,
+                          }}
+                        >
+                          {done ? '✓ 已研读' : `${item.language} · ${item.readMinutes} min`}
+                        </span>
+                      </div>
+
+                      <h3 className="teardown-card-title"><InlineText text={item.title} /></h3>
+                      <p className="teardown-card-desc">
+                        <InlineText text={item.oneLiner} />
+                      </p>
+
+                      <div className="teardown-card-footer">
+                        <span>{item.sourceFiles.length} 条源码引用</span>
+                        {item.evolutionLog && item.evolutionLog.length > 1 && (
+                          <span>· {item.evolutionLog.length} 次演进</span>
+                        )}
+                        {item.crossRepoCompare && item.crossRepoCompare.length > 0 && (
+                          <span>· {item.crossRepoCompare.length} 仓对比</span>
+                        )}
+                        <span style={{ marginLeft: 'auto', color: 'var(--accent)', fontWeight: 600 }}>阅读拆解 →</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {visibleCount < filtered.length && (
+                <div className="load-more-bar">
+                  <button
+                    className="btn-primary"
+                    onClick={() => setPagination({ key: filterKey, count: visibleCount + 24 })}
+                  >
+                    加载更多（剩余 {filtered.length - visibleCount} 篇）
+                  </button>
+                  <button
+                    className="btn-secondary"
+                    onClick={() => setPagination({ key: filterKey, count: filtered.length })}
+                  >
+                    展开全部 {filtered.length} 篇
+                  </button>
+                </div>
+              )}
+            </>
           )}
-        </>
-      )}
+        </div>
+      </div>
     </div>
   );
 };

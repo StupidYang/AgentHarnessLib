@@ -170,25 +170,22 @@ export const HomePage: React.FC<Props> = ({ onNavigate, completedIds }) => {
               className="card card-interactive teardown-card"
               onClick={() => onNavigate({ page: 'teardowns', teardownId: item.id })}
             >
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
+              <div className="card-meta-row">
                 <span className={`badge ${SUBSYSTEM_BADGE_CLASS[item.subsystem]}`}>
                   {SUBSYSTEM_LABELS[item.subsystem]}
                 </span>
-                <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
-                  {item.repo}
-                </span>
-                <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
-                  @{item.commitSha.slice(0, 7)}
+                <span className="card-meta-mono">
+                  {item.repo} · @{item.commitSha.slice(0, 7)}
                 </span>
                 <span
                   style={{
                     marginLeft: 'auto',
                     fontSize: 12,
                     color: done ? 'var(--ok-text)' : 'var(--text-muted)',
-                    fontWeight: done ? 700 : 400,
+                    fontWeight: done ? 600 : 400,
                   }}
                 >
-                  {done ? '✓ 已研读' : `${item.language} · ${item.readMinutes} 分钟`}
+                  {done ? '✓ 已研读' : `${item.language} · ${item.readMinutes} min`}
                 </span>
               </div>
               <h3 className="teardown-card-title"><InlineText text={item.title} /></h3>
