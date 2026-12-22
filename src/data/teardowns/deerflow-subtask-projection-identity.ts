@@ -50,6 +50,22 @@ const teardown: SourceTeardown = {
       lines: [337, 427],
       role: '演进（T-140-E1）：测试 7039093（`7039093`）：围绕 `keeps sibling tool output and a delayed result above Steer` 核对固定实现或对照测试边界。',
     },
+    {
+      id: 't-140-e2-ev-1',
+      commitSha: '54a89fd1e94e75b34f670a49325ebe7d30e19dd0',
+      path: 'backend/packages/harness/deerflow/subagents/step_events.py',
+      symbol: 'subagent_run_event',
+      lines: [196, 231],
+      role: '演进（T-140-E2）：实现 54a89fd（`54a89fd`）：围绕 `subagent_run_event` 核对固定实现或对照测试边界。',
+    },
+    {
+      id: 't-140-e2-ev-2',
+      commitSha: '54a89fd1e94e75b34f670a49325ebe7d30e19dd0',
+      path: 'backend/tests/test_run_events_endpoint.py',
+      symbol: 'test_run_event_pages_do_not_mix_dispatches_that_share_call_zero',
+      lines: [70, 107],
+      role: '演进（T-140-E2）：测试 54a89fd（`54a89fd`）：围绕 `test_run_event_pages_do_not_mix_dispatches_that_share_call_zero` 核对固定实现或对照测试边界。',
+    },
   ],
   sections: [
     {
@@ -72,6 +88,14 @@ const teardown: SourceTeardown = {
         '固定提交 `7039093` 在 `frontend/src/core/tasks/subtask-render.ts`（`RenderedSubtasks`）中落地该演进，并由 `frontend/tests/e2e/subtask-backfill.spec.ts`（`keeps sibling tool output and a delayed result above Steer`）提供对照测试。边界说明：只讨论投影，不代表工具重新执行。（静态核验，未运行本地测试）。',
       ],
       evidence: ['t-140-e1-ev-1', 't-140-e1-ev-2'],
+    },
+    {
+      heading: '演进（T-140-E2）：两次派发共用 call_0，为什么历史要按派发隔离？',
+      body: [
+        '本轮复核默认分支改动。建议验收：输入同 run 的两次派发及复用调用 ID，检查分页和消息关联只含目标派发。',
+        '固定提交 `54a89fd` 在 `backend/packages/harness/deerflow/subagents/step_events.py`（`subagent_run_event`）中落地该演进，并由 `backend/tests/test_run_events_endpoint.py`（`test_run_event_pages_do_not_mix_dispatches_that_share_call_zero`）提供对照测试。边界说明：不等于修复所有客户端渲染。（静态核验，未运行本地测试）。',
+      ],
+      evidence: ['t-140-e2-ev-1', 't-140-e2-ev-2'],
     },
   ],
   verification: {
@@ -96,6 +120,12 @@ const teardown: SourceTeardown = {
       ref: 'T-140-E1 (7039093)',
       url: 'https://github.com/bytedance/deer-flow/commit/7039093b835a7489d0092b6c57161280cc3255df',
       change: '【T-140-E1 演进】Steer 后迟到结果还认得原来的子任务卡吗？ 本轮复核默认分支改动。建议验收：暂停时插入指令，再加载旧历史并送迟到结果，检查兄弟工具输出和任务状态保持各自归属。（静态核验）。',
+    },
+    {
+      date: '2026.12.22',
+      ref: 'T-140-E2 (54a89fd)',
+      url: 'https://github.com/bytedance/deer-flow/commit/54a89fd1e94e75b34f670a49325ebe7d30e19dd0',
+      change: '【T-140-E2 演进】两次派发共用 call_0，为什么历史要按派发隔离？ 本轮复核默认分支改动。建议验收：输入同 run 的两次派发及复用调用 ID，检查分页和消息关联只含目标派发。（静态核验）。',
     },
   ],
   engineeringChecklist: [
