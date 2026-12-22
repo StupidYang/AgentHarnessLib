@@ -124,6 +124,22 @@ const teardown: SourceTeardown = {
       lines: [538, 615],
       role: '对照早到无名结果与后发具名结果以及跨回合重用 ID 场景，验证具名优先占槽与缺证不乱补。',
     },
+    {
+      id: 'journal-missing-usage',
+      commitSha: '2ca766d2c2f745391a2063721ec99ed80fb28aa9',
+      path: 'backend/packages/harness/deerflow/runtime/journal.py',
+      symbol: '_add_missing_usage',
+      lines: [1599, 1665],
+      role: '演进（T-18-E12）：区分真正完成但未报 Token 的调用（`missing_usage_calls`）与空/失败响应；后续补报实际 0 或实测用量时修订同一调用而不重复增加调用次数。',
+    },
+    {
+      id: 'test-journal-missing-usage',
+      commitSha: '2ca766d2c2f745391a2063721ec99ed80fb28aa9',
+      path: 'backend/tests/test_run_journal.py',
+      symbol: 'test_failed_and_empty_responses_do_not_count_as_completed_calls',
+      lines: [1373, 1445],
+      role: '对照完整无用量、空响应、失败响应以及补报实测 0，验证修订同一调用不重复计次。',
+    },
   ],
   diagramTitle: 'bytedance/deer-flow · DAG 批调度、抗压缩验收证据与清理栅栏架构（commit 830027f）',
   diagramCaption:
@@ -260,6 +276,13 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['unnamed-result-slots', 'test-unnamed-result-slots'],
     },
+    {
+      heading: '9. 2026.12 演进（T-18-E12）：一次真正完成但没报 Token 的调用如何入账？',
+      body: [
+        '当模型调用实际完成却未返回 `usage_metadata` 时，账本既不能把它当成“0 Token”掩盖缺失，也不能把空响应或失败响应误算作完成调用。提交 `2ca766d2` 在 `journal.py`（L1599-1665）中通过 `usage_missing` 与 `_add_missing_usage` 把“已完成但缺用量”的调用单独记入 `missing_usage_calls`，而 `is_empty_stop_response` 与失败响应不计入完成调用；若后续补报了实际 0 或具体用量，则修订同一条调用记录而不重复累加调用次数（`test_run_journal.py` L1373-1445 静态核验；本地账本不等同外部账单）。',
+      ],
+      evidence: ['journal-missing-usage', 'test-journal-missing-usage'],
+    },
   ],
   verification: {
     input:
@@ -353,6 +376,13 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/bytedance/deer-flow/commit/64f6d83e43893e6af8abfe3590905537ebe5095c',
       change:
         '【T-18-E11 演进】`dangling_tool_call_middleware.py` 引入 `_unnamed_result_slots`，具名工具结果优先占槽，剩余才按位置配给早到无名结果，缺证不乱补（静态核验）。',
+    },
+    {
+      date: '2026.12.21',
+      ref: '2ca766d',
+      url: 'https://github.com/bytedance/deer-flow/commit/2ca766d2c2f745391a2063721ec99ed80fb28aa9',
+      change:
+        '【T-18-E12 演进】`journal.py` 将真正完成但缺 Token 的调用记入 `missing_usage_calls`、排除空/失败响应，补报实际 0 时修订同一调用不重复计次（静态核验，不等同外部账单）。',
     },
   ],
   engineeringChecklist: [
