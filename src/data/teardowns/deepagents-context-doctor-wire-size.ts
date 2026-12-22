@@ -34,6 +34,22 @@ const teardown: SourceTeardown = {
       lines: [2, 52],
       role: '测试（`144c2f3`）：围绕 `test_skill_source_explanation_in_agent_and_context_doctor` 核对固定实现或对照测试边界。',
     },
+    {
+      id: 't-146-e1-ev-1',
+      commitSha: '792890fe829b4b2c77b32ba45367ac1731c8759c',
+      path: 'libs/code/deepagents_code/context_doctor.py',
+      symbol: 'ContextDoctorRow',
+      lines: [17, 52],
+      role: '演进（T-146-E1）：实现 792890f（`792890f`）：围绕 `ContextDoctorRow` 核对固定实现或对照测试边界。',
+    },
+    {
+      id: 't-146-e1-ev-2',
+      commitSha: '792890fe829b4b2c77b32ba45367ac1731c8759c',
+      path: 'libs/code/tests/unit_tests/test_context_doctor.py',
+      symbol: 'test_predicted_mode_defers_mcp_tools_before_any_request',
+      lines: [240, 268],
+      role: '演进（T-146-E1）：测试 792890f（`792890f`）：围绕 `test_predicted_mode_defers_mcp_tools_before_any_request` 核对固定实现或对照测试边界。',
+    },
   ],
   sections: [
     {
@@ -48,6 +64,14 @@ const teardown: SourceTeardown = {
         title: '核验范围与局限',
         content: '本篇基于固定提交 `144c2f3` 的源码与单测静态核对，未在本机安装上游依赖运行测试套件；仅基于固定提交源码与测试静态核对，未运行本地测试套件，也不外推未覆盖的外部后端。',
       },
+    },
+    {
+      heading: '演进（T-146-E1）：首次请求前怎样估算延迟挂载后的工具开销？',
+      body: [
+        '本轮复核默认分支改动。建议验收：冷会话先查诊断，再对照请求后测得数据；冷启动的预判仍区分 MCP 与常驻工具。',
+        '固定提交 `792890f` 在 `libs/code/deepagents_code/context_doctor.py`（`ContextDoctorRow`）中落地该演进，并由 `libs/code/tests/unit_tests/test_context_doctor.py`（`test_predicted_mode_defers_mcp_tools_before_any_request`）提供对照测试。边界说明：不把估算当计费。（静态核验，未运行本地测试）。',
+      ],
+      evidence: ['t-146-e1-ev-1', 't-146-e1-ev-2'],
     },
   ],
   verification: {
@@ -66,6 +90,12 @@ const teardown: SourceTeardown = {
       ref: 'T-146 (144c2f3)',
       url: 'https://github.com/langchain-ai/deepagents/commit/144c2f31804a9714da62eb990ee60dc1d065c46d',
       change: '【T-146 首次建立】拆解 DeepAgents「延迟加载工具后，诊断为何不能把所有定义从体积里扣掉？」的固定提交实现与对照测试边界（静态核验）。',
+    },
+    {
+      date: '2026.12.21',
+      ref: 'T-146-E1 (792890f)',
+      url: 'https://github.com/langchain-ai/deepagents/commit/792890fe829b4b2c77b32ba45367ac1731c8759c',
+      change: '【T-146-E1 演进】首次请求前怎样估算延迟挂载后的工具开销？ 本轮复核默认分支改动。建议验收：冷会话先查诊断，再对照请求后测得数据；冷启动的预判仍区分 MCP 与常驻工具。（静态核验）。',
     },
   ],
   engineeringChecklist: [
