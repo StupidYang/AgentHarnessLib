@@ -43,6 +43,22 @@ const teardown: SourceTeardown = {
       lines: [780, 822],
       role: '演进（c87f5990）：通过 `_carried_text_key` 精确识别携带提示键，避免复制既有提示同时保留新发同文本消息。',
     },
+    {
+      id: 'hermes-uid-carry-timestamps',
+      commitSha: '54ef35800906cc22402d6ca481aeba4532da06b3',
+      path: 'persistence/sqlite/conversation/_store/uid_carry.py',
+      symbol: '_carry_uid_timestamps',
+      lines: [10, 65],
+      role: '演进（T-74-E1）：按消息 UID 而非纯文本继承压缩后时间戳，保证多轮相同文本压缩后各自逐 UID 写入一次且原时间不变。',
+    },
+    {
+      id: 'test-hermes-uid-carry',
+      commitSha: '54ef35800906cc22402d6ca481aeba4532da06b3',
+      path: 'tests/persistence_sqlite/conversation_store/test_compaction_carry_timestamp.py',
+      symbol: '_active',
+      lines: [30, 90],
+      role: '令多轮返回相同文本并连续压缩两次，逐 UID 验证写入一次且原始时间戳保持不变。',
+    },
   ],
   diagramTitle: 'Hermes TUI 网关合并 DB 展示历史与内存实时尾部',
   diagramCaption: '先以持久 ID 锚定最后一条共享记录，再对内存尾部滤除已展示的压缩携带副本，保留真正未落盘的新输入。',
@@ -86,8 +102,15 @@ const teardown: SourceTeardown = {
         type: 'warning',
         title: '静态核对范围说明',
         content:
-          '本轮未在本地安装 `hermes-agent` 依赖运行 pytest；结论基于固定提交 `9815f5c5` 与 `c87f5990` 的源码与单测静态核对，且不代表跨进程落盘保证。',
+          '本轮未在本地安装 `hermes-agent` 依赖运行 pytest；结论基于固定提交 `9815f5c5`、`c87f5990` 与 `54ef3580` 的源码与单测静态核对，不代表跨进程落盘或旧数据库迁移保证。',
       },
+    },
+    {
+      heading: '演进（T-74-E1）：压缩后相同文本为何不能据此认成同一条？',
+      body: [
+        '衔接原地压缩的未落盘携带行为，在 SQLite 持久化层如果按消息文本去匹配压缩前后的时间戳，一旦连续八轮出现相同短文本（例如多次回复同一指令）并压缩两次，后几轮就会错认成第一轮而覆盖时间戳或吞掉写入。提交 `54ef3580` 在 `uid_carry.py` 的 `_carry_uid_timestamps` 中严格按消息 UID 继承原时间戳，确保每条消息逐 UID 仅写入一次且原时间不变（`test_compaction_carry_timestamp.py` 静态核验，不泛化旧数据库迁移）。',
+      ],
+      evidence: ['hermes-uid-carry-timestamps', 'test-hermes-uid-carry'],
     },
   ],
   verification: {
@@ -124,6 +147,12 @@ return db_display + [m for m in tail if _carried_text_key(m) not in displayed]`,
       ref: '9815f5c / c87f599',
       url: 'https://github.com/NousResearch/hermes-agent/commit/9815f5c5f1dee343fa42a90b70798cbf5238ce07',
       change: '在 `tui_gateway/session_registry.py` 中用持久 ID 锚定与 `_carried_text_key` 过滤，保证原地压缩与热恢复/分支切换时不丢未落盘新发、不重复展示既有提示。',
+    },
+    {
+      date: '2026.12.20',
+      ref: '54ef358',
+      url: 'https://github.com/NousResearch/hermes-agent/commit/54ef35800906cc22402d6ca481aeba4532da06b3',
+      change: '【T-74-E1 演进】`uid_carry.py` 的 `_carry_uid_timestamps` 改按 UID 继承压缩后时间戳，多轮相同文本连续压缩两次仍逐 UID 写一次且原时间不变（静态核验）。',
     },
   ],
   engineeringChecklist: [
