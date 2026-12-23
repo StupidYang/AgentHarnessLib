@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-16",
+  "updatedAt": "2026-12-23",
   "livenessPolicy": {
     "hotMaxDays": 14,
     "staleAfterDays": 90,
@@ -230,6 +230,13 @@
       "language": "Python / Go",
       "subsystems": ["sandbox"],
       "pathPrefixes": ["server/opensandbox_server", "kubernetes/pkg", "kubernetes/internal", "sdks/sandbox"]
+    },
+    {
+      "repo": "microsoft/agent-framework",
+      "track": "harness",
+      "language": "Python / C#",
+      "subsystems": ["runtime-protocol", "compaction", "subagent", "memory", "evals-observability"],
+      "pathPrefixes": ["python/packages/core/agent_framework"]
     }
   ]
 }

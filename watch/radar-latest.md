@@ -1,76 +1,87 @@
-# 前沿雷达 · 2026-12-21 UTC
+# 前沿雷达 · 2026-12-23 UTC
 
-共 32 个仓库。查看默认分支的近期 Atom 样本，每仓最多核对 9 个提交的文件差异。最近代码指样本内可确认的非测试源码改动，日期采用 UTC。
+共 33 个仓库。查看默认分支的近期 Atom 样本，每仓最多核对 9 个提交的文件差异。最近代码指样本内可确认的非测试源码改动，日期采用 UTC。
 
 HOT ≤ 14 天，WATCH ≤ 90 天。只有最新提交超过观察期才判 STALE。UNKNOWN 表示证据不足，ERROR 表示未读到提交。候选仍需人工读实现与测试。
 
 | 仓库 | 赛道 | 状态 | 最近提交 | 最近代码 | 已查差异 / 失败 |
 | --- | --- | --- | --- | --- | --- |
-| 1jehuang/jcode | harness | HOT | [2026-12-21 · dacabb16](https://github.com/1jehuang/jcode/commit/dacabb16a69009793fe7d27f6ac013db9a70c0b3) | [2026-12-20 · 239f1519](https://github.com/1jehuang/jcode/commit/239f1519c1687598a283753d76f53b0073ef9c3e) | 7 / 0 |
-| openai/codex | harness | HOT | [2026-12-21 · f3db1713](https://github.com/openai/codex/commit/f3db17136230eb1613c06906ee78aa6c13619c9f) | [2026-12-21 · f3db1713](https://github.com/openai/codex/commit/f3db17136230eb1613c06906ee78aa6c13619c9f) | 8 / 0 |
-| anomalyco/opencode | harness | HOT | [2026-12-21 · a084fd45](https://github.com/anomalyco/opencode/commit/a084fd45a6e83b663e7a0189b9959c71aabf2cf4) | [2026-12-21 · a084fd45](https://github.com/anomalyco/opencode/commit/a084fd45a6e83b663e7a0189b9959c71aabf2cf4) | 6 / 0 |
+| 1jehuang/jcode | harness | HOT | [2026-12-23 · 7a003ee1](https://github.com/1jehuang/jcode/commit/7a003ee15d2e1321b86cf6d5a63081d3ea98ec60) | [2026-12-22 · 00715d2f](https://github.com/1jehuang/jcode/commit/00715d2f159094bcb1ae47807552e4c57968e280) | 7 / 0 |
+| openai/codex | harness | HOT | [2026-12-23 · 2f7707bb](https://github.com/openai/codex/commit/2f7707bbd42d675d33eca96ad376ad285a04674e) | [2026-12-23 · 2f7707bb](https://github.com/openai/codex/commit/2f7707bbd42d675d33eca96ad376ad285a04674e) | 8 / 0 |
+| anomalyco/opencode | harness | HOT | [2026-12-23 · 82ee0a4e](https://github.com/anomalyco/opencode/commit/82ee0a4edef77d119c2755672316f8a9469ce358) | [2026-12-23 · 82ee0a4e](https://github.com/anomalyco/opencode/commit/82ee0a4edef77d119c2755672316f8a9469ce358) | 6 / 0 |
 | deepseek-ai/deepseek-harness | harness | HOT | [2026-12-17 · 9e7a0955](https://github.com/deepseek-ai/deepseek-harness/commit/9e7a0955611d0ce6ad198b8b750cbb90ee1d120b) | [2026-12-17 · 9e7a0955](https://github.com/deepseek-ai/deepseek-harness/commit/9e7a0955611d0ce6ad198b8b750cbb90ee1d120b) | 7 / 0 |
-| google-gemini/gemini-cli | harness | HOT | [2026-12-18 · 84cf74b1](https://github.com/google-gemini/gemini-cli/commit/84cf74b131c2fce9c57d6f7aa7fff2602149b146) | [2026-12-18 · 84cf74b1](https://github.com/google-gemini/gemini-cli/commit/84cf74b131c2fce9c57d6f7aa7fff2602149b146) | 7 / 0 |
-| earendil-works/pi | harness | HOT | [2026-12-21 · bf7339f5](https://github.com/earendil-works/pi/commit/bf7339f5bdaf8e9a3c52297b7934ae2733029efc) | [2026-12-21 · bf7339f5](https://github.com/earendil-works/pi/commit/bf7339f5bdaf8e9a3c52297b7934ae2733029efc) | 8 / 0 |
-| volcengine/OpenViking | memory-context | HOT | [2026-12-19 · 4a94e6f3](https://github.com/volcengine/OpenViking/commit/4a94e6f37ec219e4128255c1f3304c2474f19047) | [2026-12-19 · 4a94e6f3](https://github.com/volcengine/OpenViking/commit/4a94e6f37ec219e4128255c1f3304c2474f19047) | 3 / 0 |
+| google-gemini/gemini-cli | harness | HOT | [2026-12-22 · 2c4e541c](https://github.com/google-gemini/gemini-cli/commit/2c4e541ce7e0b0b01800f46a6c64c35a4c316979) | [2026-12-21 · 153967b3](https://github.com/google-gemini/gemini-cli/commit/153967b395520a79fb9c1839eaa47c0fb73764c0) | 7 / 0 |
+| earendil-works/pi | harness | HOT | [2026-12-23 · 6458b2eb](https://github.com/earendil-works/pi/commit/6458b2eb5ab99986988627870a762c265d44c7ac) | [2026-12-23 · 6458b2eb](https://github.com/earendil-works/pi/commit/6458b2eb5ab99986988627870a762c265d44c7ac) | 6 / 0 |
+| volcengine/OpenViking | memory-context | HOT | [2026-12-22 · fff6bd21](https://github.com/volcengine/OpenViking/commit/fff6bd21c93df559e9d7f38780dde770afc617ea) | [2026-12-22 · fff6bd21](https://github.com/volcengine/OpenViking/commit/fff6bd21c93df559e9d7f38780dde770afc617ea) | 5 / 0 |
 | TencentCloud/TencentDB-Agent-Memory | memory-context | HOT | [2026-12-11 · 8dd01fed](https://github.com/TencentCloud/TencentDB-Agent-Memory/commit/8dd01fedd2741b75503a1c0b8acd3beb69e97a50) | [2026-12-11 · 8dd01fed](https://github.com/TencentCloud/TencentDB-Agent-Memory/commit/8dd01fedd2741b75503a1c0b8acd3beb69e97a50) | 8 / 0 |
-| getzep/graphiti | memory-context | WATCH | [2026-12-19 · 4c32cfe9](https://github.com/getzep/graphiti/commit/4c32cfe993c1d9ef8f07ffa283b00cb65cec7985) | [2026-12-01 · 7d483277](https://github.com/getzep/graphiti/commit/7d483277a6900bbb15a8e3ed078433c2b7ad74c4) | 6 / 0 |
+| getzep/graphiti | memory-context | WATCH | [2026-12-21 · 2019b922](https://github.com/getzep/graphiti/commit/2019b9229f3a7a32ffe1d760da53235dc66ad4f4) | [2026-12-01 · 7d483277](https://github.com/getzep/graphiti/commit/7d483277a6900bbb15a8e3ed078433c2b7ad74c4) | 6 / 0 |
 | mem0ai/mem0 | memory-context | HOT | [2026-12-16 · 01e71093](https://github.com/mem0ai/mem0/commit/01e71093f862b7a76d83384433f7be3a955da06e) | [2026-12-16 · 01e71093](https://github.com/mem0ai/mem0/commit/01e71093f862b7a76d83384433f7be3a955da06e) | 5 / 0 |
 | ultracontext/ultracontext | memory-context | WATCH | [2026-10-15 · fb93eb8d](https://github.com/ultracontext/ultracontext/commit/fb93eb8d966f0b4119698b37ea524ff9144c4caf) | [2026-10-15 · fb93eb8d](https://github.com/ultracontext/ultracontext/commit/fb93eb8d966f0b4119698b37ea524ff9144c4caf) | 6 / 0 |
-| NousResearch/hermes-agent | self-evolution | HOT | [2026-12-20 · 5ed9f859](https://github.com/NousResearch/hermes-agent/commit/5ed9f859d02d6cf711a23576700905dc7d913ae4) | [2026-12-20 · 5ed9f859](https://github.com/NousResearch/hermes-agent/commit/5ed9f859d02d6cf711a23576700905dc7d913ae4) | 7 / 0 |
-| openclaw/openclaw | self-evolution | HOT | [2026-12-21 · c7dd0d07](https://github.com/openclaw/openclaw/commit/c7dd0d0711ea7cd1f36a86460ac0d00e682d081c) | [2026-12-21 · c7dd0d07](https://github.com/openclaw/openclaw/commit/c7dd0d0711ea7cd1f36a86460ac0d00e682d081c) | 6 / 0 |
+| NousResearch/hermes-agent | self-evolution | HOT | [2026-12-23 · 7c125065](https://github.com/NousResearch/hermes-agent/commit/7c12506566d809006fb0182fa90d4ae6a36897d4) | [2026-12-23 · 7c125065](https://github.com/NousResearch/hermes-agent/commit/7c12506566d809006fb0182fa90d4ae6a36897d4) | 5 / 0 |
+| openclaw/openclaw | self-evolution | HOT | [2026-12-23 · f84250d6](https://github.com/openclaw/openclaw/commit/f84250d65283a557eaf7f4ff3a9c277d59f5dc4f) | [2026-12-23 · e87270ee](https://github.com/openclaw/openclaw/commit/e87270ee23e013e4d01f34ca00f187caa345ce37) | 7 / 0 |
 | google-research/harness2 | self-evolution | WATCH | [2026-11-02 · 68688175](https://github.com/google-research/harness2/commit/6868817518876de8fd170c6a8354daca273b6191) | [2026-11-02 · aa02dbcd](https://github.com/google-research/harness2/commit/aa02dbcdc353bcfb8f57a17f5514e942eb076b32) | 7 / 0 |
-| bytedance/deer-flow | multi-agent | HOT | [2026-12-21 · 63056c51](https://github.com/bytedance/deer-flow/commit/63056c517b1d2de8f37438528c0eb4a146206acf) | [2026-12-20 · 809b2cb1](https://github.com/bytedance/deer-flow/commit/809b2cb1d219deaa5e65bbc6028aa5bd12c078a8) | 7 / 0 |
-| agentscope-ai/AgentTeams | multi-agent | HOT | [2026-12-20 · 4d5f86db](https://github.com/agentscope-ai/AgentTeams/commit/4d5f86dba00f38b177259d625c4b756de2917d08) | [2026-12-20 · 4d5f86db](https://github.com/agentscope-ai/AgentTeams/commit/4d5f86dba00f38b177259d625c4b756de2917d08) | 6 / 0 |
-| google/adk-python | multi-agent | HOT | [2026-12-21 · 03ffd069](https://github.com/google/adk-python/commit/03ffd0692b894ff9549712375136f9f482a0721c) | [2026-12-21 · 03ffd069](https://github.com/google/adk-python/commit/03ffd0692b894ff9549712375136f9f482a0721c) | 6 / 0 |
-| openai/openai-agents-python | multi-agent | HOT | [2026-12-20 · dc503553](https://github.com/openai/openai-agents-python/commit/dc5035536fd64e1c4ee17f7faa31cf1ec02ea506) | [2026-12-20 · dc503553](https://github.com/openai/openai-agents-python/commit/dc5035536fd64e1c4ee17f7faa31cf1ec02ea506) | 8 / 0 |
+| bytedance/deer-flow | multi-agent | HOT | [2026-12-23 · 688af862](https://github.com/bytedance/deer-flow/commit/688af862c020daa933c52ead6864549982d79403) | [2026-12-23 · 428422cf](https://github.com/bytedance/deer-flow/commit/428422cfa1dd3b6e47acc6373e30a08ddce118d5) | 8 / 0 |
+| agentscope-ai/AgentTeams | multi-agent | HOT | [2026-12-23 · 6c27da9d](https://github.com/agentscope-ai/AgentTeams/commit/6c27da9dc2530319017130411051184fdde1d244) | [2026-12-23 · 3a1c34e2](https://github.com/agentscope-ai/AgentTeams/commit/3a1c34e2afb5b3ab4090c3bc9b8759ed4c945bf7) | 7 / 0 |
+| google/adk-python | multi-agent | HOT | [2026-12-23 · b970fc97](https://github.com/google/adk-python/commit/b970fc97097595c0849651cddedab5bc8738089a) | [2026-12-23 · b970fc97](https://github.com/google/adk-python/commit/b970fc97097595c0849651cddedab5bc8738089a) | 7 / 0 |
+| openai/openai-agents-python | multi-agent | HOT | [2026-12-22 · f8bbbe99](https://github.com/openai/openai-agents-python/commit/f8bbbe995099c9ec0f2238d48a6053f3758345f2) | [2026-12-22 · f8bbbe99](https://github.com/openai/openai-agents-python/commit/f8bbbe995099c9ec0f2238d48a6053f3758345f2) | 7 / 0 |
 | didi/helixharness | multi-agent | HOT | [2026-12-18 · e34918b3](https://github.com/didi/helixharness/commit/e34918b33babeb01c931fd1113b86bbf9b719e58) | [2026-12-18 · 3ed0841f](https://github.com/didi/helixharness/commit/3ed0841f676c898deeae57755239621143ee4576) | 5 / 0 |
-| agno-agi/agno | multi-agent | HOT | [2026-12-19 · 2b8fadef](https://github.com/agno-agi/agno/commit/2b8fadef9a9b1c37118c56b9023fd11c9d02e882) | [2026-12-19 · c44eee7c](https://github.com/agno-agi/agno/commit/c44eee7c62d71e8a34fb748bccada764f34fa55e) | 8 / 0 |
-| oraios/serena | retrieval | HOT | [2026-12-14 · 15c49a36](https://github.com/oraios/serena/commit/15c49a362957deeb31adacabe482ec1e32b1667c) | [2026-12-14 · 15c49a36](https://github.com/oraios/serena/commit/15c49a362957deeb31adacabe482ec1e32b1667c) | 6 / 0 |
-| topoteretes/cognee | retrieval | HOT | [2026-12-19 · b5036bdf](https://github.com/topoteretes/cognee/commit/b5036bdf3873f182bfbb19baadd50cc7b30c78c8) | [2026-12-19 · d36081ed](https://github.com/topoteretes/cognee/commit/d36081ed86a5e15757d78a1992d4c76b09e3c749) | 3 / 0 |
+| agno-agi/agno | multi-agent | HOT | [2026-12-23 · 37773b48](https://github.com/agno-agi/agno/commit/37773b489cf242333176eab145b486e10df21f99) | [2026-12-23 · 37773b48](https://github.com/agno-agi/agno/commit/37773b489cf242333176eab145b486e10df21f99) | 8 / 0 |
+| oraios/serena | retrieval | HOT | [2026-12-23 · 3e3504ad](https://github.com/oraios/serena/commit/3e3504ad4398976d1a3ba84a73edce36cb31ab0f) | [2026-12-22 · 2281d0a2](https://github.com/oraios/serena/commit/2281d0a25123e790192ca9a5c24339f99446a05f) | 6 / 0 |
+| topoteretes/cognee | retrieval | HOT | [2026-12-22 · ca35e580](https://github.com/topoteretes/cognee/commit/ca35e580c182882cccd4e315fb6987117e808bbf) | [2026-12-22 · ca35e580](https://github.com/topoteretes/cognee/commit/ca35e580c182882cccd4e315fb6987117e808bbf) | 5 / 0 |
 | National-Compute/allen | harness | HOT | [2026-12-18 · 3f263d59](https://github.com/National-Compute/allen/commit/3f263d59b5bb054a2050439b3b2ec1821e5f0ad4) | [2026-12-15 · c29c3090](https://github.com/National-Compute/allen/commit/c29c30902c3b7ee4ed13640e86e10cb86b003be4) | 9 / 0 |
-| TelegramMessenger/Dictator | harness | HOT | [2026-12-20 · f8b4bc16](https://github.com/TelegramMessenger/Dictator/commit/f8b4bc16a84f736e1ef32c689cee355a3fcf2741) | [2026-12-20 · f8b4bc16](https://github.com/TelegramMessenger/Dictator/commit/f8b4bc16a84f736e1ef32c689cee355a3fcf2741) | 8 / 0 |
+| TelegramMessenger/Dictator | harness | HOT | [2026-12-22 · 01ddb223](https://github.com/TelegramMessenger/Dictator/commit/01ddb22396dbdf543c795f409a4e4fa649e117ab) | [2026-12-22 · d5e08538](https://github.com/TelegramMessenger/Dictator/commit/d5e085384aa819644d26ab9fc30ff10f1bd79e92) | 7 / 0 |
 | actava-ai/lattice | multi-agent | HOT | [2026-12-10 · 6269e151](https://github.com/actava-ai/lattice/commit/6269e151068e3168faa882d9924366dbeed3455bb1a0a307f87e177c7dc78fcd) | [2026-12-10 · 81eff143](https://github.com/actava-ai/lattice/commit/81eff1433608f450f3b724203eedc275383a11a331a7a20395953a8143b58017) | 2 / 0 |
-| harbor-framework/harbor | evals-observability | HOT | [2026-12-20 · 36742e17](https://github.com/harbor-framework/harbor/commit/36742e1723f8266add9a302756ebaa9bfff97a02) | [2026-12-20 · 36742e17](https://github.com/harbor-framework/harbor/commit/36742e1723f8266add9a302756ebaa9bfff97a02) | 7 / 0 |
-| UKGovernmentBEIS/inspect_ai | evals-observability | HOT | [2026-12-20 · c0bd84e0](https://github.com/UKGovernmentBEIS/inspect_ai/commit/c0bd84e0b78a8eed03ca03259cfad1ae22718173) | [2026-12-20 · 4c57ffad](https://github.com/UKGovernmentBEIS/inspect_ai/commit/4c57ffad654a341886b8277ee85c81548bafb2cc) | 9 / 0 |
-| langchain-ai/langgraph | harness | HOT | [2026-12-19 · 88bcebd3](https://github.com/langchain-ai/langgraph/commit/88bcebd3ffcc98d1ddc0ec80ce65283b8f43e99e) | [2026-12-19 · 88bcebd3](https://github.com/langchain-ai/langgraph/commit/88bcebd3ffcc98d1ddc0ec80ce65283b8f43e99e) | 5 / 0 |
-| OpenHands/software-agent-sdk | evals-observability | HOT | [2026-12-20 · 63e73d8d](https://github.com/OpenHands/software-agent-sdk/commit/63e73d8d4e7512a898eae1ade6e19fb66251e717) | [2026-12-18 · d3979063](https://github.com/OpenHands/software-agent-sdk/commit/d39790634412c295c9d77ed0875ee5c7607ff7b6) | 4 / 0 |
-| agentscope-ai/agentscope | multi-agent | HOT | [2026-12-18 · 69afb934](https://github.com/agentscope-ai/agentscope/commit/69afb9347235a8cae0297006c5d9d5161b9b878a) | [2026-12-18 · 69afb934](https://github.com/agentscope-ai/agentscope/commit/69afb9347235a8cae0297006c5d9d5161b9b878a) | 8 / 0 |
-| langchain-ai/deepagents | harness | HOT | [2026-12-21 · 826f69d8](https://github.com/langchain-ai/deepagents/commit/826f69d8e72b2d551dda93aa4696b81cda119fd7) | [2026-12-21 · 826f69d8](https://github.com/langchain-ai/deepagents/commit/826f69d8e72b2d551dda93aa4696b81cda119fd7) | 8 / 0 |
-| opensandbox-group/OpenSandbox | harness | HOT | [2026-12-20 · c86f34cd](https://github.com/opensandbox-group/OpenSandbox/commit/c86f34cd557319cd5c5eaae4bbdfc75a66c48921) | [2026-12-20 · c86f34cd](https://github.com/opensandbox-group/OpenSandbox/commit/c86f34cd557319cd5c5eaae4bbdfc75a66c48921) | 9 / 0 |
+| harbor-framework/harbor | evals-observability | HOT | [2026-12-21 · 4d8e7773](https://github.com/harbor-framework/harbor/commit/4d8e77730d434efd7bc1d6fb2a8a70b87bc86e25) | [2026-12-21 · d8df1318](https://github.com/harbor-framework/harbor/commit/d8df1318739957945a1ff283197722cbc68b6a72) | 7 / 0 |
+| UKGovernmentBEIS/inspect_ai | evals-observability | HOT | [2026-12-23 · 1a5908e6](https://github.com/UKGovernmentBEIS/inspect_ai/commit/1a5908e602304d1e3c59030c286ae46666200da8) | [2026-12-22 · 454145b6](https://github.com/UKGovernmentBEIS/inspect_ai/commit/454145b67391df3b28342fe54efe6b0fc0ee73bf) | 5 / 0 |
+| langchain-ai/langgraph | harness | HOT | [2026-12-22 · 2d0dc8c6](https://github.com/langchain-ai/langgraph/commit/2d0dc8c66c5b11e74e58dbe7fa01a09b28158d26) | [2026-12-22 · d9823258](https://github.com/langchain-ai/langgraph/commit/d9823258bfff1f807a42bf864e3d39280e2319c8) | 6 / 0 |
+| OpenHands/software-agent-sdk | evals-observability | HOT | [2026-12-23 · 030faaab](https://github.com/OpenHands/software-agent-sdk/commit/030faaab061e94cdffc3e9bd3d501580eb1ca156) | [2026-12-23 · 030faaab](https://github.com/OpenHands/software-agent-sdk/commit/030faaab061e94cdffc3e9bd3d501580eb1ca156) | 5 / 0 |
+| agentscope-ai/agentscope | multi-agent | HOT | [2026-12-22 · ce79252b](https://github.com/agentscope-ai/agentscope/commit/ce79252b7de4b648dc9d76918045637eda342a4a) | [2026-12-22 · ce79252b](https://github.com/agentscope-ai/agentscope/commit/ce79252b7de4b648dc9d76918045637eda342a4a) | 7 / 0 |
+| langchain-ai/deepagents | harness | HOT | [2026-12-23 · e3f3b853](https://github.com/langchain-ai/deepagents/commit/e3f3b853630502740cedd5bb9b440d092faee17c) | [2026-12-23 · e3f3b853](https://github.com/langchain-ai/deepagents/commit/e3f3b853630502740cedd5bb9b440d092faee17c) | 6 / 0 |
+| opensandbox-group/OpenSandbox | harness | UNKNOWN | [2026-12-23 · 73262293](https://github.com/opensandbox-group/OpenSandbox/commit/7326229381e795dd62f21ed70ceb1f6d26f9224f) | — | 7 / 0 |
+| microsoft/agent-framework | harness | HOT | [2026-12-21 · 7e23e3f1](https://github.com/microsoft/agent-framework/commit/7e23e3f1c7e8ef2f19169da71cc72cba02974731) | [2026-12-18 · a87b7417](https://github.com/microsoft/agent-framework/commit/a87b7417a8ddede583482ff7bf1c02ed6e7e6b3c) | 5 / 0 |
 
 ## 待复核的提交
 
 ### 1jehuang/jcode
 
-- [2026-12-20 · 3fdba779](https://github.com/1jehuang/jcode/commit/3fdba7793d314b490059e77f30ab16f335a6b4a1) Refresh native worker liveness without creating visits on connection
-  - 标题命中，另核源码 `crates/jcode-app-core/src/serverless_runtime/conversation.rs`，同提交测试 `crates/jcode-app-core/src/serverless_client/worker_live_tests.rs`
-- [2026-12-20 · cb27e452](https://github.com/1jehuang/jcode/commit/cb27e452c2447c276b4a8dc3c2675aea04f16dd9) Forward session-bound hosted execution snapshots to phone presence
-  - 关注路径 `crates/jcode-base/src/mobile_runner_context.rs`，同提交测试 `crates/jcode-app-core/src/server/mobile_context_tests.rs`
-- [2026-12-20 · 29455c8b](https://github.com/1jehuang/jcode/commit/29455c8b3ee1e15ff7ee8fb8b264546cf450a611) Require the reporting session ID on hosted environment reads
-  - 标题命中，另核源码 `crates/jcode-provider-core/src/lib.rs`
+- [2026-12-22 · 88d5b69c](https://github.com/1jehuang/jcode/commit/88d5b69ca50e4e27b79bfad2f1ae3dd35964b427) Reject recent chat turn UUIDs even after the checkpoint advances
+  - 标题命中，另核源码 `crates/jcode-serverless/src/gateway/continuity.rs`，同提交测试 `crates/jcode-serverless/src/gateway/continuity/tests.rs`
+- [2026-12-22 · 82f6996b](https://github.com/1jehuang/jcode/commit/82f6996bcf65f0ace0e5e22c38ee69fb5a9878e1) Integrate tested serverless session fixes from the guarded runtime base
+  - 标题命中，另核源码 `crates/jcode-app-core/src/agent/streaming.rs`，同提交测试 `crates/jcode-serverless/src/gateway/continuity/tests.rs`
+- [2026-12-22 · 189e09e9](https://github.com/1jehuang/jcode/commit/189e09e9210416cc69890cba4d497e9474b738ba) Preserve a known lost receipt when Stop interrupts hosted cleanup
+  - 标题命中，另核源码 `crates/jcode-app-core/src/agent/tool_handoff.rs`，同提交测试 `crates/jcode-serverless/src/gateway/continuity/tests.rs`
+- [2026-12-22 · c578a1ae](https://github.com/1jehuang/jcode/commit/c578a1ae46ba9117b49a853816457e13fb229817) Integrate tested serverless session fixes from the guarded runtime base
+  - 标题命中，另核源码 `crates/jcode-app-core/src/agent/tool_handoff.rs`，同提交测试 `crates/jcode-serverless/src/gateway/continuity/tests.rs`
 
 ### openai/codex
 
-- [2026-12-21 · f3db1713](https://github.com/openai/codex/commit/f3db17136230eb1613c06906ee78aa6c13619c9f) Deduplicate namespace instructions in Code Mode tool catalogs (#69705)
-  - 关注路径 `codex-rs/core/src/tools/code_mode/execute_handler.rs`，同提交测试 `codex-rs/code-mode-host/src/grpc/conversions_tests.rs`
-- [2026-12-20 · 942b33d1](https://github.com/openai/codex/commit/942b33d1cd45c7ebd06d529388b29282f7bab450) Let models select which additional context keys to inject eagerly (#69573)
-  - 关注路径 `codex-rs/core/src/context/world_state/mod.rs`，同提交测试 `codex-rs/app-server/tests/common/models_cache.rs`
-- [2026-12-20 · bfefb0f2](https://github.com/openai/codex/commit/bfefb0f2f158c0e5e0ba4d7a20a23c41ac74432c) Discard UI patches before buffering agent messages in the TUI (#69562)
-  - 关注路径 `codex-rs/app-server/src/bespoke_event_handling.rs`
-- [2026-12-20 · 0519eb6b](https://github.com/openai/codex/commit/0519eb6b04800c9cecbb94c262f9bb3e9b0c9b51) Run the step renderer when agent messages complete (#69546)
-  - 关注路径 `codex-rs/app-server/src/bespoke_event_handling.rs`，同提交测试 `codex-rs/app-server/src/request_processors/thread_replay_tests.rs`
-- [2026-12-20 · 1d85c849](https://github.com/openai/codex/commit/1d85c8498f0ec53d9ecc61c38b000ac4c001e604) Add optional fields to app-server agent messages and deltas (#69534)
-  - 关注路径 `codex-rs/app-server/src/in_process.rs`，同提交测试 `codex-rs/app-server-client/src/cloud_backend/connection_tests.rs`
-- [2026-12-20 · 751c474b](https://github.com/openai/codex/commit/751c474bc91888d214dc2c9af3a8a8cd1bae1b5e) Let models fetch deferred context by key during a turn (#69530)
-  - 关注路径 `codex-rs/core/src/context/token_budget_context.rs`，同提交测试 `codex-rs/core/src/context/world_state/world_state_tests.rs`
+- [2026-12-23 · 2f7707bb](https://github.com/openai/codex/commit/2f7707bbd42d675d33eca96ad376ad285a04674e) Make proactive audio history trimming configurable (#70200)
+  - 关注路径 `codex-rs/core/src/compact.rs`
+- [2026-12-23 · eb8a1ed9](https://github.com/openai/codex/commit/eb8a1ed9c8a50a519e054ccc6f07c9e3f173be8d) Assign user message IDs in core at turn input admission (#70194)
+  - 关注路径 `codex-rs/app-server/src/request_processors/thread_queue_processor.rs`，同提交测试 `codex-rs/core/src/event_mapping_tests.rs`
+- [2026-12-22 · 70128419](https://github.com/openai/codex/commit/701284193c0e59dc5006adec215f11ea48d5fa13) Fix elevated Windows sandbox runner startup over SSH (#70189)
+  - 标题命中，另核源码 `codex-rs/windows-sandbox-rs/src/desktop.rs`，同提交测试 `codex-rs/windows-sandbox-rs/src/desktop/ssh_tests.rs`
+- [2026-12-22 · aa2d599e](https://github.com/openai/codex/commit/aa2d599e1ebd22ade648dd5a04847d6e965a0df0) Time out stalled directory walks and file reads during skill discovery (#70175)
+  - 标题命中，另核源码 `codex-rs/ext/skills/src/loader/discovery.rs`，同提交测试 `codex-rs/ext/skills/src/host_service_tests.rs`
+- [2026-12-22 · 506b6226](https://github.com/openai/codex/commit/506b622602bfd57f336fee112ba7b19a253779b1) Use the process window station for Windows sandbox desktops (#70174)
+  - 标题命中，另核源码 `codex-rs/windows-sandbox-rs/src/desktop.rs`，同提交测试 `codex-rs/windows-sandbox-rs/src/desktop_tests.rs`
+- [2026-12-22 · 06f0c6ef](https://github.com/openai/codex/commit/06f0c6eff1c3c9974f6012df2246c8189870dd16) Read MCP resource links using the app account that returned them (#70172)
+  - 关注路径 `codex-rs/core/src/mcp_tool_call.rs`，同提交测试 `codex-rs/core/src/tools/context_tests.rs`
+- [2026-12-22 · a33a296b](https://github.com/openai/codex/commit/a33a296b868e0e03ccbfd4532271090a2b354c2b) Use local TUI settings for MCP search and HTTP clients (#70165)
+  - 标题命中，另核源码 `codex-rs/tui/src/app/config_panel.rs`，同提交测试 `codex-rs/tui/src/app/tests/backend_ownership_tests.rs`
+- [2026-12-22 · ee9ffff2](https://github.com/openai/codex/commit/ee9ffff2bc5744f299fd3a745abf6da0ffa65036) Allow opting out of MCP argument truncation in paginated history (#70158)
+  - 关注路径 `codex-rs/app-server/src/request_processors/config_processor.rs`，同提交测试 `codex-rs/app-server-protocol/src/protocol/thread_history_projection_tests.rs`
 
 ### anomalyco/opencode
 
-- [2026-12-20 · b777b52b](https://github.com/anomalyco/opencode/commit/b777b52bd892b919869fd63959077254b186c270) perf(desktop): skip closed toolbar overlays and cache composer/tick streaming stamps (#74185)
-  - 标题命中，另核源码 `packages/desktop/apps/desktop/src/plugin_host/scopes.rs`
-- [2026-12-20 · 5d8cdd88](https://github.com/anomalyco/opencode/commit/5d8cdd88bf474866e2aa473d8c4cea52a28caffd) refactor(desktop): drop duplicate subagent width cache, reuse virtual\_key, and fix classic notice placeholder height (#74184)
-  - 标题命中，另核源码 `packages/desktop/crates/session-view/src/activity/event_row/split_bridge.rs`
+- [2026-12-22 · fc932c8c](https://github.com/anomalyco/opencode/commit/fc932c8cc17b4fe9120c5d5fa2b24de9ec6b6f06) feat(core): ship compaction\_jobs by default (#75467)
+  - 关注路径 `packages/core/src/session/compaction.ts`，同提交测试 `packages/core/test/session-compaction.test.ts`
+- [2026-12-22 · 969313a1](https://github.com/anomalyco/opencode/commit/969313a196f6f3de2a4cdb0d735c8d9e04efbc9e) fix(core): infer default model package by type and check language model kind (#75357)
+  - 关注路径 `packages/core/src/config/plugin/provider.ts`，同提交测试 `packages/core/test/models.test.ts`
+- [2026-12-22 · 93b1a0a1](https://github.com/anomalyco/opencode/commit/93b1a0a1cc8d80e0a5ce314617b493159c877001) perf(subagents): borrow run\_time/line\_cow and drop per-frame Vec, format!, and .to\_owned() allocs (#75443)
+  - 标题命中，另核源码 `packages/desktop/crates/session-view/src/subagent_card.rs`
+- [2026-12-22 · 262817d7](https://github.com/anomalyco/opencode/commit/262817d73c305fab9efe601a580838b060ce6d5b) perf(session-view): outline console/list builders, simplify copy\_key, and drop redundant .to\_owned() (#75431)
+  - 标题命中，另核源码 `packages/desktop/crates/session-view/src/copied.rs`
 
 ### deepseek-ai/deepseek-harness
 
@@ -100,17 +111,17 @@ HOT ≤ 14 天，WATCH ≤ 90 天。只有最新提交超过观察期才判 STAL
 
 ### earendil-works/pi
 
-- [2026-12-21 · 992d4b2e](https://github.com/earendil-works/pi/commit/992d4b2ea13a9fa7d963e44333e6fa47af1a0292) feat(pi-roam): Session Settings shows the same face as a project's
-  - 标题命中，另核源码 `apps/p4/plugins/coding/messages.ts`，同提交测试 `apps/p4/plugins/coding/test/coding-app.test.ts`
-- [2026-12-20 · 391dad30](https://github.com/earendil-works/pi/commit/391dad301c72564aba17218f2b13fc2611a18856) fix(pi-roam): ask\_elevation says it is Pi's sudo, so an agent told to get sudo, root or admin rights finds it (ERNDL-1551)
-  - 标题命中，另核源码 `apps/p4/plugins/harness/request-tools.ts`
+- [2026-12-23 · 6458b2eb](https://github.com/earendil-works/pi/commit/6458b2eb5ab99986988627870a762c265d44c7ac) fix(pi-roam): a session opened after Pi's code changed under the running server says to restart Pi
+  - 标题命中，另核源码 `apps/roam/plugins/runner/local-runner.ts`，同提交测试 `apps/roam/plugins/runner/test/runner-e2e.test.ts`
 
 ### volcengine/OpenViking
 
-- [2026-12-19 · 4a94e6f3](https://github.com/volcengine/OpenViking/commit/4a94e6f37ec219e4128255c1f3304c2474f19047) perf(vikingfs): add opt-in instance-local content cache (#7454)
-  - 关注路径 `openviking/eval/ragas/playback.py`，同提交测试 `tests/server/test_admin_api.py`
-- [2026-12-18 · d5b87947](https://github.com/volcengine/OpenViking/commit/d5b879478eeeb323ef9826e1800c70a9950e8b54) fix(parse): bind Understanding resource attribution to account context (#9569)
-  - 关注路径 `openviking/parse/understanding_api.py`，同提交测试 `tests/parse/test_directory_understanding_routing.py`
+- [2026-12-22 · 3f68c516](https://github.com/volcengine/OpenViking/commit/3f68c516f9903d41fe90cbb0f19b42cb313aa1c6) feat(frontend): add VikingBot standard model protocol adapters (#9757)
+  - 标题命中，另核源码 `frontend/packages/react/src/modules/console/chat/protocols/anthropic-messages.ts`，同提交测试 `frontend/packages/react/test/bot-standard-protocols-part-2.test.mjs`
+- [2026-12-22 · 4e3e77d6](https://github.com/volcengine/OpenViking/commit/4e3e77d64cfe0f3a85f46733e48930adcc7ad504) fix(memory): distinguish user facts from assistant statements and one-off requests (#9444)
+  - 关注路径 `openviking/session/memory/merge_op/patch_handler.py`，同提交测试 `tests/session/memory/test_extraction_output_protocol.py`
+- [2026-12-22 · bb284d58](https://github.com/volcengine/OpenViking/commit/bb284d58c6f670454edad3dc968e1939507b3fd0) feat(compile): unify compilation around a planned, validated worker pipeline (#9679)
+  - 关注路径 `openviking/server/routers/compile.py`，同提交测试 `bot/tests/test_agent_loop_outcome.py`
 
 ### TencentCloud/TencentDB-Agent-Memory
 
@@ -154,25 +165,17 @@ HOT ≤ 14 天，WATCH ≤ 90 天。只有最新提交超过观察期才判 STAL
 
 ### NousResearch/hermes-agent
 
-- [2026-12-20 · 53720f7b](https://github.com/NousResearch/hermes-agent/commit/53720f7b72ac521dec0d24e3320e955a7ef800cc) fix(desktop): apply Fast and reasoning edits to large-context picks
-  - 标题命中，另核源码 `apps/desktop/src/app/session/hooks/model-pick-ledger.ts`，同提交测试 `apps/desktop/src/app/shell/use-model-menu-controller.test.tsx`
-- [2026-12-20 · 66b91067](https://github.com/NousResearch/hermes-agent/commit/66b91067d09407541489a24dce8c535e421d9cac) feat(connectors): show real recipient/target on approval cards, refuse once-only reuse, and enforce post-approval effect
-  - 关注路径 `agent/agent_runtime_helpers.py`，同提交测试 `apps/desktop/src/components/assistant-ui/tool/approval.test.tsx`
-- [2026-12-20 · 7450dd95](https://github.com/NousResearch/hermes-agent/commit/7450dd955091d1fa32b8361dd49677ee7baaeefb) fix(approval): default why=None on \_gateway\_command\_prompt, reject FailedConfigRead read-back, preserve \_ABSENT sentinel, bound SequenceMatcher
-  - 标题命中，另核源码 `approval/gate.py`，同提交测试 `tests/tui_gateway/test_approval_expired_rule_save.py`
-- [2026-12-20 · 0b5663e3](https://github.com/NousResearch/hermes-agent/commit/0b5663e343e9cd93cab841ee8cc186b3ba59e64e) feat(approval): save rule from expired approval prompt for next time
-  - 关注路径 `agent/managed_worker.py`，同提交测试 `apps/desktop/src/components/assistant-ui/tool/approval.test.tsx`
-- [2026-12-20 · ba047d22](https://github.com/NousResearch/hermes-agent/commit/ba047d225c0099c1d2bb1c86cdf66447df9d6fbb) fix(approval): list writable and explicit docker mounts before automatic read-only caches
-  - 标题命中，另核源码 `approval/boundary.py`，同提交测试 `tests/approval/test_approval_boundary_facts.py`
+- [2026-12-23 · df8ade2f](https://github.com/NousResearch/hermes-agent/commit/df8ade2f042c1add476a1e0c6421d2860035635f) fix(sdk): show model bytes as base64, gate calls per session, keep withheld output final
+  - 标题命中，另核源码 `hermes_cli/middleware.py`，同提交测试 `tests/hermes_cli/test_sdk_uninspectable_events.py`
 
 ### openclaw/openclaw
 
-- [2026-12-21 · c7dd0d07](https://github.com/openclaw/openclaw/commit/c7dd0d0711ea7cd1f36a86460ac0d00e682d081c) fix(worktrees): defer cleanup while workspace integration is pending (#229133)
-  - 关注路径 `src/agents/worktrees/capacity-owner.ts`，同提交测试 `src/agents/worktrees/capacity-owner.test.ts`
-- [2026-12-21 · c9dfb20a](https://github.com/openclaw/openclaw/commit/c9dfb20af9a417ed065d05fd86a9226cbc516b9a) fix(process): send Ctrl+3 through Ctrl+7 as terminal control bytes (#229123)
-  - 关注路径 `src/agents/pty-keys.ts`，同提交测试 `src/agents/pty-keys.test.ts`
-- [2026-12-21 · 454ee515](https://github.com/openclaw/openclaw/commit/454ee51575b656cb2581d33afa07323c1301b49c) refactor(subagents): resolve cleanup ownership once per registry readback step (#229086)
-  - 关注路径 `src/agents/subagents/registry/subagent-registry-lifecycle.ts`，同提交测试 `src/agents/subagents/registry/subagent-registry-lifecycle.test.ts`
+- [2026-12-23 · e87270ee](https://github.com/openclaw/openclaw/commit/e87270ee23e013e4d01f34ca00f187caa345ce37) fix: keep web chat messages in order behind scheduled jobs and skip redundant refreshes (#230855)
+  - 关注路径 `src/sessions/session-controller.contracts.ts`
+- [2026-12-23 · 3f9a966e](https://github.com/openclaw/openclaw/commit/3f9a966ebf40d52a6b29835c508966a7a466a56f) fix: deliver generated images in chats that use reply hooks (#230861)
+  - 标题命中，另核源码 `src/gateway/server-restart-sentinel-agent-delivery.ts`，同提交测试 `src/gateway/server-restart-sentinel.media-binding.test.ts`
+- [2026-12-23 · 048f2c02](https://github.com/openclaw/openclaw/commit/048f2c029cb803299a6fbe14454b1a9694f68f1b) fix(doctor): keep mode repairs and lint retries on the selected profile (#230832)
+  - 标题命中，另核源码 `src/cli/command-format.ts`，同提交测试 `src/cli/program/register.maintenance.test.ts`
 
 ### google-research/harness2
 
@@ -187,61 +190,57 @@ HOT ≤ 14 天，WATCH ≤ 90 天。只有最新提交超过观察期才判 STAL
 
 ### bytedance/deer-flow
 
-- [2026-12-20 · 809b2cb1](https://github.com/bytedance/deer-flow/commit/809b2cb1d219deaa5e65bbc6028aa5bd12c078a8) perf(batches): use keyset pagination for JSONL result exports (#9543)
-  - 关注路径 `backend/app/gateway/routers/subagent_batches.py`，同提交测试 `backend/tests/test_subagent_batches_router.py`
-- [2026-12-20 · 347a79f0](https://github.com/bytedance/deer-flow/commit/347a79f0917808b1f02a063630fefcfa03b93ac5) fix(memory): stop rebuilding after failed summary quarantine (#9068)
-  - 关注路径 `backend/packages/harness/deerflow/agents/memory/backends/deermem/deermem/core/markdown_storage.py`，同提交测试 `backend/tests/test_memory_storage.py`
-- [2026-12-20 · a4ea6ac9](https://github.com/bytedance/deer-flow/commit/a4ea6ac95c822a9eb78363af27f6f22d56c0f2c9) fix(subagents): revalidate live principal before batch file acceptance (#9313)
-  - 关注路径 `backend/packages/harness/deerflow/subagents/batch_acceptance.py`，同提交测试 `backend/tests/test_batch_acceptance.py`
-- [2026-12-20 · 49a79aa3](https://github.com/bytedance/deer-flow/commit/49a79aa396c3e972605c44868998e6c8efe5864a) fix: recycle AIO sandbox after unconfirmed bash cleanup (#8104)
-  - 关注路径 `backend/packages/harness/deerflow/community/aio_sandbox/aio_sandbox.py`，同提交测试 `backend/tests/test_aio_bash_cleanup_recycle.py`
-- [2026-12-20 · a23a30a8](https://github.com/bytedance/deer-flow/commit/a23a30a857bbc6c7d63f59826223a453aeabdc32) fix(coordination): keep parent workers intact when sandbox cleanup fails (#9501)
-  - 关注路径 `backend/app/gateway/coordination_workers.py`，同提交测试 `backend/tests/test_coordination_task_repository.py`
-- [2026-12-20 · 12d708e2](https://github.com/bytedance/deer-flow/commit/12d708e25c82d1b320cf33c16eb8ba34b770af9d) fix(artifacts): read the thread id from config when runtime context has none (#8879)
-  - 关注路径 `backend/packages/harness/deerflow/agents/middlewares/artifact_capture_middleware.py`，同提交测试 `backend/tests/test_artifact_capture_middleware.py`
+- [2026-12-23 · 428422cf](https://github.com/bytedance/deer-flow/commit/428422cfa1dd3b6e47acc6373e30a08ddce118d5) fix(ragflow): skip citations with no visible evidence (#9613)
+  - 关注路径 `backend/packages/harness/deerflow/community/ragflow/formatting.py`，同提交测试 `backend/tests/test_ragflow_tools.py`
+- [2026-12-22 · b8cc13aa](https://github.com/bytedance/deer-flow/commit/b8cc13aaa0ec9a45b54ce199d60a32c5370d7545) fix(agents): distinguish search time ranges in loop detection (#9612)
+  - 关注路径 `backend/packages/harness/deerflow/agents/middlewares/loop_detection_middleware.py`，同提交测试 `backend/tests/test_loop_detection_middleware.py`
+- [2026-12-22 · 94864e4b](https://github.com/bytedance/deer-flow/commit/94864e4bf8e337c7af204de7dee225f99084285a) fix(agents): charge subagent usage across persisted todo reminders (#9592)
+  - 关注路径 `backend/packages/harness/deerflow/agents/middlewares/token_usage_middleware.py`，同提交测试 `backend/tests/test_lead_token_budget.py`
+- [2026-12-22 · 8ea90a05](https://github.com/bytedance/deer-flow/commit/8ea90a05f3ffe5e81d8e62f75c2aa354c86160de) feat(sandbox): resolve prewarm capability through the provider catalog (#9607)
+  - 关注路径 `backend/packages/harness/deerflow/sandbox/prewarm.py`，同提交测试 `backend/tests/test_sandbox_prewarm.py`
+- [2026-12-22 · bae025bd](https://github.com/bytedance/deer-flow/commit/bae025bd17bc3af31b6388b299ec8723202287ba) fix(sandbox): report long lines skipped by grep and guide literal retries (#9582)
+  - 关注路径 `backend/packages/harness/deerflow/sandbox/local/local_sandbox.py`，同提交测试 `backend/tests/test_sandbox_search_tools.py`
 
 ### agentscope-ai/AgentTeams
 
-- [2026-12-20 · 4d5f86db](https://github.com/agentscope-ai/AgentTeams/commit/4d5f86dba00f38b177259d625c4b756de2917d08) fix(tasks): advance independent assignments from committed task state (#1973)
-  - 关注路径 `agentteams-controller/internal/server/coordination_handler.go`，同提交测试 `agentteams-controller/internal/server/coordination_wake_test.go`
-- [2026-12-20 · 0240266c](https://github.com/agentscope-ai/AgentTeams/commit/0240266c02a323cf37583e669b695b4b10c8403a) fix(tasks): resume amended assignments and let Leaders recover stalled reviews (#1964)
-  - 关注路径 `agentteams-controller/cmd/agt/task_cmd.go`，同提交测试 `agentteams-controller/cmd/agt/task_review_cmd_test.go`
-- [2026-12-20 · 7b845a8a](https://github.com/agentscope-ai/AgentTeams/commit/7b845a8af097a275f55fb8e46dc96f523009870f) fix(teamharness): preserve cancellation when Leader acceptance retries (#1955)
-  - 标题命中，另核源码 `plugins/teamharness/mcp/artifact/sync.py`，同提交测试 `plugins/tests/teamharness/test_pause_gate.py`
-- [2026-12-20 · a8761957](https://github.com/agentscope-ai/AgentTeams/commit/a8761957a0928618c5dc414beb64b8c298d070bc) fix(recovery): handle unreadable checkpoint responses without replaying writes (#1926)
-  - 标题命中，另核源码 `shared/lib/task_recovery.py`，同提交测试 `tests/test_task_recovery.py`
+- [2026-12-23 · 3a1c34e2](https://github.com/agentscope-ai/AgentTeams/commit/3a1c34e2afb5b3ab4090c3bc9b8759ed4c945bf7) feat: support goal-based Persist in task rooms across six Harnesses (#2005)
+  - 关注路径 `agentteams-controller/cmd/agt/task_cmd.go`，同提交测试 `agentteams-controller/internal/server/task_persist_test.go`
+- [2026-12-22 · b2f482aa](https://github.com/agentscope-ai/AgentTeams/commit/b2f482aa84b5ea778100e92bcf6c664f9f46c04e) feat(monitoring): show retained Worker exits after restart (#1978)
+  - 关注路径 `agentteams-controller/cmd/agt/monitoring.go`，同提交测试 `agentteams-controller/cmd/agt/monitoring_test.go`
+- [2026-12-22 · 4221a448](https://github.com/agentscope-ai/AgentTeams/commit/4221a448b80cf1e56df775f0aa88c9029a28c8de) feat(harness): add opt-in room-bound session purge dispatch (#1989)
+  - 标题命中，另核源码 `shared/lib/chat_context_http.py`，同提交测试 `shared/tests/test_chat_context_http.py`
+- [2026-12-21 · 9a4fbd9d](https://github.com/agentscope-ai/AgentTeams/commit/9a4fbd9df7a92a043ba75175d785c34e64981f14) fix(tasks): reject oversized files before admission and resume unpublished assignments (#1975)
+  - 关注路径 `agentteams-controller/internal/server/task_native_operation.go`，同提交测试 `agentteams-controller/internal/server/task_native_operation_test.go`
 
 ### google/adk-python
 
-- [2026-12-21 · 03ffd069](https://github.com/google/adk-python/commit/03ffd0692b894ff9549712375136f9f482a0721c) fix(memory): keep rewound turns out when an older snapshot is added
-  - 关注路径 `src/google/adk/memory/in_memory_memory_service.py`，同提交测试 `tests/unittests/memory/test_in_memory_memory_service.py`
-- [2026-12-18 · 8686dfd9](https://github.com/google/adk-python/commit/8686dfd9b56ac65b69803fed737bb6800b32b699) feat(vmaas): add pause and opt-in idle pause to AgentEngineEnvironment
-  - 关注路径 `src/google/adk/integrations/vmaas/_agent_engine_environment.py`，同提交测试 `tests/integration/integrations/vmaas/test_agent_engine_environment_live.py`
-- [2026-12-18 · 52f714b0](https://github.com/google/adk-python/commit/52f714b036cde36550269ccda275caac4a018507) fix: preserve span links in SQLite traces
-  - 标题命中，另核源码 `src/google/adk/telemetry/sqlite_span_exporter.py`，同提交测试 `tests/unittests/telemetry/test_sqlite_span_exporter.py`
-- [2026-12-18 · d0cc51ed](https://github.com/google/adk-python/commit/d0cc51ed3d7bce13dada588f21b53c80d57569ec) fix: resolve a remote agent's card and client once across invocations
-  - 标题命中，另核源码 `src/google/adk/a2a/agent/_remote_a2a_agent.py`，同提交测试 `tests/unittests/a2a/agent/test_remote_a2a_agent.py`
-- [2026-12-18 · c6c15ef9](https://github.com/google/adk-python/commit/c6c15ef9b5d77b14c40d371bc9a9120acbb22152) fix: move session state write tracking out of InvocationContext
-  - 标题命中，另核源码 `src/google/adk/agents/_state_write_tracker.py`，同提交测试 `tests/unittests/workflow/test_workflow_node.py`
-- [2026-12-18 · 98f15af3](https://github.com/google/adk-python/commit/98f15af3444778561f9593ab94a968584fca3bb3) fix: read SQLite session history and state from one snapshot
-  - 关注路径 `src/google/adk/sessions/sqlite_session_service.py`，同提交测试 `tests/unittests/sessions/test_session_service.py`
+- [2026-12-23 · b970fc97](https://github.com/google/adk-python/commit/b970fc97097595c0849651cddedab5bc8738089a) feat(eval): add opt-in SSE streaming and time\_to\_first\_response\_token\_v1 metric
+  - 标题命中，另核源码 `src/google/adk/cli/cli_eval.py`，同提交测试 `tests/unittests/cli/test_fast_api.py`
+- [2026-12-22 · 62c20777](https://github.com/google/adk-python/commit/62c207772d13c789eeaf63d9a7058fdcb2f96a28) fix: preserve nullable arguments in exported MCP JSON schemas
+  - 标题命中，另核源码 `src/google/adk/tools/mcp_tool/conversion_utils.py`，同提交测试 `tests/unittests/tools/mcp_tool/test_conversion_utils.py`
+- [2026-12-22 · b663337d](https://github.com/google/adk-python/commit/b663337d519c885134964a1941a364ad023c5bd8) fix(compaction): measure tool I/O without inflating non-ASCII text
+  - 标题命中，另核源码 `src/google/adk/apps/compaction.py`，同提交测试 `tests/unittests/apps/test_compaction.py`
+- [2026-12-22 · 0b7a796d](https://github.com/google/adk-python/commit/0b7a796d2fe931f33cafe645f8053e94f7718409) fix: stop unbounded debug trace retention on the api server
+  - 标题命中，另核源码 `src/google/adk/cli/api_server.py`，同提交测试 `tests/unittests/cli/test_fast_api.py`
+- [2026-12-21 · 34533f60](https://github.com/google/adk-python/commit/34533f60c5b81bf1c85015544407762224c703b3) fix: leave model thoughts out of the eval result tables
+  - 标题命中，另核源码 `src/google/adk/cli/cli_eval.py`，同提交测试 `tests/unittests/cli/utils/test_cli_eval_pretty_print.py`
+- [2026-12-21 · 03ea734a](https://github.com/google/adk-python/commit/03ea734a406cdd34b7ca076c435ef13c24cb0ea7) fix(eval): keep repeated queries separate during session replay
+  - 标题命中，另核源码 `src/google/adk/evaluation/evaluation_generator.py`，同提交测试 `tests/unittests/evaluation/test_evaluation_generator.py`
 
 ### openai/openai-agents-python
 
-- [2026-12-20 · dc503553](https://github.com/openai/openai-agents-python/commit/dc5035536fd64e1c4ee17f7faa31cf1ec02ea506) fix(mcp): honor retry backoff for ambiguous tool errors (#6842)
-  - 关注路径 `src/agents/mcp/server.py`，同提交测试 `tests/mcp/test_streamable_http_session_recovery.py`
-- [2026-12-20 · 5c85702e](https://github.com/openai/openai-agents-python/commit/5c85702e0d045bcc050ec2c155606524d2f663dc) fix(tracing): respect positional-only timeouts during processor shutdown (#6838)
-  - 关注路径 `src/agents/tracing/provider.py`，同提交测试 `tests/tracing/test_processor_registration.py`
-- [2026-12-20 · 8e4f9c55](https://github.com/openai/openai-agents-python/commit/8e4f9c5542e32eef17f4cf7a2ac9e19eff3fd44c) fix(streaming): retain reported usage when a read fails after completion (#6839)
-  - 关注路径 `src/agents/run_internal/run_loop.py`，同提交测试 `tests/models/test_responses_stream_diagnostics.py`
-- [2026-12-20 · 948fa82c](https://github.com/openai/openai-agents-python/commit/948fa82c21757341a048fcd53fa34863490b0ada) fix(mcp): avoid hashing non-string required entries (#6835)
-  - 关注路径 `src/agents/mcp/util.py`，同提交测试 `tests/mcp/test_mcp_util.py`
-- [2026-12-20 · d266a1c3](https://github.com/openai/openai-agents-python/commit/d266a1c32fcdd213852079548fa6117c5901d00c) fix: preserve optional MCP arguments during strict schema conversion (#6830)
-  - 关注路径 `src/agents/_tool_identity.py`，同提交测试 `integration_tests/packaging/test_run_state_compatibility.py`
-- [2026-12-19 · 2e66aa01](https://github.com/openai/openai-agents-python/commit/2e66aa013ca738e06b1cd4d4890a0511de687065) fix: accept advertised argument names for strict tools with AliasPath (#6823)
-  - 关注路径 `src/agents/function_schema.py`，同提交测试 `tests/test_function_tool_approval_arguments.py`
-- [2026-12-19 · 838fd6d3](https://github.com/openai/openai-agents-python/commit/838fd6d3b7f1c8b0b27c40284f9a816235376d15) feat: add an optional A2A Agent executor (#6670)
-  - 关注路径 `src/agents/extensions/a2a/__init__.py`，同提交测试 `integration_tests/packaging/test_distribution_contents.py`
+- [2026-12-22 · f8bbbe99](https://github.com/openai/openai-agents-python/commit/f8bbbe995099c9ec0f2238d48a6053f3758345f2) fix: allow RunState.add\_input before a pending handoff (#6962)
+  - 关注路径 `src/agents/run_internal/turn_resolution.py`，同提交测试 `tests/test_run_state_pending_input.py`
+- [2026-12-22 · f16f5328](https://github.com/openai/openai-agents-python/commit/f16f5328aadb459f1fd03df1be0de27b519a5277) feat: configure the input format for initial guardrails (#6951)
+  - 关注路径 `src/agents/run.py`，同提交测试 `tests/sandbox/test_runtime.py`
+- [2026-12-22 · c5b16f32](https://github.com/openai/openai-agents-python/commit/c5b16f32671d30d17570e6c6e5c1578ed41dbb77) fix: allow input before a pending handoff on resume (#6957)
+  - 关注路径 `src/agents/run_internal/run_steps.py`，同提交测试 `tests/test_run_state_pending_input.py`
+- [2026-12-22 · d5186264](https://github.com/openai/openai-agents-python/commit/d518626445100047f77616743c2a4943ec6ab3d7) fix: prune orphan calls from normalized handoff replay (#6950)
+  - 关注路径 `src/agents/result.py`，同提交测试 `tests/test_handoff_history_duplication.py`
+- [2026-12-22 · e17cff1b](https://github.com/openai/openai-agents-python/commit/e17cff1b669da4351f7e9a384c5b2a972a3d9a4a) fix: preserve compaction rollback history when sessions clear items in place (#6945)
+  - 关注路径 `src/agents/memory/openai_responses_compaction_session.py`，同提交测试 `tests/memory/test_openai_responses_compaction_session.py`
+- [2026-12-22 · 6f37546b](https://github.com/openai/openai-agents-python/commit/6f37546b009ece01ee6b82b4718d64c5eee2c924) fix: reduce host memory use for small edits in apply\_diff (#6944)
+  - 关注路径 `src/agents/apply_diff.py`，同提交测试 `tests/test_apply_diff.py`
 
 ### didi/helixharness
 
@@ -254,27 +253,40 @@ HOT ≤ 14 天，WATCH ≤ 90 天。只有最新提交超过观察期才判 STAL
 
 ### agno-agi/agno
 
-- [2026-12-19 · c44eee7c](https://github.com/agno-agi/agno/commit/c44eee7c62d71e8a34fb748bccada764f34fa55e) \[fix\] Preserve MCP resource links in tool results (#10010)
-  - 标题命中，另核源码 `libs/agno/agno/utils/mcp.py`，同提交测试 `libs/agno/tests/unit/tools/test_mcp_resource_links.py`
-- [2026-12-18 · 7bdd5909](https://github.com/agno-agi/agno/commit/7bdd5909b47d2fc30418f851491ef4f03edeff21) feat: decision model decides which Slack thread follow-ups Super Agent answers (#12467)
-  - 标题命中，另核源码 `libs/agno/agno/os/interfaces/slack/company.py`，同提交测试 `libs/agno/tests/unit/os/interfaces/test_slack_reply_decision.py`
-- [2026-12-17 · d3d94b46](https://github.com/agno-agi/agno/commit/d3d94b46ee5053672934d667271c391bdf818bbd) feat: run agents on decision models with output\_schema (#10886)
-  - 关注路径 `libs/agno/agno/agent/_decision.py`，同提交测试 `libs/agno/tests/unit/agent/test_decision_agent.py`
-- [2026-12-16 · 50e323f5](https://github.com/agno-agi/agno/commit/50e323f548f98db0ce4f1ffbc5cc7f40df619baa) feat: support MCP tasks, URL mode and elicitation in teams (#12415)
-  - 关注路径 `libs/agno/agno/agent/_tools.py`，同提交测试 `libs/agno/tests/unit/tools/test_mcp_elicitation.py`
-- [2026-12-16 · 304a47bb](https://github.com/agno-agi/agno/commit/304a47bb3f4a148b99fe9d0a2a84c63424451db4) feat: AgentOS MCP server tasks (#12306)
-  - 标题命中，另核源码 `libs/agno/agno/os/config.py`，同提交测试 `libs/agno/tests/unit/os/test_mcp_elicitation.py`
-- [2026-12-16 · 23118501](https://github.com/agno-agi/agno/commit/23118501e96712a16e35c4698207cc2924b3596f) feat: ask the MCP client's user to resolve paused agent run (#12223)
-  - 标题命中，另核源码 `libs/agno/agno/os/config.py`，同提交测试 `libs/agno/tests/unit/agent/test_paused_user_input_persistence.py`
+- [2026-12-23 · 37773b48](https://github.com/agno-agi/agno/commit/37773b489cf242333176eab145b486e10df21f99) feat: share typed tool results across agents, teams and MCP (#12585)
+  - 标题命中，另核源码 `libs/agno/agno/os/mcp.py`，同提交测试 `libs/agno/tests/integration/tools/test_code_bridge.py`
+- [2026-12-22 · 42783f1a](https://github.com/agno-agi/agno/commit/42783f1acc5da6ff149bce823a14676a073cb96c) fix: unify PostgreSQL engines and keep credentials out of component configs (#12586)
+  - 关注路径 `libs/agno/agno/agent/_storage.py`，同提交测试 `libs/agno/tests/integration/db/postgres/test_engine_tls.py`
+- [2026-12-22 · 85e5fae9](https://github.com/agno-agi/agno/commit/85e5fae95b7f67fb959c0325a4282808e34a99c2) fix: a Task run continues when its approval is resolved (#12461)
+  - 标题命中，另核源码 `libs/agno/agno/company/execution.py`，同提交测试 `libs/agno/tests/unit/os/test_company_task_approval.py`
+- [2026-12-22 · c8f2137c](https://github.com/agno-agi/agno/commit/c8f2137c1a7f97d4722198020be43c0fd27156db) feat: edit a tool call's arguments when approving it, and refuse blank user input (#12501)
+  - 关注路径 `libs/agno/agno/agent/_tools.py`，同提交测试 `libs/agno/tests/unit/agent/test_blank_user_input.py`
+- [2026-12-22 · 94ef6621](https://github.com/agno-agi/agno/commit/94ef6621591b8270f68783c99df665c5ffc7a27d) fix: keep GitHub issue and PR links in Super Agent’s Slack updates (#12487)
+  - 标题命中，另核源码 `libs/agno/agno/os/interfaces/slack/company.py`，同提交测试 `libs/agno/tests/unit/os/interfaces/test_slack_company.py`
+- [2026-12-22 · 42d17fb5](https://github.com/agno-agi/agno/commit/42d17fb50e21d61fc3b9ba60b5ae358fd671c7b5) fix: fall back when compaction token counts overflow (#12486)
+  - 标题命中，另核源码 `libs/agno/agno/compaction/_tokens.py`，同提交测试 `libs/agno/tests/unit/compaction/test_compaction.py`
+- [2026-12-22 · 3467250a](https://github.com/agno-agi/agno/commit/3467250a14e94086e8d5a08d967b26fb33ef67da) feat: support MCP tasks, URL mode and elicitation for workflows (#12451)
+  - 关注路径 `libs/agno/agno/agent/_run.py`，同提交测试 `libs/agno/tests/unit/tools/test_mcp_pause.py`
 
 ### oraios/serena
 
-- [2026-12-14 · bfde0527](https://github.com/oraios/serena/commit/bfde05274b6b24237e51bfd813c9ec367771fabc) Fix: Tool \`get\_current\_config\` can now be called without an active project
-  - 关注路径 `src/serena/tools/config_tools.py`
-- [2026-12-14 · 03188c1e](https://github.com/oraios/serena/commit/03188c1e6f84ea4dba9c5cc30f2ed90a67f9a0fb) fix(memories): avoid creating directories during read/failed memory lookups (#2352)
-  - 标题命中，另核源码 `src/serena/memories/memory_manager.py`，同提交测试 `test/serena/test_memories_manager.py`
-- [2026-12-11 · 1d7a4412](https://github.com/oraios/serena/commit/1d7a441269972ab66590696bb29aaa02b4066e9d) cli/mcp: add --headless to start-mcp-server (applies with\_headless\_mode\_overrides)
-  - 标题命中，另核源码 `src/serena/cli.py`
+- [2026-12-22 · 2281d0a2](https://github.com/oraios/serena/commit/2281d0a25123e790192ca9a5c24339f99446a05f) Use the shared symbol tree traversal for AL
+  - 关注路径 `src/solidlsp/language_servers/al_language_server.py`
+- [2026-12-22 · 3d1d7aaf](https://github.com/oraios/serena/commit/3d1d7aafe37d19269ca3fa65a0d7578fe6d01e54) Prune document symbol caches for deleted files during full symbol tree requests
+  - 关注路径 `src/solidlsp/ls.py`，同提交测试 `test/solidlsp/test_document_symbol_cache.py`
+- [2026-12-22 · ed5c2b6a](https://github.com/oraios/serena/commit/ed5c2b6aedaf8cb1f39cc68871926db6b5db2c29) Centralise document symbol caching and unify Windows path separators
+  - 关注路径 `src/solidlsp/ls.py`，同提交测试 `test/solidlsp/cpp/test_cpp_basic.py`
+- [2026-12-22 · bb82fdf7](https://github.com/oraios/serena/commit/bb82fdf70f25eafdb52b8b83371e16269c3176b3) Include decorators in python\_jedi symbol ranges (fixes insert\_before\_symbol) (#2354)
+  - 关注路径 `src/solidlsp/language_servers/jedi_server.py`，同提交测试 `test/conftest.py`
+
+### topoteretes/cognee
+
+- [2026-12-22 · ca35e580](https://github.com/topoteretes/cognee/commit/ca35e580c182882cccd4e315fb6987117e808bbf) chore: release v1.6.18 (#7365)
+  - 关注路径 `cognee/api/v1/enola/routers/get_enola_router.py`，同提交测试 `cognee/tests/e2e/postgres/test_lesson_rows_postgres.py`
+- [2026-12-22 · df07840c](https://github.com/topoteretes/cognee/commit/df07840cfcfe547daea685d9367e9590d16ce44e) feat: Choose a repository branch for code ingestion through codegraph\_config, over HTTP and remote (SDK-2207) (#7339)
+  - 关注路径 `cognee/tasks/code_graph/code_repo.py`，同提交测试 `cognee/tests/unit/api/v1/remember/test_remember_code_repositories.py`
+- [2026-12-22 · e6000d51](https://github.com/topoteretes/cognee/commit/e6000d5127240bc62100493b81f6a17947966f67) fix(code-graph): Refuse a branch for a local directory (SDK-2207)
+  - 关注路径 `cognee/tasks/code_graph/code_repo.py`，同提交测试 `cognee/tests/unit/api/v1/test_add_branch.py`
 
 ### National-Compute/allen
 
@@ -293,12 +305,12 @@ HOT ≤ 14 天，WATCH ≤ 90 天。只有最新提交超过观察期才判 STAL
 
 ### TelegramMessenger/Dictator
 
+- [2026-12-22 · d5e08538](https://github.com/TelegramMessenger/Dictator/commit/d5e085384aa819644d26ab9fc30ff10f1bd79e92) Keep the local model's state after one slow answer
+  - 关注路径 `Sources/HarnessCore/LocalModelHealth.swift`，同提交测试 `Tests/HarnessCoreTests/LocalModelHealthTests.swift`
+- [2026-12-22 · c02bfa76](https://github.com/TelegramMessenger/Dictator/commit/c02bfa769f2f85a204e0a38e877d5588f788b084) Pass the risky-file confirmation the portable window instead of LoomNative's
+  - 关注路径 `Packages/LocalAgent/Sources/LocalAgent/LocalAgentActionService.swift`
 - [2026-12-20 · f8b4bc16](https://github.com/TelegramMessenger/Dictator/commit/f8b4bc16a84f736e1ef32c689cee355a3fcf2741) Allow LocalAgent scripting to address a custom agent by ID (#614)
   - 关注路径 `Packages/LocalAgent/Sources/LocalAgent/LocalAgentClient.swift`，同提交测试 `Packages/LocalAgent/Tests/LocalAgentTests/LocalAgentClientTests.swift`
-- [2026-12-20 · 161c4429](https://github.com/TelegramMessenger/Dictator/commit/161c4429607400bc7c9ae9ddcf14ef858b2f2704) Discard queued updates when resetting an assistant conversation (#609)
-  - 关注路径 `Sources/HarnessCore/AgentLink.swift`，同提交测试 `Tests/HarnessCoreTests/AgentGroupsReviewTests.swift`
-- [2026-12-20 · 7d31fb19](https://github.com/TelegramMessenger/Dictator/commit/7d31fb193b9b918968674497aa57a6567b429aac) Keep bot commands out of the background task restart queue (#608)
-  - 关注路径 `Sources/HarnessCore/BackgroundTasks.swift`，同提交测试 `Tests/HarnessCoreTests/PendingRequestsTests.swift`
 - [2026-12-20 · 6465c637](https://github.com/TelegramMessenger/Dictator/commit/6465c6375dc8e73272bc6730f93821d8187d1632) Report failed mission saves before confirming a change (#604)
   - 关注路径 `Sources/HarnessCore/Missions.swift`，同提交测试 `Tests/HarnessCoreTests/MissionsTests.swift`
 - [2026-12-20 · cd8fb6ec](https://github.com/TelegramMessenger/Dictator/commit/cd8fb6ec81c5616705a0e4418ad9da4fd3ab198b) Stop pending goals when the assistant removes an agent (#603)
@@ -306,8 +318,6 @@ HOT ≤ 14 天，WATCH ≤ 90 天。只有最新提交超过观察期才判 STAL
 - [2026-12-20 · e7989551](https://github.com/TelegramMessenger/Dictator/commit/e798955147ef024a3aa94a37d73a2e9e2ab684d4) Keep customized mention hooks scoped to their original chats (#602)
   - 关注路径 `Sources/HarnessCore/AppHooks.swift`，同提交测试 `Tests/HarnessCoreTests/ChatAgentTiesTests.swift`
 - [2026-12-20 · c117d67c](https://github.com/TelegramMessenger/Dictator/commit/c117d67c285b419518c23efaf60d9410fb712c5c) Stop sending Deep Memory batches when learning is paused (#601)
-  - 关注路径 `Sources/HarnessCore/DeepMemory.swift`，同提交测试 `Tests/HarnessCoreTests/DeepMemoryTests.swift`
-- [2026-12-20 · 24fed8d6](https://github.com/TelegramMessenger/Dictator/commit/24fed8d6663ec528b53d775fe5b21e11a6501847) Keep Deep Memory recovery available after a short query (#594)
   - 关注路径 `Sources/HarnessCore/DeepMemory.swift`，同提交测试 `Tests/HarnessCoreTests/DeepMemoryTests.swift`
 
 ### actava-ai/lattice
@@ -317,36 +327,32 @@ HOT ≤ 14 天，WATCH ≤ 90 天。只有最新提交超过观察期才判 STAL
 
 ### harbor-framework/harbor
 
+- [2026-12-21 · d8df1318](https://github.com/harbor-framework/harbor/commit/d8df1318739957945a1ff283197722cbc68b6a72) Harden sandbox file transfers, network policies and task input handling (#4979)
+  - 关注路径 `src/harbor/agents/computer_1/computer_1.py`，同提交测试 `tests/runtime/test_egress_control_sidecar.py`
+- [2026-12-21 · 74d5d869](https://github.com/harbor-framework/harbor/commit/74d5d86962473881ba835fa63d8553b216836a78) fix(daytona): preserve sandbox credentials and allow explicit clears (#4963)
+  - 关注路径 `src/harbor/agents/installed/claude_code.py`，同提交测试 `tests/unit/agents/installed/test_native_model_routing.py`
 - [2026-12-20 · 36742e17](https://github.com/harbor-framework/harbor/commit/36742e1723f8266add9a302756ebaa9bfff97a02) fix(daytona): bound session command poll and log RPCs with per-call timeout (#4660)
   - 关注路径 `src/harbor/environments/daytona/compat.py`，同提交测试 `tests/unit/environments/test_daytona.py`
-- [2026-12-20 · dccae190](https://github.com/harbor-framework/harbor/commit/dccae190ded88213f157a4e30fea9a520c214fd1) fix(environments): pack and extract archives off the event loop on Modal and Daytona (#4781)
-  - 关注路径 `src/harbor/environments/daytona/environment.py`，同提交测试 `tests/unit/environments/test_daytona.py`
-- [2026-12-20 · 37be7253](https://github.com/harbor-framework/harbor/commit/37be7253b7a802a05db2ce91d92a0a4dcc221a1d) fix(modal): keep archive packing and extraction off the event loop (#4955)
-  - 关注路径 `src/harbor/environments/modal.py`
 - [2026-12-20 · 48d56fa7](https://github.com/harbor-framework/harbor/commit/48d56fa7e8c937fece2c72ac8456ce0bd5903d2f) perf(daytona): check short session commands after 100 ms (#4933)
   - 关注路径 `src/harbor/environments/daytona/environment.py`，同提交测试 `tests/unit/environments/test_daytona.py`
 - [2026-12-19 · 3e5af0ba](https://github.com/harbor-framework/harbor/commit/3e5af0ba5fa57b180c8b1b088aac24e4f3501958) fix: show the user-agent trajectory in the viewer for v2-only simulated-user trials (#4942)
   - 标题命中，另核源码 `src/harbor/utils/trajectory_utils.py`，同提交测试 `tests/unit/utils/test_trajectory_loader.py`
-- [2026-12-18 · bfbf3f2f](https://github.com/harbor-framework/harbor/commit/bfbf3f2f38c08150a681cbcea4a30d09a6e498b1) feat: add a shared trajectory loader and show v2-only trials in the viewer (#4934)
-  - 标题命中，另核源码 `src/harbor/utils/trajectory_utils.py`，同提交测试 `tests/unit/utils/test_trajectory_loader.py`
 
 ### UKGovernmentBEIS/inspect_ai
 
-- [2026-12-18 · dfd60625](https://github.com/UKGovernmentBEIS/inspect_ai/commit/dfd6062502c1012a1525755db95cba7ab625bce7) fix: eval stall when a model or sandboxed agent sends text with many unclosed &lt;think&gt; markers (#7470)
-  - 标题命中，另核源码 `src/inspect_ai/model/_reasoning.py`，同提交测试 `tests/model/test_reasoning_parse.py`
-- [2026-12-18 · 28da2f67](https://github.com/UKGovernmentBEIS/inspect_ai/commit/28da2f67733eb96a18d40f5b98328e97316d1253) feat: limit retries for transient model errors separately from rate limits (#7363)
-  - 关注路径 `src/inspect_ai/_eval/eval.py`，同提交测试 `tests/_control/test_limits.py`
-- [2026-12-18 · 11208a9d](https://github.com/UKGovernmentBEIS/inspect_ai/commit/11208a9d2c67ca23fcb7c368217f37367dc366b8) fix: checkpoint restore misplaces spans when a span stays open across a checkpoint (#6548)
-  - 标题命中，另核源码 `src/inspect_ai/util/_checkpoint/hydrate.py`，同提交测试 `tests/checkpoint/resume_kill_harness.py`
-- [2026-12-18 · 848b5e99](https://github.com/UKGovernmentBEIS/inspect_ai/commit/848b5e9995eef0b540a949b6d5c9b2284bb29d0b) fix: mockllm evals fail offline when tiktoken encoding cannot download (#7463)
-  - 标题命中，另核源码 `src/inspect_ai/model/_tokens.py`，同提交测试 `tests/model/test_token_counting.py`
-- [2026-12-18 · 6aec58b5](https://github.com/UKGovernmentBEIS/inspect_ai/commit/6aec58b509d16edf229788a5120f7390f25b62f2) feat: publish the tamper-evident HTTP store protocol as a downloadable OpenAPI 3.1 spec (#7449)
-  - 关注路径 `src/inspect_ai/log/_tamper_evident/_http.py`，同提交测试 `tests/log/test_tamper_evident_http.py`
-- [2026-12-18 · 9d0029df](https://github.com/UKGovernmentBEIS/inspect_ai/commit/9d0029dfaf995d8328b414a31fdea33e90eabb26) feat: accept a dict of scorers in Task (#6712)
-  - 关注路径 `src/inspect_ai/_eval/run.py`，同提交测试 `tests/_cli/test_score.py`
+- [2026-12-22 · 454145b6](https://github.com/UKGovernmentBEIS/inspect_ai/commit/454145b67391df3b28342fe54efe6b0fc0ee73bf) fix(cloudflare): score samples blocked by Guardrails on the AI Gateway endpoint (#7543)
+  - 标题命中，另核源码 `src/inspect_ai/model/_providers/cloudflare.py`，同提交测试 `tests/model/providers/test_cloudflare.py`
+- [2026-12-22 · 54884d0e](https://github.com/UKGovernmentBEIS/inspect_ai/commit/54884d0e01349fce01111c83644c55bf32390b73) fix(sentinel): a sidecar's counts are logged complete only once the sidecar says they are final (#7434)
+  - 关注路径 `src/inspect_ai/_eval/task/run.py`，同提交测试 `tests/_control/test_score.py`
+- [2026-12-21 · 5b51f04b](https://github.com/UKGovernmentBEIS/inspect_ai/commit/5b51f04b8877bb0af72352d811fa39dfef5c2c67) fix: checkpoint staging dir left on local disk after sample completes (#7503)
+  - 关注路径 `src/inspect_ai/_eval/task/run.py`，同提交测试 `tests/checkpoint/test_checkpointer.py`
+- [2026-12-21 · 7230ae6f](https://github.com/UKGovernmentBEIS/inspect_ai/commit/7230ae6f42b62c18879d9333c0104d2a0f0d09ad) fix(openai): preserve cache breakpoints on Responses tool results (#7452)
+  - 标题命中，另核源码 `src/inspect_ai/model/_openai.py`，同提交测试 `tests/model/providers/test_openai_prompt_cache.py`
 
 ### langchain-ai/langgraph
 
+- [2026-12-22 · d9823258](https://github.com/langchain-ai/langgraph/commit/d9823258bfff1f807a42bf864e3d39280e2319c8) feat(langgraph): let TranscriptChannel give each entry its search text (#10282)
+  - 关注路径 `libs/checkpoint/langgraph/checkpoint/serde/types.py`，同提交测试 `libs/langgraph/tests/test_channels_transcript.py`
 - [2026-12-18 · a17c5dc0](https://github.com/langchain-ai/langgraph/commit/a17c5dc0f228aeec0306ff935080b1a8479b1ea2) fix(langgraph): keep a thread's messages when its channel changes to or from TranscriptChannel (#10221)
   - 关注路径 `libs/langgraph/langgraph/channels/transcript.py`，同提交测试 `libs/langgraph/tests/test_pregel_transcript.py`
 - [2026-12-16 · 135904e8](https://github.com/langchain-ai/langgraph/commit/135904e8df0d560187d761b6502a8cd51ec0d255) fix(checkpoint): apply allowed\_json\_modules to legacy lc=1 constructors (#10206)
@@ -354,62 +360,48 @@ HOT ≤ 14 天，WATCH ≤ 90 天。只有最新提交超过观察期才判 STAL
 
 ### OpenHands/software-agent-sdk
 
-- [2026-12-18 · d3979063](https://github.com/OpenHands/software-agent-sdk/commit/d39790634412c295c9d77ed0875ee5c7607ff7b6) feat: record tool approvals and rejections in conversation history (#7410)
-  - 关注路径 `openhands-agent-server/openhands/agent_server/event_service.py`，同提交测试 `tests/agent_server/test_event_router.py`
-- [2026-12-17 · 0662d24e](https://github.com/OpenHands/software-agent-sdk/commit/0662d24ee6b8c26d12dc92043b17aa4f6a2c3e27) feat(agent-server): add the factory\_dashboards experimental feature (#7635)
-  - 关注路径 `openhands-agent-server/openhands/agent_server/experimental_features.py`，同提交测试 `tests/agent_server/test_experimental_features_router.py`
-- [2026-12-17 · 89e6f1fe](https://github.com/OpenHands/software-agent-sdk/commit/89e6f1fe303a39a2f1cfc53fbd76f129986b355f) fix(agent-server): guard ConversationRunError in \_run\_and\_publish and sync TS schema (#7634)
-  - 关注路径 `openhands-agent-server/openhands/agent_server/event_service.py`
-- [2026-12-17 · 48ea02e2](https://github.com/OpenHands/software-agent-sdk/commit/48ea02e209c0cc2a6271c8ac6e40b2af0dc021b8) fix(agent-server): do not duplicate an error event the run already emitted (#7117)
-  - 关注路径 `openhands-agent-server/openhands/agent_server/event_service.py`，同提交测试 `tests/agent_server/test_conversation_service.py`
+- [2026-12-23 · 030faaab](https://github.com/OpenHands/software-agent-sdk/commit/030faaab061e94cdffc3e9bd3d501580eb1ca156) chore(acp): bump claude-agent-acp to 0.119.2 for 5.6 models (#7729)
+  - 标题命中，另核源码 `openhands-sdk/openhands/sdk/settings/acp_install_catalog.py`，同提交测试 `tests/sdk/settings/test_acp_install_catalog.py`
+- [2026-12-22 · 0996aeaa](https://github.com/OpenHands/software-agent-sdk/commit/0996aeaa764e61e4aebc06a4ab0932507e537373) Keep the /goal status on the conversation state instead of searching the event log (#7712)
+  - 关注路径 `openhands-agent-server/openhands/agent_server/event_service.py`，同提交测试 `tests/agent_server/test_goal_loop.py`
 
 ### agentscope-ai/agentscope
 
-- [2026-12-18 · bbecbd07](https://github.com/agentscope-ai/agentscope/commit/bbecbd074381c01f8c26bb02f88deed283e6163e) fix(tool): match absolute Glob patterns from the filesystem root (#4554)
-  - 关注路径 `src/agentscope/tool/_builtin/_scripts/_glob_helper.py`，同提交测试 `tests/builtin_glob_test.py`
-- [2026-12-17 · 29577601](https://github.com/agentscope-ai/agentscope/commit/2957760173770269501a10c1c372522ef23a383e) fix(workspace): prevent filtered MCP tool lists from poisoning saved catalogs (#4781)
-  - 标题命中，另核源码 `src/agentscope/app/_router/_workspace.py`，同提交测试 `tests/workspace_sandbox_tool_toggle_test.py`
-- [2026-12-17 · d14c70fd](https://github.com/agentscope-ai/agentscope/commit/d14c70fd99adb498bce7e7446a13c7eafce784fd) fix(agent): don't replay a worker cancelled before toolkit entry (#4577)
+- [2026-12-22 · ce79252b](https://github.com/agentscope-ai/agentscope/commit/ce79252b7de4b648dc9d76918045637eda342a4a) feat(permission): separate approval modes from tool access restrictions (#4281)
+  - 关注路径 `src/agentscope/agent/_agent.py`，同提交测试 `tests/agent_basic_test.py`
+- [2026-12-22 · fb7474c3](https://github.com/agentscope-ai/agentscope/commit/fb7474c34028e7149cf0dadecb12d9167dce4b45) fix(agent): close the streams reply middleware opens on early close (#4603)
+  - 关注路径 `src/agentscope/agent/_agent.py`，同提交测试 `tests/middleware_model_router_test.py`
+- [2026-12-22 · 46145ea7](https://github.com/agentscope-ai/agentscope/commit/46145ea7d99019d53c2069f57f7a94e12bfab2c0) fix(model): handle incomplete generations consistently across providers (#4986)
   - 关注路径 `src/agentscope/agent/_agent.py`，同提交测试 `tests/agent_interrupt_test.py`
-- [2026-12-17 · 59e83b70](https://github.com/agentscope-ai/agentscope/commit/59e83b7008b9a4d271bb0faabdc48b8ccb881dc7) fix(rag): avoid repeating the exception name for empty indexing errors (#4807)
-  - 标题命中，另核源码 `src/agentscope/app/_service/_index_worker.py`，同提交测试 `tests/index_worker_content_type_test.py`
-- [2026-12-17 · fcf49c27](https://github.com/agentscope-ai/agentscope/commit/fcf49c2727e82d23aac6c276ab3043ec797ff343) fix(rag): preserve blank lines inside Word table cells (#4794)
-  - 标题命中，另核源码 `src/agentscope/rag/_parser/_word.py`，同提交测试 `tests/rag_parser_word_test.py`
-- [2026-12-17 · 4d6bceae](https://github.com/agentscope-ai/agentscope/commit/4d6bceae1e08703c11d3980d99d1c7e01e1eb733) feat(rag): support indexing xlsm workbooks (#4791)
-  - 标题命中，另核源码 `src/agentscope/app/_app.py`，同提交测试 `tests/service_knowledge_base_upload_test.py`
-- [2026-12-17 · 316f11ab](https://github.com/agentscope-ai/agentscope/commit/316f11abebe413c25d58d231c806b1762391df69) fix(mcp): shield stateless tool discovery cleanup from repeated cancellation (#4788)
-  - 关注路径 `src/agentscope/mcp/_config.py`，同提交测试 `tests/mcp_client_list_changed_test.py`
+- [2026-12-22 · 3245d5a0](https://github.com/agentscope-ai/agentscope/commit/3245d5a00e6dcd32989e9ecfa928f659fee71fca) perf(embedding): avoid repeated scans during cache eviction (#4186)
+  - 标题命中，另核源码 `src/agentscope/embedding/_file_cache.py`，同提交测试 `tests/embedding_file_cache_test.py`
+- [2026-12-22 · 46aaa3d4](https://github.com/agentscope-ai/agentscope/commit/46aaa3d42c6ffb0ba87be7a5aac3aae1b5fe27a4) fix(embedding): publish cache files atomically (#2984)
+  - 标题命中，另核源码 `src/agentscope/embedding/_file_cache.py`，同提交测试 `tests/embedding_file_cache_test.py`
+- [2026-12-21 · 3a41a332](https://github.com/agentscope-ai/agentscope/commit/3a41a332981a5a31a47de92c8ab5c0870e90507b) fix(agent): commit validated input batches together (#4645)
+  - 关注路径 `src/agentscope/agent/_agent.py`，同提交测试 `tests/agent_basic_test.py`
+- [2026-12-21 · 5e1ba111](https://github.com/agentscope-ai/agentscope/commit/5e1ba111190f718f06018da4e89428d8ebc682a8) fix(chat): stop stale TTS playback on interrupt and steering (#4960)
+  - 标题命中，另核源码 `src/agentscope/app/_service/_chat.py`，同提交测试 `tests/pipeline_voice_config_test.py`
 
 ### langchain-ai/deepagents
 
-- [2026-12-21 · 826f69d8](https://github.com/langchain-ai/deepagents/commit/826f69d8e72b2d551dda93aa4696b81cda119fd7) refactor(code): drop the fallback for LangChain without \`ToolSearchMiddleware\` (#8649)
-  - 关注路径 `libs/code/deepagents_code/agent.py`
-- [2026-12-21 · 732a7259](https://github.com/langchain-ai/deepagents/commit/732a7259cdbd24439121608ec1e7b333821e5403) refactor(code): base \`HeadlessMCPGuardMiddleware\` on \`AgentMiddleware\` (#8648)
-  - 关注路径 `libs/code/deepagents_code/auto_mode.py`
-- [2026-12-21 · bb67f407](https://github.com/langchain-ai/deepagents/commit/bb67f407321d29b7ac93e105778a151ce87e7929) fix(code): save the context-token count while an approval is pending (#8647)
-  - 关注路径 `libs/code/deepagents_code/agent.py`，同提交测试 `libs/code/tests/unit_tests/test_cache_expiry.py`
-- [2026-12-20 · cca7faa5](https://github.com/langchain-ai/deepagents/commit/cca7faa5f7ebb861b7483c9764852cd67b22041f) refactor(code): label the local context refresh message with \`add\_notification\_metadata\` (#8636)
-  - 关注路径 `libs/code/deepagents_code/local_context.py`，同提交测试 `libs/code/tests/unit_tests/test_local_context.py`
-- [2026-12-20 · 381bc6bc](https://github.com/langchain-ai/deepagents/commit/381bc6bc58978dcced8e25cd6af68ce21c03adb7) feat(code): show deferred MCP tools in \`dcode tools list\` (#8633)
-  - 关注路径 `libs/code/deepagents_code/app.py`，同提交测试 `libs/code/tests/unit_tests/client/commands/test_tools.py`
-- [2026-12-20 · 792890fe](https://github.com/langchain-ai/deepagents/commit/792890fe829b4b2c77b32ba45367ac1731c8759c) fix(code): audit a fresh session with deferred MCP tools in \`/context-doctor\` (#8631)
+- [2026-12-23 · e3f3b853](https://github.com/langchain-ai/deepagents/commit/e3f3b853630502740cedd5bb9b440d092faee17c) refactor(code): let the thread selector list threads from a source (#8801)
+  - 关注路径 `libs/code/deepagents_code/tui/widgets/thread_selector.py`，同提交测试 `libs/code/tests/unit_tests/tui/widgets/test_thread_selector.py`
+- [2026-12-23 · 4bbea6df](https://github.com/langchain-ai/deepagents/commit/4bbea6df14c4a9725d930d3ca8e37f625a1a29b4) refactor(code): build the slash-command menu in one place (#8772)
+  - 关注路径 `libs/code/deepagents_code/app.py`
+- [2026-12-23 · ac91d83c](https://github.com/langchain-ai/deepagents/commit/ac91d83cb2c7c79ab98380435078eabe3bd74bce) refactor(code): share one helper for showing a command's output (#8771)
+  - 关注路径 `libs/code/deepagents_code/app.py`
+- [2026-12-23 · 325e2956](https://github.com/langchain-ai/deepagents/commit/325e2956c174ce51fcb4a013efc1ce3079df48a8) feat(code): sign in to LangSmith from \`/auth\` (#8698)
+  - 关注路径 `libs/code/deepagents_code/_sign_in_tracing.py`，同提交测试 `libs/code/tests/unit_tests/client/commands/test_auth.py`
+- [2026-12-23 · 10bd387e](https://github.com/langchain-ai/deepagents/commit/10bd387ec70858c09e3c12cf4e03484b1bc26cf1) fix(code): report cancelled MCP OAuth logins (#8835)
   - 关注路径 `libs/code/deepagents_code/app.py`，同提交测试 `libs/code/tests/unit_tests/test_app.py`
-- [2026-12-20 · 7900904c](https://github.com/langchain-ai/deepagents/commit/7900904cfea49f21097fd149823b1b9323938bd1) feat(code): show deferred MCP tools and the dispatch pair in \`/tools\` (#8630)
+- [2026-12-23 · 7569b082](https://github.com/langchain-ai/deepagents/commit/7569b0829029207338171d2c74372879b521ca64) fix(code): show the in-app MCP sign-in command (#8834)
   - 关注路径 `libs/code/deepagents_code/app.py`，同提交测试 `libs/code/tests/unit_tests/test_app.py`
-- [2026-12-20 · 949a3c3b](https://github.com/langchain-ai/deepagents/commit/949a3c3b88063a5b4a4e66d3e16c30e9204aff46) feat(code): dispatch MCP tools by default except on Anthropic native search (#8629)
-  - 关注路径 `libs/code/deepagents_code/agent.py`，同提交测试 `libs/code/tests/unit_tests/skills/test_skill_tools.py`
 
-### opensandbox-group/OpenSandbox
+### microsoft/agent-framework
 
-- [2026-12-20 · c86f34cd](https://github.com/opensandbox-group/OpenSandbox/commit/c86f34cd557319cd5c5eaae4bbdfc75a66c48921) feat(server): sync FastPath v2 volume schema and add fsb Volume.pvc mapping (#3972)
-  - 关注路径 `sdks/sandbox/javascript/src/api/lifecycle.ts`，同提交测试 `cli/tests/test_commands.py`
-- [2026-12-20 · 5c86ad7e](https://github.com/opensandbox-group/OpenSandbox/commit/5c86ad7e4e19cf32b8a805797a58055cdfaea320) chore(sdk): regenerate Python and JS OpenAPI clients for templateId docs
-  - 关注路径 `sdks/sandbox/javascript/src/api/lifecycle.ts`
-- [2026-12-20 · 48ce05fe](https://github.com/opensandbox-group/OpenSandbox/commit/48ce05fee7313b79c23483179b34a88e3610b782) feat(cli,sdk,spec): align template mode with volume support
-  - 关注路径 `sdks/sandbox/python/src/opensandbox/adapters/converter/sandbox_model_converter.py`，同提交测试 `cli/tests/test_commands.py`
-- [2026-12-20 · 82d1a962](https://github.com/opensandbox-group/OpenSandbox/commit/82d1a962d2ebbd95141a9a047fc394bdb6546bf4) perf(execd): grow PTY replay buffers on demand (#3946)
-  - 标题命中，另核源码 `components/execd/pkg/runtime/replay_buffer.go`，同提交测试 `components/execd/pkg/runtime/replay_buffer_test.go`
-- [2026-12-20 · b001034d](https://github.com/opensandbox-group/OpenSandbox/commit/b001034d22d2bfcb24a2b5f4af65a2c1e9d15d93) fix(server): clean up sandbox resources on Docker delete 404 races (#3949)
-  - 关注路径 `server/opensandbox_server/services/docker/docker_service.py`，同提交测试 `server/tests/test_docker_service.py`
-- [2026-12-20 · 834e0972](https://github.com/opensandbox-group/OpenSandbox/commit/834e0972a3468ea0d056a79b803a64d1c415826f) fix(server): preserve the sandbox readiness probe in BatchSandbox templates (#3792)
-  - 关注路径 `server/opensandbox_server/services/k8s/batchsandbox_provider.py`，同提交测试 `server/tests/k8s/test_batchsandbox_provider.py`
+- [2026-12-18 · a87b7417](https://github.com/microsoft/agent-framework/commit/a87b7417a8ddede583482ff7bf1c02ed6e7e6b3c) fix(python:core): preserve cumulative usage across loop streams (#10829)
+  - 关注路径 `python/packages/core/agent_framework/_types.py`，同提交测试 `python/packages/core/tests/core/test_harness_loop.py`
+- [2026-12-18 · 2236bc73](https://github.com/microsoft/agent-framework/commit/2236bc73fe8d6844be966784da82cbd6feb9c9d1) fix(python:core): allowlisted ZoneInfo checkpoint roundtrip (#10828)
+  - 关注路径 `python/packages/core/agent_framework/_workflows/_checkpoint_encoding.py`，同提交测试 `python/packages/core/tests/workflow/test_checkpoint.py`
+- [2026-12-18 · d8b60c7d](https://github.com/microsoft/agent-framework/commit/d8b60c7dac63cce4084d71b3849aeee2ca149d65) fix(python:ag-ui): check interrupt ownership for workflow\_factory runs (#10792)
+  - 标题命中，另核源码 `python/packages/ag-ui/agent_framework_ag_ui/_workflow.py`，同提交测试 `python/packages/ag-ui/tests/ag_ui/test_workflow_agent.py`
