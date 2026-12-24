@@ -11,5 +11,8 @@ export const ALL_TEARDOWNS: SourceTeardown[] = Object.entries(modules)
   .sort((a, b) => b.sortOrder - a.sortOrder || a.id.localeCompare(b.id));
 
 export function getTeardownById(id: string): SourceTeardown | undefined {
-  return ALL_TEARDOWNS.find((t) => t.id === id);
+  const target = id === 'jcode-hosted-continuation-after-tool-work'
+    ? 'jcode-hosted-silent-reasoning-retry'
+    : id;
+  return ALL_TEARDOWNS.find((t) => t.id === target);
 }
