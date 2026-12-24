@@ -9,17 +9,12 @@ const teardown: SourceTeardown = {
   commitSha: 'e5612e818ee2eafaf4b8d2580104f547285ec1bc',
   analyzedDate: '2026.12',
   sortOrder: 20261218,
-  title: 'OpenViking DSH 插件里，会话只读与 `off` 对已有记忆注入分别意味着什么？',
-  subtitle: '拆解 `examples/dsh-memory-plugin/policy.mjs` 与 `index.test.mjs`：区分正常、只读（可查不可写）、关闭（剥离预注入且不读写）与子会话继承。',
+  title: 'OpenViking 会话设成只读，已经注入的记忆会消失吗？',
+  subtitle: '比较 read-only 和 off 的搜索、写入与已有提示',
   difficulty: '入门',
-  readMinutes: 6,
-  oneLiner:
-    '很多用户在敏感会话里想关掉记忆，但不清楚 `read-only`（只读）和 `off`（关闭）到底差在哪：只读模式下仍可检索并注入已有记忆（包括 `search` 工具），只是拦截写工具与新记忆提交；而 `off` 模式不仅禁止读写，还会把已经预注入的记忆块从提示词里剥离干净，且子会话自动继承父会话的更严格策略。',
-  keyFindings: [
-    '`examples/dsh-memory-plugin/policy.mjs`（L55-85）通过 `normalizePolicy()` 与 `isOvWriteTool()` 区分读工具和写工具——特别注释 `search` 在 `read-only` 模式下即使服务端标记了其他属性也仍允许只读查询，但所有写入工具与新记忆沉淀被拦截。',
-    '`examples/dsh-memory-plugin/index.test.mjs`（L168-204）的 `session privacy policy enforces read-only, off, pre-injected stripping, and parent inheritance` 一次性对照了四种策略组合：正常读写、只读（允许读与注入、拒绝写）、`off`（禁止读写并剥离预注入内容）以及子会话继承父会话隐私策略。',
-    '适用边界须诚实说明：该实现位于 `examples/dsh-memory-plugin/` 示例插件及其单测中，展示的是插件层策略控制，不能外推或声称为平台级隐私安全证明。',
-  ],
+  readMinutes: 3,
+  oneLiner: '用户可能只想避免写入新记忆，也可能连过去的记忆都不希望带入本轮。两个需求对应不同的输入和工具行为。',
+  keyFindings: ['父会话策略的解析有深度限制，关闭模式还要处理已有提示内容。', '只读模式仍能发起搜索，完全关闭还需要检查提交给模型的最终内容。'],
   sourceFiles: [
     {
       id: 'openviking-dsh-policy-tools',
@@ -27,6 +22,13 @@ const teardown: SourceTeardown = {
       symbol: 'isOvWriteTool',
       lines: [55, 88],
       role: '归一化会话记忆策略模式，区分 OpenViking MCP 写工具与允许在 `read-only` 下保留的只读查询工具（如 `search`）。',
+    },
+    {
+      id: 'ref-2',
+      path: 'examples/dsh-memory-plugin/policy.mjs',
+      symbol: 'getSessionPolicy',
+      lines: [147, 164],
+      role: '沿父会话向上组合更严格的策略',
     },
     {
       id: 'test-openviking-dsh-privacy',
@@ -64,47 +66,26 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '三档策略与子会话继承：为什么 `off` 还要主动剥离已预注入的记忆块',
-      body: [
-        '在 `examples/dsh-memory-plugin/policy.mjs` 中，插件把会话记忆权限拆成正常、`read-only` 与 `off` 三档：`read-only` 面向“想利用过往知识、但不想把本次敏感对话沉淀进长期记忆”的场景，保留检索和已有记忆注入（含 `search` 工具），但通过 `isOvWriteTool()` 拦掉一切写工具与会话捕获提交。',
-        '`off` 则面向完全隔离场景：不仅关闭读写工具，在提示词阶段还会把任何已经预注入的记忆片段剥离掉，防止残留上下文泄露。子会话通过父链继承父会话策略，避免主会话设了 `off` 或 `read-only` 却被派生子会话绕过（`index.test.mjs` L168-204 静态核验，仅限该示例插件范围）。',
-      ],
+      heading: '只读时仍能做什么？',
+      body: ['插件测试在 read-only 下拦截写入工具，仍允许搜索。它检查发出了搜索请求，同时没有向会话提交接口发送请求。只看“写工具不能调用”，还无法区分只读与完全关闭。'],
       evidence: ['openviking-dsh-policy-tools', 'test-openviking-dsh-privacy'],
-      callout: {
-        type: 'warning',
-        title: '静态核对范围说明',
-        content:
-          '本轮未在本地执行 `examples/dsh-memory-plugin` 的 Node 测试；结论基于固定提交 `e5612e81` 示例插件源码与单测静态核对，不构成平台级隐私合规证明。',
-      },
+    },
+    {
+      heading: '父会话已经关闭时，子会话会怎样？',
+      body: [
+        '策略解析沿父会话关系取限制更严的一项，遇到 off 就可以提前结束。测试给子会话准备已经注入的内容，最终只留下用户原始消息，也没有新的服务请求。',
+        '代码还用已访问集合防止循环，向上查找有 16 层上限。不能凭这个实现承诺任意深度都能读取所有祖先设置。',
+      ],
+      evidence: ['ref-2', 'test-openviking-dsh-privacy'],
     },
   ],
   verification: {
-    input:
-      '固定提交 `e5612e81` 的 `policy.mjs` 与 `index.test.mjs`：覆盖正常、只读、关闭（含预注入剥离）与子会话继承用例。',
-    assertion:
-      '只读允许读取与注入但禁写；`off` 禁读写且剥离预注入记忆；子会话继承父会话策略。',
-    result:
-      '本轮未在本地运行 Node 测试；结论基于固定提交 `e5612e818ee2eafaf4b8d2580104f547285ec1bc` 源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部 2 条引用路径、行号与符号文本。',
-    limit:
-      '未运行本地测试，且范围仅限 `examples/dsh-memory-plugin` 示例插件，不覆盖其他宿主或平台级数据隔离。',
-    command:
-      '在 OpenViking/examples/dsh-memory-plugin 目录运行：node --test index.test.mjs',
+    input: '先开启只读模式，再给父会话设置 off，向子会话提供已经含记忆的输入。',
+    assertion: '只读仍发出搜索，子会话关闭后只保留原始用户输入且未发送请求。',
+    result: '已在固定版本 e5612e81 核对 isOvWriteTool、getSessionPolicy、session privacy policy enforces read-only, off, pre-injected stripping, and parent inheritance。',
+    limit: '本次未运行上游测试。只针对 DSH 示例插件，不证明其他记忆入口也遵循该设置。',
   },
-  invariants: [
-    '`read-only` 仅禁止写工具与记忆沉淀提交，仍允许已有记忆注入与只读 `search`。',
-    '`off` 必须同时禁止读写并剥离已预注入的记忆片段，且子会话必须继承父会话策略不得降级放宽。',
-  ],
-  codeExcerpts: [
-    {
-      title: '只读模式保留 search 并拦截其余写工具',
-      lang: 'js',
-      code: `// read-only 放行 search，拦截所有写入与会话提交；off 进一步剥离预注入记忆
-if (policy === "read-only" && isOvWriteTool(name, toolDef)) {
-  return denyWrite();
-}`,
-      caption: '本站伪代码，提炼 `policy.mjs` 对只读与关闭模式的策略执行边界。',
-    },
-  ],
+  invariants: ['关闭记忆必须同时处理将来可能发生的读取和已经进入上下文的内容。'],
   evolutionLog: [
     {
       date: '2026.12.18',
@@ -112,11 +93,14 @@ if (policy === "read-only" && isOvWriteTool(name, toolDef)) {
       url: 'https://github.com/volcengine/OpenViking/commit/e5612e818ee2eafaf4b8d2580104f547285ec1bc',
       change: '在 `examples/dsh-memory-plugin` 中区分 `read-only`、`off`（含剥离预注入）与子会话继承策略。',
     },
+    {
+      date: '2026.12.24',
+      ref: '审校 e5612e81',
+      url: 'https://github.com/volcengine/OpenViking/commit/e5612e818ee2eafaf4b8d2580104f547285ec1bc',
+      change: '父会话策略的解析有深度限制，关闭模式还要处理已有提示内容。',
+    },
   ],
-  engineeringChecklist: [
-    '给会话记忆开关区分“只读（可用旧记忆但不记新对话）”和“完全关闭（连预注入旧记忆也剥离）”。',
-    '派生子会话时强制继承父会话的记忆隐私模式，防止子代理偷偷把敏感上下文写回记忆库。',
-  ],
+  engineeringChecklist: ['对相同问题切换 read-only 和 off，分别统计搜索与写入。', '给子会话预先注入一段记忆，检查关闭后实际交给模型的消息。'],
   relatedLessonIds: ['memory-and-long-running', 'tools-and-mcp'],
   relatedArticleIds: ['anthropic-agent-memory'],
 };
