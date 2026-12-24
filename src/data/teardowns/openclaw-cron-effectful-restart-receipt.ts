@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261221,
   title: 'OpenClaw 任务超时了，但副作用已经发生，重启还能重跑吗？',
-  subtitle: '拆解 `timer-outcome-finalization.ts` 两步演进（`fcb45e3` → `b23ce7d`）：保持执行回执直至结算，并在重启期间先于清理落盘已上报的副作用回执。',
+  subtitle: '把运行清理阻塞在副作用上报之后',
   difficulty: '专家',
-  readMinutes: 7,
-  oneLiner:
-    '一次性定时任务因超时或重启被取消时，如果它其实已经产生了外部写副作用，简单在重启后重跑就会造成重复执行。OpenClaw 在 `timer-outcome-finalization.ts` 中先通过 `waitForExecutionSettlement`（`fcb45e3`）保持执行回执直至结算，再在 `b23ce7d` 中让 `restartEffect` 与清理竞速，保证在重启清理完成前就先把已上报的副作用持久记录一次。',
+  readMinutes: 2,
+  oneLiner: '重启取消到达时，一次性任务可能已经写入。检查清理完成之前的运行记录，才能发现重复派发的时间窗口。',
   keyFindings: [
     '前序提交 `fcb45e38`（`timer-outcome-finalization.ts` L31-75）建立 `waitForExecutionSettlement` 与 `onReceiptSettlement`，确保一次性任务超时/取消后执行回执不会在清理宽限期结束前过早释放。',
     '后续提交 `b23ce7dc`（L86-135）引入 `restartEffect` 与 `hadPotentialSideEffects`：用 `Promise.race([cleanup, restartEffect.then(() => "effect")])` 监听在重启期间早于清理完成的副作用上报，先把副作用回执持久化记录一次，再在宽限期结束后释放回执，防止重启后把已生效的一次性任务再跑一遍。',
@@ -47,10 +46,11 @@ const teardown: SourceTeardown = {
   ],
   sections: [
     {
-      heading: '两步防重跑：先守住结算回执（`fcb45e3`），再抢在清理前落盘重启副作用（`b23ce7d`）',
+      heading: '写入已发生，清理却还没返回',
       body: [
-        '一次性 cron 任务超时或遇到进程重启时，最棘手的窗口是“取消信号已经发出、清理还没结束，但任务恰好已经执行了一次外部写入”。在 `fcb45e38` 中，`waitForExecutionSettlement` 先把执行回执保留到结算宽限期结束，防止取消瞬间丢失回执。',
-        '紧接着 `b23ce7dc` 补上了重启竞态：通过 `Promise.race([cleanup, restartEffect.then(() => "effect")])`，只要任务在重启期间上报了写入副作用，即便 runner 的清理尚未完成，系统也会先把这次生效回执持久记录一次（`timer.settlement-cap.test.ts` L158-215 静态核验）。边界同样关键：只有被运行时显式观测并上报的副作用才能触发该保护，不能声称系统能识别任意隐式外部写入。',
+        '一次性任务收到了重启取消信号，但在退出前报告自己已经写入。若调度器等到整个运行器返回才更新任务状态，下一次启动可能重新派发已经生效的工作。',
+        '第一份提交将执行回执保留到结算。后续提交的测试故意阻塞清理，检查 `oneShotEnded` 已置位、下一次执行时间已清空，而且此时回执还存在。',
+        '放行清理后，回执才消失。运行记录在前后都只有一条。该确认依赖运行器实际报告变更，无法发现从未上报的外部写入。',
       ],
       evidence: [
         'openclaw-cron-settlement-base',
@@ -76,6 +76,12 @@ const teardown: SourceTeardown = {
       ref: 'fcb45e3 / b23ce7d',
       url: 'https://github.com/openclaw/openclaw/commit/b23ce7dc78025a086f39dcd7fdd6c858390f210b',
       change: '【T-163 首次建立】拆解 OpenClaw 一次性 cron 任务超时/重启伴随副作用时的回执保持与抢先落账机制（静态核验）。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 fcb45e38',
+      url: 'https://github.com/openclaw/openclaw/commit/fcb45e389e47365c266652b0376ecf3433f23c34',
+      change: '把效果上报、运行清理和回执移除拆成可观察顺序。',
     },
   ],
   engineeringChecklist: [

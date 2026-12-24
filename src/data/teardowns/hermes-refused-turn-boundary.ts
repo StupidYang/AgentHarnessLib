@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261220,
   title: 'Hermes 本回合拒绝时为什么不能把上一轮回答存成自己的？',
-  subtitle: '拆解 `turn_identity_projection.py` 与 `test_export_current_turn_boundary.py`：严格绑定当前用户行边界，拒绝或超时空包绝不借用前轮回答。',
+  subtitle: '从当前用户行判断哪些内容可用于导出',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '前一轮有正常助手回复，而当前用户输入遭遇拒绝或预检超时未产出回答时，若导出或持久层只取“历史里最后一条 assistant 消息”，就会把上一轮的回答错配成这一轮的结果；Hermes 要求严格按当前回合的原始用户行边界导出，恢复后当前锚点仍保持为未回答用户。',
+  readMinutes: 2,
+  oneLiner: '本轮请求被拒绝，历史里却有一条完整的助手回答。若直接拿最后一条回答配对，就会把上一轮结果记到本轮。',
   keyFindings: [
     '`agent/turn_identity_projection.py`（`673fd322` L21-85）在压缩与候选投影（`compress_keeping_turn`、`record_selection`、`publish_selected_candidate`）中保持当前回合的用户身份边界，不让压缩或投影把上一轮回复混入当前未完成回合。',
     '`tests/agent/test_export_current_turn_boundary.py` 通过四组用例守住边界：`test_boundary_is_exported_only_for_the_verbatim_current_row`、`test_refusal_does_not_store_the_previous_assistant_as_this_turn`、`test_preflight_timeout_envelope_exports_nothing` 与 `test_run_conversation_exports_the_pair_on_a_success_envelope`。',
@@ -38,10 +37,11 @@ const teardown: SourceTeardown = {
   ],
   sections: [
     {
-      heading: '未完成回合的导出与恢复锚点必须停在当前用户输入',
+      heading: '上一轮有答案，本轮只有拒绝说明',
       body: [
-        '在多轮对话持久化与导出链路里，一个极隐蔽的 Bug 是用“查找列表最后一条 `role == assistant`”来提取本轮回复。一旦当前回合被拒绝或预检超时没有任何新助手消息，这种写法就会把上一轮的回答存成当前回合的输出，导致审计记录错乱且恢复时误以为当前问题已获答复。',
-        'Hermes 通过当前回合精确行边界校验（`test_boundary_is_exported_only_for_the_verbatim_current_row`）确保：只有在成功信封产出本轮回复时才导出问答对；拒绝或预检超时场景下不借用上一轮回答，恢复后当前锚点仍停留在未回答的用户消息上（`673fd322` 静态核验；不测真实模型拒绝触发）。',
+        '历史里已有一组成功问答，随后用户又发来新问题。这次请求被拒绝。倒序寻找最近一条助手消息，拿到的恰好是上一轮的答案。把它导出到本轮，会制造一组从未发生的问答。',
+        '测试检查两个视图。保存结果里 `messages` 为空而 `final_response` 为 blocked，对外历史仍是原有对话。只有能定位当前用户行时才导出这轮的边界信息。',
+        '验证时把两个相邻问题改成相同文本，分别检查行身份和导出的回合字段。仅靠字符串匹配无法判定哪次提交得到了回答。',
       ],
       evidence: ['hermes-turn-identity', 'test-hermes-turn-boundary'],
     },
@@ -63,6 +63,12 @@ const teardown: SourceTeardown = {
       ref: '673fd32',
       url: 'https://github.com/NousResearch/hermes-agent/commit/673fd322b87f23c84d3aa8dd7a1d189980cc4695',
       change: '【T-137 首次建立】拆解 Hermes 拒绝与预检超时回合的导出边界及恢复锚点保护（静态核验）。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 673fd322',
+      url: 'https://github.com/NousResearch/hermes-agent/commit/673fd322b87f23c84d3aa8dd7a1d189980cc4695',
+      change: '拒绝时保留历史和导出本轮答案是不同动作，改用具体字段解释。',
     },
   ],
   engineeringChecklist: [

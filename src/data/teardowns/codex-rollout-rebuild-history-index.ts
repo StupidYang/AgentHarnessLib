@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261222,
   title: 'Codex 会话历史索引坏了，能不能仅从保存的 rollout 恢复？',
-  subtitle: '拆解 `codex-rs/state/src/sqlite.rs` 的 `RecoveryMode::BackupAndRebuild` 与校验测试：区分 SQLite 索引备份重建与线程恢复，不声称修复原始 rollout 日志。',
+  subtitle: '比较完整性检查失败与数据库暂时被占用',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '当 Codex 本地 SQLite 会话历史索引损坏导致 `quick_check` 失败时，状态库可按 `RecoveryMode::BackupAndRebuild` 策略先备份坏库再重建索引，使运行时初始化前即恢复可用索引；同时严格区分“索引重建”与“线程恢复”，且绝不声称能修复已经损坏的原始 rollout 日志文件。',
+  readMinutes: 2,
+  oneLiner: '历史列表打不开时，先判断损坏的是索引还是原始记录。备份重建有明确适用范围，锁冲突需要另外处理。',
   keyFindings: [
     '`codex-rs/state/src/sqlite.rs`（`d2b390ba` L145-185）为历史状态库配置 `RecoveryMode::BackupAndRebuild`，并在打开和迁移阶段执行完整性检查与按数据库策略恢复或报错。',
     '`codex-rs/state/src/sqlite/validation_tests.rs`（L48-255）通过 `runtime_opens_recover_or_report_corruption_by_database_policy` 与 `quick_check_failure_is_recovered_before_runtime_init_returns` 对照有效索引与坏索引：在运行时初始化返回前即完成坏索引的备份与重建，并发重复打开连接池共享恢复结果。',
@@ -35,15 +34,23 @@ const teardown: SourceTeardown = {
       lines: [48, 250],
       role: '对照按策略恢复/报告损坏、`quick_check` 失败在初始化返回前完成恢复，以及并发打开连接池共享恢复尝试。',
     },
+    {
+      id: 'locked',
+      path: 'codex-rs/state/src/sqlite/validation_tests.rs',
+      symbol: 'locked_database_does_not_count_as_corruption',
+      lines: [549, 582],
+      role: '数据库占用与实际损坏的区别',
+    },
   ],
   sections: [
     {
-      heading: '把 SQLite 当可重建索引，但分清“重建索引”与“修复原始日志”',
+      heading: '看到 SQLite 打开失败，先判断它是哪一种库',
       body: [
-        '在本地长程 Agent 运行时里，SQLite 常承担快速检索历史会话的索引角色，而真正的原始对话记录保存在 rollout 日志中。一旦 SQLite 因异常断电或磁盘故障损坏导致 `PRAGMA quick_check` 失败，若直接报错罢工会锁死全部历史入口。',
-        'Codex 在 `codex-rs/state/src/sqlite.rs` 中对可重建库采用 `RecoveryMode::BackupAndRebuild`，在 `runtime_init` 返回前即完成坏库备份与重建（`validation_tests.rs` L48-250 静态核验）。工程上必须分清两件事：重建 SQLite 索引不等同于恢复线程运行态，更不等于能够修复已经损坏的原始 rollout 日志本身。',
+        '假设会话列表打不开，但保存的 rollout 文件还在。`BackupAndRebuild` 是为可以重建的数据库指定的恢复策略。若把同样的处理套给唯一保存业务事实的数据库，得到一份空的新库也无法还原原始记录。',
+        '测试故意制造完整性检查失败，并在初始化返回后检查备份数量和数据库状态。关键在于这时就要能观察到恢复结果，不能等下一次查询碰巧修好。',
+        '可以再加一个对照，暂时让另一个连接持有数据库锁。无法立即取得锁并不代表内容损坏。把锁等待错误也归为损坏，正常并发就可能触发多余备份。',
       ],
-      evidence: ['codex-sqlite-rebuild-policy', 'test-codex-sqlite-validation'],
+      evidence: ['codex-sqlite-rebuild-policy', 'test-codex-sqlite-validation', 'locked'],
     },
   ],
   verification: {
@@ -63,6 +70,12 @@ const teardown: SourceTeardown = {
       ref: 'd2b390b',
       url: 'https://github.com/openai/codex/commit/d2b390ba4339b795dcab74b423f43af15281cdb9',
       change: '【T-223 首次建立】拆解 Codex SQLite 会话历史索引 `BackupAndRebuild` 自愈与原始日志边界（静态核验）。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 d2b390ba',
+      url: 'https://github.com/openai/codex/commit/d2b390ba4339b795dcab74b423f43af15281cdb9',
+      change: '将历史索引的恢复策略与普通锁冲突分开，提供反向检查。',
     },
   ],
   engineeringChecklist: [

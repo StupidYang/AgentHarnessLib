@@ -9,12 +9,11 @@ const teardown: SourceTeardown = {
   commitSha: 'a8334c702c476afa87a197ad3a1a03ecd2b81f43',
   analyzedDate: '2026.12',
   sortOrder: 20261216,
-  title: 'jcode 重启后接管后台任务，什么时候才能标已完成？',
-  subtitle: '拆解 `background/progress.rs` 与 `background/tests.rs`：单调高水位进度持久化、原子替换状态快照与接管任务的终态发布顺序。',
+  title: 'jcode 接管后台任务后，旧文件句柄还能读到原来的进度吗？',
+  subtitle: '从进度更新、旧文件句柄和重载期完成通知三个观察点检查接管',
   difficulty: '进阶',
-  readMinutes: 7,
-  oneLiner:
-    '进程热重载后重新接管仍在运行的后台任务，如果一边还在刷最后一段输出、一边就把状态文件就地覆写成 `completed`，正在读旧状态句柄的客户端既可能读到半截 JSON，也可能在拿到终态通知时漏掉最后几行输出。jcode 通过原子替换状态快照与高水位进度保护，保证旧句柄仍可读完旧快照、新终态在尾部输出落齐后才对外发布。',
+  readMinutes: 3,
+  oneLiner: '让读者先打开状态文件，再等任务执行结束才读取。这个时序能区分替换快照和原地覆盖，也能检查最终输出是否完整。',
   keyFindings: [
     '`progress.rs`（L47-89）在更新后台任务状态时维持单调高水位：拒绝百分比倒退（`new_percent < existing_percent`），且当新阶段上报更粗粒度的无百分比检查点时保留已有的确定性高水位，同时把新阶段文案同步给 `Self::write_status_file(&status_path, &status)` 与全局 `Bus`。',
     '`background/tests.rs` 中 `adopted_task_output_exists_while_running_and_is_replaced_on_completion` 与 `adopted_task_completion_preserves_open_status_snapshot` 验证：接管任务完成时先落齐输出并通过原子替换更新状态文件，已打开旧状态文件句柄的读取方仍能读到完整旧快照，不会读到半写损坏文件。',
@@ -75,39 +74,33 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '为什么接管后台任务不能就地改写状态文件、也不能先发完成事件',
+      heading: '进度退回去和暂时没有新数字是两种情况',
       body: [
-        '在支持热重启/接管（adopt）后台命令的 Agent 运行时里，状态文件既是持久化记录，也是多客户端并发读取的窗口。如果任务完成时直接 `truncate + write` 覆写同一个状态文件，正在读旧句柄的观测者会读到半截 JSON；如果先发完成事件再刷最后一段 stdout，收到完成通知的上层 Agent 读到的就是缺尾的输出。',
-        '`crates/jcode-base/src/background/progress.rs`（L71-88）严格规定了“先落盘 `write_status_file`，再向 `Bus::global().publish(...)` 广播”的顺序，并在写入前守住进度单调性：百分比不能倒退，且更粗粒度的无百分比阶段消息不会抹掉已测得的 `percent`/`current`/`total` 高水位。',
+        '假设任务已经完成 70%，随后收到一条 60% 的进度。实现会忽略倒退的百分比。若收到“准备收尾”但没有新的百分比和有效总量，它会保留之前的可量化进度，同时允许阶段文字更新。',
+        '这段进度更新路径先等待 `write_status_file` 再通知进度总线。它描述的是进度广播顺序，不能单独用来证明结束通知和最后一次输出写入的次序。',
       ],
       evidence: ['jcode-bg-progress-hwm'],
     },
     {
-      heading: '单测验证：旧句柄快照完好、尾输出齐备、重载宽限期不误杀',
+      heading: '在打开文件和读取内容之间暂停读者',
       body: [
-        '`crates/jcode-base/src/background/tests.rs` 用两组测试锁定了接管任务的完成边界：`adopted_task_output_exists_while_running_and_is_replaced_on_completion` 与 `adopted_task_completion_preserves_open_status_snapshot` 在任务完成前预先打开旧状态文件句柄，等待接管作业结束，验证旧句柄读到的仍是完整旧快照、新读路径得到完整终态且最后一段输出已全部落盘。',
-        '`reload_grace_lets_short_tasks_finish_and_redelivers_completion` 进一步验证：热重载期间处于宽限窗口内自然结束的后台任务不会被当作孤儿强杀（`aborted == 0`），其完成事件会被可靠重投递。',
+        '测试故意让任务停在 Running。读者先打开状态文件并保存当时的内容，放行任务完成后才从旧句柄读取。若写者直接截断并覆盖旧文件，这个读者就可能看到别的版本。',
+        '用例对照旧句柄读到的原快照与完成后读取的输出文件。另一条测试让短任务在热重载宽限期内完成，检查它没有被中止且能再次交付完成消息。',
       ],
       evidence: ['test-jcode-adopted-snapshot', 'test-jcode-reload-grace'],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
-        content:
-          '本机未安装 Rust/Cargo 工具链，未运行 `cargo test`；结论基于固定提交 `a8334c70` 源码与单测静态核对，且原子文件替换不等于断电级 fsync 持久性保证。',
+        content: '本机未安装 Rust/Cargo 工具链，未运行 `cargo test`；结论基于固定提交 `a8334c70` 源码与单测静态核对，且原子文件替换不等于断电级 fsync 持久性保证。',
       },
     },
   ],
   verification: {
-    input:
-      '固定提交 `a8334c70` 的 `background/progress.rs` 与 `background/tests.rs`：打开旧状态句柄并等待接管任务完成，以及热重载宽限期完成测试。',
-    assertion:
-      '进度更新保持单调高水位且先写状态文件再发 Bus 事件；任务完成时原子替换状态文件，旧句柄可读原快照、新路径含终态与尾输出；宽限期内完成的任务不被误中止。',
-    result:
-      '本机未安装 Rust 工具链，未运行 `cargo test`；结论基于固定提交 `a8334c702c476afa87a197ad3a1a03ecd2b81f43` 源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部 3 条引用路径、行号与符号文本。',
-    limit:
-      '未运行本地 `cargo test`，未验证操作系统断电/内核崩溃级别的磁盘刷盘（fsync）保证或 Windows 文件占用锁下的替换行为。',
-    command:
-      '在 jcode 仓库安装 Rust 工具链后运行：cargo test -p jcode-base background::tests::adopted_task',
+    input: '固定提交 `a8334c70` 的 `background/progress.rs` 与 `background/tests.rs`：打开旧状态句柄并等待接管任务完成，以及热重载宽限期完成测试。',
+    assertion: '进度广播发生在等待状态写入之后，旧文件句柄保留原快照，任务完成后输出文件含尾行。',
+    result: '本机未安装 Rust 工具链，未运行 `cargo test`；结论基于固定提交 `a8334c702c476afa87a197ad3a1a03ecd2b81f43` 源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部 3 条引用路径、行号与符号文本。',
+    limit: '未运行本地 `cargo test`，未验证操作系统断电/内核崩溃级别的磁盘刷盘（fsync）保证或 Windows 文件占用锁下的替换行为。',
+    command: '在 jcode 仓库安装 Rust 工具链后运行：cargo test -p jcode-base background::tests::adopted_task',
   },
   invariants: [
     '后台任务状态文件更新必须采用原子替换，且先完成输出与状态落盘再发布全局 Bus 完成/进度事件。',
@@ -133,6 +126,12 @@ Bus::global().publish(BusEvent::BackgroundTaskProgress(...));`,
       ref: 'a8334c7',
       url: 'https://github.com/1jehuang/jcode/commit/a8334c702c476afa87a197ad3a1a03ecd2b81f43',
       change: '确立重启接管后台任务的完成发布顺序、原子状态快照替换与进度单调高水位保护。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 a8334c70',
+      url: 'https://github.com/1jehuang/jcode/commit/a8334c702c476afa87a197ad3a1a03ecd2b81f43',
+      change: '把进度发布顺序与任务完成时的输出断言分开，避免从完成后读取推断完整时序。',
     },
   ],
   engineeringChecklist: [

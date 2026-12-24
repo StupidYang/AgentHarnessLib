@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261218,
   title: 'OpenSandbox 的 resume lifetime 和 readiness timeout 是同一种计时吗？',
-  subtitle: '拆解 Python SDK（`manager.py`）与 Go SDK（`sandbox.go`）：区分恢复后的沙箱存活寿命与客户端等待就绪超时，校验正整数秒边界。',
+  subtitle: '将 120 秒实例寿命与连接等待预算分开',
   difficulty: '入门',
-  readMinutes: 6,
-  oneLiner:
-    '恢复（resume）一个暂停中的沙箱时，有两个名字都带 `timeout` 的参数极易混淆：一个是传给服务端的**恢复后存活寿命（resume lifetime）**，决定沙箱恢复后多久自动过期；另一个是客户端本地的**就绪等待超时（readiness timeout）**，决定 SDK 最多等多久才放弃连接。OpenSandbox 在 Python 与 Go SDK 中将两者清晰拆开并严格校验。',
+  readMinutes: 2,
+  oneLiner: '恢复请求设置的是远端沙箱还能存活多久。随后连接实例时使用的是另一组就绪选项，本地超时不能证明实例已过期。',
   keyFindings: [
     'Python SDK `manager.py`（`5c8a526a` L275-296）的 `resume_sandbox(sandbox_id, *, timeout: timedelta | None = None)` 明确注释 `timeout` 为“恢复后的沙箱存活寿命（以正整秒发送）”；`test_resume_request.py`（L31-105）对照了未传（省略请求体字段）、自定义正整数秒与非法值（0/负数/非整秒拒绝）的请求序列化边界。',
     'Go SDK `sandbox.go`（`b07d1aba` L482-505）进一步将两者拆成 `ResumeSandbox(..., opts ...ReadyOptions)` 与 `ResumeSandboxWithTimeout(..., timeoutSeconds int, opts ...ReadyOptions)`：`timeoutSeconds` 是远端恢复后的存活时长，而 `ReadyOptions` 才是客户端等待 Running/execd/健康检查的就绪超时选项。',
@@ -74,16 +73,22 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '把“沙箱还能活多久”和“客户端最多等多久”在 API 签名里拆清',
+      heading: '设置两分钟寿命，客户端也会等待两分钟吗？',
       body: [
-        '在云沙箱 SDK 中，如果只暴露一个模糊的 `timeout` 参数，调用方很容易把“等待恢复就绪的 30 秒超时”错传成“沙箱恢复后只活 30 秒就销毁”。Python SDK（`5c8a526a`）在 `manager.py` 与 `test_resume_request.py` 中明确校验 `resume` 携带的可选正整秒存活寿命（未传则省略字段、非法值在发请求前拒绝）；Go SDK（`b07d1aba`）则通过 `ResumeSandboxWithTimeout(..., timeoutSeconds, opts ...ReadyOptions)` 从函数签名上将远端存活寿命与客户端就绪等待超时彻底分开。',
+        '在 Python 适配器测试里，调用者传入两分钟的 timedelta，检查同步和异步请求体中的 timeout 都是 120。这个数字描述恢复后沙箱的寿命。未指定时，适配器走不传这个参数的分支。',
+        '另一个 Go 提交把 `timeoutSeconds` 交给生命周期客户端，随后才调用 `ConnectSandbox`，把就绪选项传进去。设置远端寿命并不会自动调整本地等待时间。',
+        '复现时可给远端较长的寿命，给连接设很短的等待时间。连接超时后应先查询实例状态，再决定是否重新操作，不能由本地超时推断实例已过期。',
       ],
-      evidence: ['opensandbox-py-resume-lifetime', 'test-opensandbox-py-resume', 'opensandbox-go-resume-options', 'test-opensandbox-go-resume'],
+      evidence: [
+        'opensandbox-py-resume-lifetime',
+        'test-opensandbox-py-resume',
+        'opensandbox-go-resume-options',
+        'test-opensandbox-go-resume',
+      ],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
-        content:
-          '本轮未运行 Python pytest 或 Go `go test`；结论基于固定提交 `5c8a526a`（Python）与 `b07d1aba`（Go）源码与单测静态核对，不代表对线上集群精确 TTL 回收时刻的实测。',
+        content: '本轮未运行 Python pytest 或 Go `go test`；结论基于固定提交 `5c8a526a`（Python）与 `b07d1aba`（Go）源码与单测静态核对，不代表对线上集群精确 TTL 回收时刻的实测。',
       },
     },
   ],
@@ -120,6 +125,12 @@ sb, err := ResumeSandboxWithTimeout(ctx, cfg, sandboxID, 600, ReadyOptions{
       ref: '5c8a526 / b07d1ab',
       url: 'https://github.com/opensandbox-group/OpenSandbox/commit/5c8a526ae1f20cd66e38462187727ef046f4e3d1',
       change: '梳理 OpenSandbox Python 与 Go SDK 中 resume lifetime 校验序列化及与 readiness timeout 的边界区分。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 5c8a526a',
+      url: 'https://github.com/opensandbox-group/OpenSandbox/commit/5c8a526ae1f20cd66e38462187727ef046f4e3d1',
+      change: '恢复寿命与连接等待分别传递，补上两分钟转换成 120 秒的实际断言。',
     },
   ],
   engineeringChecklist: [

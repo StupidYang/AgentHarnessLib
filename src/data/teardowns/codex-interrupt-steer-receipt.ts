@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261218,
   title: 'Codex TUI 按 Esc 后才收到最后一条 steer 回执，还该怎么显示中断？',
-  subtitle: '拆解 `chatwidget/input_restore.rs` 的 `on_interrupted_server_turn`：分离属于被中断回合与仍待处理的 steer，避免把迟到回执误当回合成功完成。',
+  subtitle: '把尚未确认的输入和其他回合的插话暂时移开',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '用户在回合进行中发了一条中途插话（steer），紧接着按了 Esc 触发中断；服务端把 steer 回执夹在 Esc 和中断事件之间发回来。如果 TUI 把收到最后一条 steer 回执当成“这一轮正常完成了”，或者在恢复输入框时把其他已受理的 steer 一起清空，用户就会看到错乱的状态。Codex 按 `turn_id` 拆分待处理 steer，仍以中断事件收口并准确恢复提示。',
+  readMinutes: 2,
+  oneLiner: '用户连续提交相同文字后按下 Esc。迟到的回执要认准那次提交，当前回合的中断处理也要保留其他回合的待办。',
   keyFindings: [
     '`input_restore.rs`（L424-468）的 `on_interrupted_server_turn()` 处理用户按 Esc 导致的服务端回合中断：先将 `queue.pending_steers` 拆分为保留给其他已受理回合的 `held` 与属于当前被中断回合的 `interrupted`，再交给 `on_interrupted_turn_with_id()` 展示中断通知并恢复输入草稿。',
     '`tests/review_mode.rs`（L403-490）的 `restore_thread_input_state_restores_pending_steers_without_downgrading_them` 与 `identical_steer_receipts_only_acknowledge_the_matching_submission` 验证：迟到的 steer 回执只确认对应的那次提交、不会把同一轮误判为成功完成，也不降级其他尚未受理的 pending steer。',
@@ -68,17 +67,17 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '按 `turn_id` 拆分待恢复的 steer，不让迟到回执冲掉中断提示',
+      heading: '中断时先把哪些输入拿开？',
       body: [
-        '异步全双工 TUI 中，按下 Esc 发送中断与服务端发回上一条 `steer` 回执经常在网络上交错。`input_restore.rs` 的 `on_interrupted_server_turn()` 在处理中断事件时，按归属把 `queue.pending_steers` 拆成留在队列里的 `held` 和属于本次被中断回合的 `interrupted`，既不会把其他未受影响的 steer 误清空或降级，也不会因为夹在中间的 steer 回执而吞掉本次回合的中断提示。',
-        '`review_mode.rs` 的单测验证了同文本 steer 回执只确认对应的那次提交，且恢复 `pending_steers` 时不降级其状态（静态核验，未运行 cargo test）。',
+        '假设用户连续提交两次相同的补充说明，第二次还没确认，第一轮却收到了中断事件。按文本删除会把两次提交混在一起。',
+        '`on_interrupted_server_turn` 暂时拿走仍需确认的输入，以及已经归属其他回合的输入。剩下的才交给当前回合的中断恢复逻辑，处理完成后再把暂存项放回。',
+        '对照测试时要检查每次提交的确认状态及队列顺序。即使最后显示的文字完全相同，回执也可能认错了提交。',
       ],
       evidence: ['codex-tui-interrupted-steer', 'test-codex-tui-steer-receipt'],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
-        content:
-          '本机未安装 Rust 工具链，未运行 `cargo test -p codex-tui`；结论基于固定提交 `137fc988` 源码与单测静态核对。',
+        content: '本机未安装 Rust 工具链，未运行 `cargo test -p codex-tui`；结论基于固定提交 `137fc988` 源码与单测静态核对。',
       },
     },
   ],
@@ -116,6 +115,12 @@ self.on_interrupted_turn_with_id(reason, Some(turn_id), has_outstanding_input);`
       ref: '137fc98',
       url: 'https://github.com/openai/codex/commit/137fc98886838bc1d9dfb9567a3c883e6fbc024a',
       change: '在 `chatwidget/input_restore.rs` 中规范 Esc 中断与迟到 steer 回执交错时的通知展示与输入恢复边界。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 137fc988',
+      url: 'https://github.com/openai/codex/commit/137fc98886838bc1d9dfb9567a3c883e6fbc024a',
+      change: '补清 needs_confirmation 与其他回合输入都会被暂存，不能仅按 turn_id 推断。',
     },
   ],
   engineeringChecklist: [

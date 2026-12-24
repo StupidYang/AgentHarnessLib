@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261218,
   title: 'Google ADK 同一模型响应给两次工具调用同一个 ID，结果怎么归位？',
-  subtitle: '拆解 `_functions.py` 与 `_rehydration_utils.py`：同响应内检测并重分配重复工具调用 ID，防止结果映射错位与工作流恢复串台。',
+  subtitle: '区分响应入口补号与恢复时的身份冲突',
   difficulty: '进阶',
-  readMinutes: 7,
-  oneLiner:
-    '部分模型或路由会在同一条 `model_response_event` 里给两个并发 `function_call` 生成完全相同的 `id`。如果运行时直接拿 `call_id` 当字典键存结果或做工作流中断恢复（rehydration），第二个调用就会覆盖第一个的结果，甚至把两个等待节点串成同一个中断 ID。Google ADK 在入口去重重签 ID 并在插件/恢复层双重拦截冲突。',
+  readMinutes: 2,
+  oneLiner: '同一响应出现两个相同的工具调用 ID 时还有机会重新分配。已有两个等待节点共用回复标识时，随意补号却可能把回复送错。',
   keyFindings: [
     '`populate_client_function_call_id()`（`flows/llm_flows/tools/_functions.py` L67-80）在同一响应事件内维护 `seen_ids: set[str]`：凡是缺少 `id` 或 `function_call.id in seen_ids` 的重复调用都会被重新生成唯一客户端调用 ID，防止同响应内两次调用撞键。',
     '完整性插件单测 `test_duplicate_call_id_in_one_event_is_rejected` 与 `test_e2e_duplicated_trailing_call_does_not_run`（`test_tool_call_integrity_plugin.py` L449, L1430）验证了重复 ID 在同一事件里被拦截拒绝，且重复尾调用不会误执行。',
@@ -81,17 +80,21 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '为什么绝不能假设模型返回的 `function_call.id` 天然唯一',
+      heading: '两个工具调用都叫 x，哪个结果该恢复？',
       body: [
-        '在并发工具调用与多分支工作流里，`function_call.id` 既用来把工具结果（`function_response`）归位到对应调用，也用来在暂停/恢复时匹配挂起的中断。如果模型在一条响应里把同一个 ID 发了两次，不加校验的运行时就会把两条结果写到同一个槽位里。',
-        '`_functions.py` 的 `populate_client_function_call_id()` 在同一事件内用 `seen_ids` 捕获空 ID 或重复 ID 并生成唯一客户端 ID；完整性插件单测验证拒绝同事件重复 ID 且不执行重复尾调用；`_rehydration_utils.py` 则在恢复扫描期拒绝两个等待节点共享同一个中断 ID，彻底消除恢复错配。',
+        '假设同一条模型输出包含两个调用，ID 都为 x。按 ID 建表时，第二次写入会覆盖第一次。`populate_client_function_call_id` 每次处理一个事件时新建集合，第一次遇到 x 就保留，重复或缺失的 ID 则重新分配。',
+        '这个集合在函数返回后不会继续跟踪其他事件。到了插件和恢复路径，如果两个等待节点已经持有同一个中断标识，重新编造标识也无法知道用户原本回答的是谁。这里需要拒绝歧义，保留调用与回复的对应关系。',
       ],
-      evidence: ['adk-populate-unique-call-id', 'test-adk-tool-call-integrity', 'adk-rehydration-call-ids', 'test-adk-rehydration-shared-id'],
+      evidence: [
+        'adk-populate-unique-call-id',
+        'test-adk-tool-call-integrity',
+        'adk-rehydration-call-ids',
+        'test-adk-rehydration-shared-id',
+      ],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
-        content:
-          '本轮未在本地安装 `google-adk` 依赖运行 pytest；结论基于固定提交 `b1f08e60` 源码与单测静态核对。',
+        content: '本轮未在本地安装 `google-adk` 依赖运行 pytest；结论基于固定提交 `b1f08e60` 源码与单测静态核对。',
       },
     },
   ],
@@ -129,6 +132,12 @@ for fc in model_response_event.get_function_calls():
       ref: 'b1f08e6',
       url: 'https://github.com/google/adk-python/commit/b1f08e605159853dd7604370c3da81b95237bee3',
       change: '在 `_functions.py`、工具调用完整性插件与 `_rehydration_utils.py` 中统一守住工具调用与中断 ID 的唯一性边界。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 b1f08e60',
+      url: 'https://github.com/google/adk-python/commit/b1f08e605159853dd7604370c3da81b95237bee3',
+      change: '入口补 ID 的集合只覆盖单个响应事件，补充同事件与恢复时的不同处理。',
     },
   ],
   engineeringChecklist: [

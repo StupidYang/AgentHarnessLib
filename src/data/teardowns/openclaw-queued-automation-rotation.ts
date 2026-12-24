@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261218,
   title: 'OpenClaw 对话压缩换了会话，已排队的自动化任务由谁来接？',
-  subtitle: '拆解 `reply-turn-rotation.ts` 与 `session-event-automation-result.test.ts`：压缩切换会话后阻止旧 owner 抢跑，将已排队自动化平稳移交 successor。',
+  subtitle: '比较经过确认的会话轮转和直接替换记录',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '对话在压缩时发生会话轮转（rotation），原会话换成了新的 successor 会话，但队列里还有之前排好的自动化任务等着执行。如果旧 owner 抢先在废弃会话上把任务跑了，结果就会落进没人看的旧会话里。OpenClaw 用 `createReplyTurnRotationEvidence` 协调轮转切换，确保旧 owner 不先跑、成功任务准确移交给 successor。',
+  readMinutes: 2,
+  oneLiner: '两个场景都能读到新的会话 ID，但只有经过确认的交接才允许排队的自动化继续执行。',
   keyFindings: [
     '`src/auto-reply/reply/reply-turn-rotation.ts`（L16-60）构建轮转证据 `createReplyTurnRotationEvidence()`，记录会话压缩切换前后的归属与轮转状态，供调度器判断是否应该暂停旧 owner 并将排队中的自动化输入移交给 successor 会话。',
     '`session-event-automation-result.test.ts`（L295, L1266-1310）验证了在推进压缩切换后再放行排队任务、以及未派发重启输入在工作区节点重连窗口内重试与超窗停止的边界：旧 owner 不抢跑，成功任务移交 successor 执行。',
@@ -31,9 +30,9 @@ const teardown: SourceTeardown = {
     {
       id: 'test-openclaw-automation-rotation',
       path: 'src/auto-reply/reply/session-event-automation-result.test.ts',
-      symbol: 'keeps a stopped event input in preparation through committed staging',
-      lines: [295, 340],
-      role: '验证压缩切换与排队事件准备/暂存提交的交接语义，旧 owner 不先跑、有效任务移交 successor。',
+      symbol: 'admits a queued automation only after an owned rotation',
+      lines: [355, 493],
+      role: '对照替换记录、单次和多次轮转',
     },
   ],
   diagramTitle: 'OpenClaw 压缩轮转会话：排队自动化从旧 owner 平稳移交 successor',
@@ -66,17 +65,17 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '为什么会话轮转期间必须先锁住旧 owner，再把排队任务交给 successor',
+      heading: '新会话 ID 出现了，就能接走旧任务吗？',
       body: [
-        '当长会话通过压缩切换到新会话 ID（rotation）时，已经排在队列里的自动化事件如果没有轮转感知，就会在旧会话关闭前被旧 owner 抢先消费，导致自动化结果沉没在已废弃的历史会话里。',
-        '`reply-turn-rotation.ts` 通过 `createReplyTurnRotationEvidence()` 把轮转切换点变成可核验的归属边界；`session-event-automation-result.test.ts` 验证了在压缩轮转提交前旧 owner 不会抢跑，轮转完成后排队自动化准确移交给 successor 执行（同时对未派发的重启输入给出有界重连重试窗口）。',
+        '自动化已经排队，当前回合又触发压缩。测试在交接前先检查模型没有被调用，然后选择两种方式改变会话。第一种直接替换会话记录，第二种通过压缩流程登记后继会话。',
+        '前者虽然也能看到新 ID，但 `executionStarted` 为假，模型没有被调用。合法交接后才在后继会话执行。连续两次交接时，还要核对早先排队的输入和后来输入分别交给了谁。',
+        '`createReplyTurnRotationEvidence` 按数据库身份记录等待过的轮转来源，并检查控制器与操作是否仍然有效。只比较最新会话名会漏掉这些归属信息。',
       ],
       evidence: ['openclaw-turn-rotation-evidence', 'test-openclaw-automation-rotation'],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
-        content:
-          '本轮未在本地运行 OpenClaw 测试套件；结论基于固定提交 `c40d6968` 源码与单测静态核对，不承诺跨进程硬宕机后的 exactly-once。',
+        content: '本轮未在本地运行 OpenClaw 测试套件；结论基于固定提交 `c40d6968` 源码与单测静态核对，不承诺跨进程硬宕机后的 exactly-once。',
       },
     },
   ],
@@ -113,6 +112,12 @@ if (rotation.rotated) {
       ref: 'c40d696',
       url: 'https://github.com/openclaw/openclaw/commit/c40d69681b2b4db941359b629ef342e7f642b77e',
       change: '在 `reply-turn-rotation.ts` 中确立对话压缩轮转会话时已排队自动化任务的 successor 移交契约。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 c40d6968',
+      url: 'https://github.com/openclaw/openclaw/commit/c40d69681b2b4db941359b629ef342e7f642b77e',
+      change: '原引用没覆盖自动化轮转用例，补上普通替换与合法轮转的反例。',
     },
   ],
   engineeringChecklist: [

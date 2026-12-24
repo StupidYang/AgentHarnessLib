@@ -12,7 +12,7 @@ const teardown: SourceTeardown = {
   title: 'DeepAgents Talon 工具目录变化时，如何保留稳定入口又不丢工具审批？',
   subtitle: '拆解 `DeferredMCPMiddleware`：把面向模型的稳定调度入口与实时 MCP 工具目录分离，同时守住目标工具的审批谓词。',
   difficulty: '进阶',
-  readMinutes: 7,
+  readMinutes: 3,
   oneLiner:
     'MCP 服务器经常动态增删或重载工具。如果把几十上百个动态工具直接铺平塞进每次请求的 `tools` 定义，目录一变提示词前缀就抖动；但如果粗暴套一层通用代理工具，原本按工具名配置的人工审批又可能失效。DeepAgents Talon 用 `DeferredMCPMiddleware` 将“稳定入口声明”“当前可见目录”和“目标工具审批”分成三层。',
   keyFindings: [
@@ -25,8 +25,8 @@ const teardown: SourceTeardown = {
       id: 'talon-guard-approval',
       path: 'libs/talon/deepagents_talon/mcp_middleware.py',
       symbol: 'guard_approval',
-      lines: [209, 225],
-      role: '保留被延迟隐藏的目标 MCP 工具原有审批谓词，仅对经稳定入口合法路由的调用触发目标审批。',
+      lines: [196, 225],
+      role: '识别未路由的调用并保留审批条件',
     },
     {
       id: 'talon-bind-request',
@@ -55,6 +55,20 @@ const teardown: SourceTeardown = {
       symbol: 'test_deferred_mcp_middleware_respects_eager_limit',
       lines: [664, 685],
       role: '验证 `DEEPAGENTS_TALON_MCP_EAGER_TOOL_LIMIT` 阈值控制何时启用延迟路由中间件，并拒绝非法环境变量值。',
+    },
+    {
+      id: 'route-reject',
+      path: 'libs/talon/deepagents_talon/mcp_middleware.py',
+      symbol: 'awrap_tool_call',
+      lines: [251, 267],
+      role: '拒绝未路由的调用',
+    },
+    {
+      id: 'visible',
+      path: 'libs/talon/tests/unit_tests/test_mcp_adapter.py',
+      symbol: 'test_dispatch_only_exposes_visible_mcp_tools',
+      lines: [388, 443],
+      role: '对照有无读取权限的工具列表',
     },
   ],
   diagramTitle: 'DeepAgents Talon：稳定入口声明、实时可见目录与目标审批三层解耦',
@@ -91,25 +105,24 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '为什么动态 MCP 目录需要把“入口声明”与“当前目录”拆开',
+      heading: '模型每次都能看到同一组发现入口吗？',
       body: [
-        '与 `deepagents-missing-mcp-tools` 处理历史已撤工具的占位兼容不同，Talon 面向的是工具数量超过 `DEEPAGENTS_TALON_MCP_EAGER_TOOL_LIMIT` 且可能频繁重载的场景。`DeferredMCPMiddleware.bind_request()` 会把当前轮次可见的 MCP 工具名记录进上下文变量 `DEFERRED_MCP_TURN`，然后把这些动态工具从发往模型的 `request.tools` 中过滤掉，模型始终只看到一组固定的发现与调用入口（`list` / `describe` / `call`）。',
-        '同时，`_restore_dispatch_history()` 会在模型调用前还原调度记录，确保即使会话经历压缩或长历史回放，后续轮次依然能识别哪些工具调用是通过稳定入口分发出去的。',
+        '假设远端有 `remote_lookup` 和 `remote_write`，本轮只允许查询。测试确认写工具没有直接出现在模型定义里，通过描述入口去查也只返回 unavailable。没有授予读取权限时，测试连发现入口也不期望看到。',
+        '`bind_request` 记录这一轮可见的名称，并把动态工具从请求中抽离。恢复历史时，`_restore_dispatch_history` 负责把经由调度入口的调用和结果对应起来。稳定入口减少了目录变化带来的声明变化，但并不保证所有轮次的工具列表相同。',
       ],
-      evidence: ['talon-bind-request', 'talon-restore-history', 'test-talon-eager-limit'],
+      evidence: ['talon-bind-request', 'talon-restore-history', 'test-talon-eager-limit', 'visible'],
     },
     {
-      heading: '套了一层稳定入口后，为什么目标工具的人工审批不会失效',
+      heading: '转发后，目标工具自己的审批条件还在吗？',
       body: [
-        '用统一入口转发工具调用的最大安全隐患是“绕过审批”：如果审批策略只绑在原工具名上，或者所有调用都变成对通用 `call` 工具的审批，用户既看不到真实意图，策略粒度也会退化。',
-        '`guard_approval()` 专门解决这一断层：它把目标工具原有的 `InterruptOnConfig` 包成新的 `required(request)` 谓词——先检查 `not self._is_unrouted(request.tool_call["name"], request)`（必须是经稳定入口合法路由且位于当前可见集合内的调用），再调用目标工具自己的 `when(request)`。如果模型绕过入口直接猜测调用某个隐藏工具，`_is_unrouted()` 会拦截并由 `awrap_tool_call()` 直接返回错误消息，既不会误弹审批窗，也不会绕过权限执行。`test_reload_keeps_inflight_tools_callable` 还验证了目录重载时在途调用不会被破坏。',
+        '`guard_approval` 先判断请求是否按预期路由，再使用目标工具原有的审批条件。猜出隐藏名称直接调用，并不会因此获得合法调用身份，包装层可以返回错误工具消息。',
+        '目录重载是另一类问题。上游让一个工具调用先开始，再刷新目录，最后检查原来的调用和更新后的工具都正常返回。这个用例检查的是在途引用，不代表已经测得缓存收益。',
       ],
-      evidence: ['talon-guard-approval', 'test-talon-reload'],
+      evidence: ['talon-guard-approval', 'test-talon-reload', 'route-reject'],
       callout: {
         type: 'warning',
         title: '静态核对与边界说明',
-        content:
-          '本轮未在本地安装 `deepagents_talon` 依赖运行 pytest，也未在线上模型上实测提示词缓存命中率或费用变化；结论基于固定提交 `aff24311` 源码与单测静态核对。',
+        content: '本轮未在本地安装 `deepagents_talon` 依赖运行 pytest，也未在线上模型上实测提示词缓存命中率或费用变化；结论基于固定提交 `aff24311` 源码与单测静态核对。',
       },
     },
   ],
@@ -151,6 +164,12 @@ const teardown: SourceTeardown = {
       ref: 'aff2431',
       url: 'https://github.com/langchain-ai/deepagents/commit/aff24311fe2eaa076bccbc452f3cc6506fb85010',
       change: '在 Talon 中通过 `DeferredMCPMiddleware` 分离稳定入口声明与动态 MCP 目录，并保留目标工具审批谓词与重载在途兼容性。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 aff24311',
+      url: 'https://github.com/langchain-ai/deepagents/commit/aff24311fe2eaa076bccbc452f3cc6506fb85010',
+      change: '稳定入口也受可见性控制，补入未授权读、隐藏写工具和路由拒绝实现。',
     },
   ],
   engineeringChecklist: [

@@ -12,7 +12,7 @@ const teardown: SourceTeardown = {
   title: 'OpenAI Agents SDK 流式输入写入没有确定回执，还能直接恢复吗？',
   subtitle: '拆解 `run_loop.py`（`b939078e`）与恢复路径测试：初始流式输入写入失败或中途取消导致结果未明时，拒绝直接恢复，不把未明状态假判为成功或失败。',
   difficulty: '专家',
-  readMinutes: 6,
+  readMinutes: 3,
   oneLiner:
     '流式运行启动时，如果把初始用户输入追加进会话存储的写操作中途失败或被取消、没有拿到确定回执，后续恢复（resume）跳过初始输入就会丢消息，重插又可能写重。OpenAI Agents SDK 在 `run_loop.py` 中对结果未明的初始写入直接阻断恢复，严禁盲猜远端写入结果。',
   keyFindings: [
@@ -24,9 +24,9 @@ const teardown: SourceTeardown = {
     {
       id: 'oa-streamed-input-uncertain',
       path: 'src/agents/run_internal/run_loop.py',
-      symbol: '_original_input_for_persistence',
-      lines: [991, 1015],
-      role: '流式运行持久化初始输入前后的状态守卫：在追加未返回确定结果时阻断后续恢复，避免跳过或双写初始输入。',
+      symbol: '_terminal_unrecoverable',
+      lines: [975, 1013],
+      role: '正常回执到达前阻断恢复',
     },
     {
       id: 'test-oa-streamed-input-uncertain',
@@ -38,10 +38,11 @@ const teardown: SourceTeardown = {
   ],
   sections: [
     {
-      heading: '三态而非二态：把“写入结果未明”单独拦在恢复门外',
+      heading: '同一个异常，数据库里可能有几条消息？',
       body: [
-        '因为 `resume` 默认假设初始用户输入已经落盘而直接跳过它，流式启动阶段“往会话里追加初始输入”这个动作一旦抛异常或遭遇 `CancelledError`，系统就陷入了经典的“不确定写（uncertain write）”：远端可能已经写进去了，也可能没写进去。',
-        'OpenAI Agents SDK 在 `run_loop.py`（L991-1015）中不做乐观猜测：凡是初始流式输入写入没有拿到确定回执（失败或中途取消），一律把该次运行标为不可恢复（`test_run_impl_resume_paths.py` L955-1035 静态核验），既不假判成功导致恢复丢输入，也不假判失败导致盲目重写；同时也不推断远端最终写入状态。',
+        '上游让会话保存 `hello` 时在两个位置抛错。写之前失败，存储为空；写之后失败，存储里已经有一条用户消息。两次调用都抛出相同类型的异常。',
+        '恢复流程会跳过初始输入，因此直接继续可能漏掉消息，重新追加又可能写两遍。`_persist_stream_input_if_needed` 在等待保存前把状态标为不可恢复，只有保存正常返回后才清除标记并记录已写入。',
+        '测试还把状态序列化再读回，分别尝试流式与非流式恢复。两条路径都要求拒绝继续，模型调用次数仍为零。',
       ],
       evidence: ['oa-streamed-input-uncertain', 'test-oa-streamed-input-uncertain'],
     },
@@ -64,6 +65,12 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/openai/openai-agents-python/commit/b939078e317553e9a316ce3c1151a53efb17eadb',
       change: '【T-218 首次建立】拆解 OpenAI Agents SDK 流式初始输入不确定写入时的恢复阻断机制（静态核验）。',
     },
+    {
+      date: '2026.12.24',
+      ref: '审校 b939078e',
+      url: 'https://github.com/openai/openai-agents-python/commit/b939078e317553e9a316ce3c1151a53efb17eadb',
+      change: '补入写入前失败和提交后失败两组数据库内容不同的用例。',
+    },
   ],
   engineeringChecklist: [
     '对“恢复时会跳过的前置写入”，用三态（已确认 / 明确未写 / 结果未明）建模，遇到结果未明直接拒绝自动恢复。',
@@ -71,6 +78,22 @@ const teardown: SourceTeardown = {
   ],
   relatedLessonIds: ['agent-loop-protocol', 'memory-and-long-running'],
   relatedArticleIds: ['openai-codex-platform'],
+  diagramTitle: '同一个保存异常，存储里可能有两种结果',
+  diagramCaption: '两种状态恢复时都不应向模型发出新请求。',
+  diagramSvg: `<svg viewBox="0 0 820 160" width="820" height="160" role="img" aria-label="同一个保存异常，存储里可能有两种结果">
+<rect x="1" y="1" width="818" height="158" rx="12" fill="var(--bg-elevated)" stroke="var(--border)" />
+<text x="26" y="31" font-size="15" font-weight="650" fill="var(--text-secondary)">故障位置</text>
+<text x="299" y="31" font-size="15" font-weight="650" fill="var(--text-secondary)">会话存储</text>
+<text x="551" y="31" font-size="15" font-weight="650" fill="var(--text-secondary)">恢复尝试</text>
+<path d="M16 48H804" stroke="var(--border)" />
+<text x="26" y="79" font-size="15" font-weight="500" fill="var(--text)">写入之前</text>
+<text x="299" y="79" font-size="15" font-weight="500" fill="var(--text)">空列表</text>
+<text x="551" y="79" font-size="15" font-weight="650" fill="var(--accent)">拒绝，模型调用 0 次</text>
+<path d="M16 96H804" stroke="var(--border)" />
+<text x="26" y="127" font-size="15" font-weight="500" fill="var(--text)">写入之后、返回之前</text>
+<text x="299" y="127" font-size="15" font-weight="500" fill="var(--text)">已有 hello</text>
+<text x="551" y="127" font-size="15" font-weight="650" fill="var(--accent)">拒绝，模型调用 0 次</text>
+</svg>`,
 };
 
 export default teardown;

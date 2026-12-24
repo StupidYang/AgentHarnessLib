@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261216,
   title: 'jcode TypeScript SDK 发送请求写入失败，先注册的等待器和事件流谁来收？',
-  subtitle: '拆解 `client.ts` 的先注册后发送清理路径：`notify()` 抛错时立即 `accepted?.cancel()`，释放监听器与超时定时器。',
+  subtitle: '同步写入失败时，先前挂好的等待由谁取消？',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '异步客户端为了防止竞态丢回执，通常会先注册事件等待器（`waitForEvent("message_accepted")`）和超时定时器，再往 socket 写入请求。但如果 `notify()` 同步抛出 `EPIPE`，而 `catch` 分支没有取消刚刚注册的等待器，事件监听器与 `setTimeout` 就会一路泄漏。jcode SDK 在 `try/catch` 中显式调用 `accepted?.cancel()`，确保失败路径零残留。',
+  readMinutes: 4,
+  oneLiner: '先监听确认可以避免遗漏快速回应。写入抛出 EPIPE 时，需要同时撤掉监听器和已经启动的定时器。',
   keyFindings: [
     '`sendMessage()`（`sdk/typescript/src/client.ts` L624-638）在写入前先通过 `waitForEvent(...)` 注册 `message_accepted` 等待器及超时定时器；一旦 `this.notify(...)` 抛错，`catch` 分支立刻执行 `accepted?.cancel()` 再重抛原错误，避免孤儿等待器与悬空定时器。',
     '正常路径下，收到 `message_accepted`（或 `turn_done`）后等待器自动解绑，`listenerCounts(client)` 回到调用前基线。',
@@ -70,10 +69,11 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '为什么“先挂监听再发包”在同步写失败时最容易漏资源',
+      heading: '为什么要先监听，再尝试发送？',
       body: [
-        '在基于本地 Socket / IPC 的双向流协议里，如果先 `write()` 再监听 `message_accepted`，极快响应的回执可能在监听注册前就溜过去。因此 `jcode` 的 `sendMessage()`（`sdk/typescript/src/client.ts` L624-638）必须先调用 `this.waitForEvent(...)` 挂上事件监听器和超时定时器，再去执行 `this.notify(...)`。',
-        '隐患紧跟在后面：如果 `this.notify(...)` 在写 socket 时直接抛出 `EPIPE`，代码跳过 `await accepted?.promise` 直接退出函数——先前注册的监听器就会永远挂在 `EventEmitter` 上，10 秒超时定时器也会继续占着事件循环句柄。`sendMessage()` 在 `try/catch` 中显式执行 `accepted?.cancel()` 再重抛错误，彻底封住了这条泄漏路径。',
+        '服务端可能很快就确认接收，写完再监听会漏掉通知。SDK 先为当前会话注册 `message_accepted` 等待，再向连接写入请求。这样做又产生了另一种顺序问题，写操作可能同步抛出 EPIPE，此时函数还没有开始等待确认。',
+        '异常分支调用 `accepted?.cancel()` 再重新抛错。测试记录发送前的监听器数量，注入写失败，检查数量回到基线；还逐个核对创建的确认计时器是否已被清除。',
+        '正常确认也要回到同一基线。否则只测异常路径，成功发送几千次后仍可能积累多余的监听器。',
       ],
       evidence: ['jcode-send-message-cleanup'],
     },
@@ -87,8 +87,7 @@ const teardown: SourceTeardown = {
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
-        content:
-          '本轮未在本地执行 `jcode` SDK 的 Node 测试套件，也未做长时间内存轮廓（heap profile）或真实断网压测；结论基于固定提交 `2e2c5b67` 源码与单测静态核对。',
+        content: '本轮未在本地执行 `jcode` SDK 的 Node 测试套件，也未做长时间内存轮廓（heap profile）或真实断网压测；结论基于固定提交 `2e2c5b67` 源码与单测静态核对。',
       },
     },
   ],
@@ -131,6 +130,12 @@ await accepted?.promise;`,
       ref: '2e2c5b6',
       url: 'https://github.com/1jehuang/jcode/commit/2e2c5b677761ef446eb903e774539aa782c9ef16',
       change: '在 TypeScript SDK 的发送路径中对预注册的 `message_accepted` 等待器补齐写失败 `cancel()` 清理及对应单测。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 2e2c5b67',
+      url: 'https://github.com/1jehuang/jcode/commit/2e2c5b677761ef446eb903e774539aa782c9ef16',
+      change: '写入失败测试核对监听器归位和计时器清除，删除永久泄漏的推断。',
     },
   ],
   engineeringChecklist: [
