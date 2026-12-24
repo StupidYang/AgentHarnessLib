@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261220,
   title: 'OpenClaw 会话读取队列满了，子任务完成状态会不会丢掉？',
-  subtitle: '拆解 `session-lifecycle-state.ts` 与容量压力测试：读池被打满并超过等待时间时，终态写入如何在释放后恰好落盘一次，以及永不排空时的明确拒绝。',
+  subtitle: '让读取队列暂时满载，再让它一直无法排空',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '网关会话读池被打满并持续超过单次读等待窗口时，子任务的终态（`end`）状态既不能静默丢失，也不能因为盲目重试落盘两次；OpenClaw 在 `session-lifecycle-state.ts` 中分离准备与持久化阶段，读池最终释放后保证仅落一次终态，而读队列永不排空时返回原始拒绝错误。',
+  readMinutes: 2,
+  oneLiner: '一次读取被拒后，目标可能尚未写入终态。测试分别观察队列释放后的完成通知和持续拥堵时返回的原始错误。',
   keyFindings: [
     '`src/gateway/session-lifecycle-state.ts`（`af5889b8` L58-160）将子任务生命周期事件拆为 `prepareGatewaySessionLifecycleEvent` 与 `persistPreparedGatewaySessionLifecycleEvent`，使终态持久化在面对会话读队列背压时能受控等待并幂等提交。',
     '`session-lifecycle-state.capacity.test.ts`（L79-125）设置两组对照：① 读队列满载超过读等待阈值后最终释放，验证子任务终态准确且仅落盘一次；② 读队列始终不排空时，以原始拒绝错误退出而不假装成功。',
@@ -38,10 +37,10 @@ const teardown: SourceTeardown = {
   ],
   sections: [
     {
-      heading: '读池满载下的两条出口：释放后落一次，永不排空则诚实拒绝',
+      heading: '拒绝一次读取后，先别把子任务标成已完成',
       body: [
-        '高并发下大量前端或工具查询会瞬间占满网关的会话读取队列。如果子任务结束时的终态写回被普通读排队超时直接打回并丢弃，父会话就会永远卡在“子任务运行中”；如果无脑重试又可能重复写终态。',
-        'OpenClaw 在 `session-lifecycle-state.ts` 中通过准备与持久化分离处理背压：`session-lifecycle-state.capacity.test.ts` 验证了读池被压到边界并持续超过等待时间后，一旦释放就能把子任务终态准确落盘一次；而当读池永不排空时，调用方会收到原始拒绝错误（`af5889b8` 静态核验；本地写成功不等同外部通知送达）。',
+        '用例先把读取队列占满到 128 个待处理任务。第一次遭到拒绝时，目标会话还没有结束状态，完成回调也没有执行。队列释放后，测试才检查状态和一次完成通知。',
+        '另一组用例一直不释放队列。最终返回带有 `overloaded` 的原始拒绝错误。调用者可以据此安排后续处理，不能把本次返回当作终态已经持久化。',
       ],
       evidence: ['openclaw-lifecycle-persist', 'test-openclaw-lifecycle-capacity'],
     },
@@ -63,6 +62,12 @@ const teardown: SourceTeardown = {
       ref: 'af5889b',
       url: 'https://github.com/openclaw/openclaw/commit/af5889b83415c6279e04170626180e40bb1d4c54',
       change: '【T-153 首次建立】拆解 OpenClaw 读队列满载下子任务终态持久化与拒绝边界（静态核验）。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 af5889b8',
+      url: 'https://github.com/openclaw/openclaw/commit/af5889b83415c6279e04170626180e40bb1d4c54',
+      change: '补上读队列满载时的两个可区分结果。',
     },
   ],
   engineeringChecklist: [

@@ -22,7 +22,8 @@ const teardown: SourceTeardown = {
   ],
   sourceFiles: [
     {
-      id: 'cold', lines: [223, 235],
+      id: 'cold',
+      lines: [223, 235],
       path: 'cognee/tasks/code_graph/enola_serve.py',
       symbol: '_ensure_checkout_loaded',
       role: '首次加载、异常后的重建和并发首问共享等待。',
@@ -36,11 +37,14 @@ const teardown: SourceTeardown = {
     },
     {
       path: 'cognee/api/v1/enola/routers/get_enola_router.py',
-      symbol: 'EnolaCallPayloadDTO / EnolaRefreshPayloadDTO',
-      role: '对外暴露 `POST /api/v1/enola/call` 与 `/refresh`，路径不可用时以 HTTP 200 返回 `{available: false}`',
+      symbol: 'call_enola_tool',
+      role: '调用和刷新在 EnolaUnavailableError 时返回 available 为假',
+      id: 's29-52',
+      lines: [52, 94],
     },
     {
-      id: 'repeat', lines: [94, 119],
+      id: 'repeat',
+      lines: [94, 119],
       path: 'cognee/tests/unit/tasks/code_graph/test_enola_serve.py',
       symbol: 'test_second_checkout_gets_its_own_process_and_the_first_is_not_loaded_again',
       role: '第二个 checkout 使用自己的进程，返回原项目时可复用原进程。',
@@ -137,9 +141,10 @@ const teardown: SourceTeardown = {
   sections: [
     {
       heading: '切去仓库 B，再回到 A，需要重新等多久？',
-      evidence: ['cold', 'repeat'],
+      evidence: ['cold', 'repeat', 's29-52'],
       body: [
         'Cognee 按本地 checkout 路径管理独立的 enola serve 子进程。第一次查询明确等待加载任务。多个首问共享同一次建图，单个调用者取消等待不会取消共享任务。',
+        '调用和刷新接口在捕获 `EnolaUnavailableError` 后返回 `available: false` 并附原因。检查服务是否能回答当前仓库的问题时，要看这个字段，不能只检查 HTTP 状态。',
       ],
       bullets: [
         '先检查路径。进程用根目录限定检索范围，运行文件放在系统的 enola_serve 目录中。进程分开并不自动提供租户隔离。',
@@ -160,8 +165,7 @@ const teardown: SourceTeardown = {
       callout: {
         type: 'warning',
         title: '进程复用的代价',
-        content:
-          '等待首次加载和等待后台刷新有不同语义。正常停服会清理进程，但进程池没有空闲回收机制，服务被强制结束后也不能假设子进程都已退出。',
+        content: '等待首次加载和等待后台刷新有不同语义。正常停服会清理进程，但进程池没有空闲回收机制，服务被强制结束后也不能假设子进程都已退出。',
       },
     },
     {
@@ -202,15 +206,13 @@ const teardown: SourceTeardown = {
       date: '2026.12.14',
       ref: 'v1.6.13 (e05a87be)',
       url: 'https://github.com/topoteretes/cognee/releases/tag/v1.6.13',
-      change:
-        '首次建立 Cognee v1.6.13 分 checkout 代码图进程池源码拆解（T-25）：覆盖 `enola_serve.py` 进程隔离、`A → B → A` 复用、`1s` 防抖非阻塞刷新窗口（解释“刚加符号为何查不到”）、优雅停服清理以及非空闲回收/非多租户/崩溃孤儿进程等明确边界（基于源码与单测核验，未装 Enola 时测试跳过已明示）。',
+      change: '首次建立 Cognee v1.6.13 分 checkout 代码图进程池源码拆解（T-25）：覆盖 `enola_serve.py` 进程隔离、`A → B → A` 复用、`1s` 防抖非阻塞刷新窗口（解释“刚加符号为何查不到”）、优雅停服清理以及非空闲回收/非多租户/崩溃孤儿进程等明确边界（基于源码与单测核验，未装 Enola 时测试跳过已明示）。',
     },
     {
       date: '2026.12.15',
       ref: 'v1.6.13 / 7b4d0345 (纠偏)',
       url: 'https://github.com/topoteretes/cognee/blob/v1.6.13/cognee/tasks/code_graph/enola_serve.py#L223-L293',
-      change:
-        '【T-25-E1 纠偏】同步修正故事卡、正文与架构图：明确 `1s` 仅为防抖延迟、`refresh` 响应只代表“已请求”而不代表索引已追平（对照暖查、冷启、重建超 1s、失败留旧图与并发二次重建）；并区分 Enola REST（按 checkout）与 Cognee MCP `code_search`（按 dataset 的 `recall(search_type="CODE")`），MCP 命中不能替代验证 Enola checkout 新符号，未确认时直接核工作树。',
+      change: '【T-25-E1 纠偏】同步修正故事卡、正文与架构图：明确 `1s` 仅为防抖延迟、`refresh` 响应只代表“已请求”而不代表索引已追平（对照暖查、冷启、重建超 1s、失败留旧图与并发二次重建）；并区分 Enola REST（按 checkout）与 Cognee MCP `code_search`（按 dataset 的 `recall(search_type="CODE")`），MCP 命中不能替代验证 Enola checkout 新符号，未确认时直接核工作树。',
     },
     {
       date: '2026.12.15',
@@ -222,8 +224,13 @@ const teardown: SourceTeardown = {
       date: '2026.12.17',
       ref: 'v1.6.14 (4fb106d)',
       url: 'https://github.com/topoteretes/cognee/commit/4fb106d3954fd87fd437b7ca52db7a9d6bb98093',
-      change:
-        '【T-25-E3 演进】记录 v1.6.14 的 `file_hashes` 状态边界：失败重建保留旧时间与哈希、成功但元数据不可读清空哈希、无 `await` 同步更新状态，以及 `call_tool_at` 在 RPC 前取 `indexed_at` 不构成原子配对的局限。',
+      change: '【T-25-E3 演进】记录 v1.6.14 的 `file_hashes` 状态边界：失败重建保留旧时间与哈希、成功但元数据不可读清空哈希、无 `await` 同步更新状态，以及 `call_tool_at` 在 RPC 前取 `indexed_at` 不构成原子配对的局限。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 e05a87be',
+      url: 'https://github.com/topoteretes/cognee/commit/e05a87be0430fbc98876605a33943716f58edb21',
+      change: '补齐 Enola 路由中不可用响应的精确位置，区分调用成功与索引可用。',
     },
   ],
   engineeringChecklist: [

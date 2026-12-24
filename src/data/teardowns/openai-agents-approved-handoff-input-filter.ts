@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261222,
   title: 'OpenAI Agents SDK 人工批准工具后再交接，接手方怎么只看到过滤过的输入？',
-  subtitle: '拆解 `turn_resolution.py` 的 `execute_handoffs`：审批暂停恢复后再执行交接时，下游仍严格过 `input_filter` 且持久历史不重复。',
+  subtitle: '分别核对接手模型得到的输入和会话保存的记录',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '当交接（Handoff）前需要先暂停等待人工批准工具、批准恢复后再把控制权交给下游 Agent 时，如果恢复路径绕过了 `Handoff.input_filter` 或把已审批项再写入一遍，下游就会看到未过滤的原始历史或重复消息。OpenAI Agents SDK 在 `turn_resolution.py` 中统一经 `execute_handoffs` 执行输入过滤并保持持久历史无重复。',
+  readMinutes: 2,
+  oneLiner: '一轮请求同时包含工具审批和交接。恢复后要保留原有过滤规则，还要避免把早已写入的内容再存一次。',
   keyFindings: [
     '`src/agents/run_internal/turn_resolution.py`（`e9334da0` L543-730）在 `execute_handoffs` 中解析并应用 `handoff.input_filter`（或 `RunConfig.handoff_input_filter`），同时经 `_check_server_handoff_settings` 拦截不兼容的服务端会话配置。',
     '`tests/test_handoff_history_duplication.py`（L2475-2610，含 `test_handoff_current_turn_filter`）模拟交接工具触发审批暂停、批准后再恢复，对比下游 Agent 实际收到的模型输入与持久化会话历史：下游只看到经过过滤的输入，而会话历史不出现重复项。',
@@ -32,16 +31,17 @@ const teardown: SourceTeardown = {
       id: 'test-oa-approved-handoff-filter',
       path: 'tests/test_handoff_history_duplication.py',
       symbol: 'test_handoff_current_turn_filter',
-      lines: [2475, 2610],
-      role: '对照审批恢复交接后的下游输入（已过滤）与持久会话历史（无重复写入）。',
+      lines: [2535, 2678],
+      role: '对照传入调用顺序与持久化文本的次数',
     },
   ],
   sections: [
     {
-      heading: '审批暂停-恢复不能绕过 `input_filter`，也不能重复写历史',
+      heading: '工具批准后，交接的历史会多出一份吗？',
       body: [
-        '在带人工审批的 Handoff 流程里，运行先在工具审批处暂停、序列化 `RunState`，等人工批准后再恢复执行交接。如果恢复路径只顾着把暂停前的消息重新拼回去，很容易出现两个线上 Bug：一是漏调 `handoff.input_filter` 把不该给下游看到的中间历史全透传出去；二是把已落盘的审批/交接项再写一遍导致历史重复。',
-        'OpenAI Agents SDK 在 `turn_resolution.py` 的 `execute_handoffs` 中让审批恢复后的交接仍走同一套 `input_filter` 计算，并与持久历史去重边界分离（`test_handoff_history_duplication.py` L2475-2610 静态核验；范围限于该 SDK，不推广到其他框架）。',
+        '准备一轮同时含工具审批和转交的请求。用户处理审批时，前半段记录可能已经进入会话。如果恢复入口把全部内容重新附加，接手模型会看见重复的工具结果。',
+        '`execute_handoffs` 优先选当前 handoff 指定的 `input_filter`，未指定时才取运行配置。测试用 `forward me` 标记应保留的输入，分别检查接手模型收到的调用 ID 序列和持久历史。',
+        '最关键的负例是过滤后文本看起来正确，但持久记录重复。用例对保存的 `forward me` 单独计数，要求只有一份。',
       ],
       evidence: ['oa-approved-handoff-filter', 'test-oa-approved-handoff-filter'],
     },
@@ -63,6 +63,12 @@ const teardown: SourceTeardown = {
       ref: 'e9334da',
       url: 'https://github.com/openai/openai-agents-python/commit/e9334da0585f1d51eedf10ef8ff85818240ff335',
       change: '【T-210 首次建立】拆解 OpenAI Agents SDK 审批恢复后交接的 `input_filter` 生效与历史防重边界（静态核验）。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 e9334da0',
+      url: 'https://github.com/openai/openai-agents-python/commit/e9334da0585f1d51eedf10ef8ff85818240ff335',
+      change: '测试需要读到过滤后实际传入与持久化的两组断言。',
     },
   ],
   engineeringChecklist: [

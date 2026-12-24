@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261222,
   title: 'AgentScope 外部工具结果晚于恢复到达，怎样从待执行变为完成？',
-  subtitle: '拆解 `message/_base.py` 与 `hitl_external_execution_test.py`：在回放外部工具状态时正确接住迟到结果并交由 `TOOL_RESULT_END` 收尾，既不误重跑也不永久挂起。',
+  subtitle: '按结果 ID 与调用状态处理迟到回执',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '当带在途外部工具调用的回合先完成恢复、而外部工具结果稍后才到达时，如果事件归并逻辑忽略恢复后重放的结果或错误重触发工具，会话就会永远卡在“待执行”或把外部动作重跑一遍。AgentScope 在 `message/_base.py` 中处理 `REQUIRE_EXTERNAL_EXECUTION` 与 `EXTERNAL_EXECUTION_RESULT` 的状态衔接，保证匹配结果平滑转入完成态。',
+  readMinutes: 2,
+  oneLiner: '回放中已经存在结果块时，迟到的外部回执不能再追加一份。已开始的流式输出还有自己的结束事件。',
   keyFindings: [
     '`src/agentscope/message/_base.py`（`a82d52ac` L616-645）在消息事件折叠中显式处理 `EventType.REQUIRE_EXTERNAL_EXECUTION` 与 `EventType.EXTERNAL_EXECUTION_RESULT`：跳过迟到的冗余回执，交由 `TOOL_RESULT_END` 完成对应工具调用的终态收口。',
     '`tests/hitl_external_execution_test.py`（L1660-1775）覆盖重放被拒绝外部结果并重试（`test_replay_rejected_external_result_and_retry`）、恢复部分外部输出（`test_resume_partial_external_output`）与部分 base64 输出恢复，验证匹配结果到达后能从待执行平滑转为完成而不误重跑。',
@@ -38,10 +37,11 @@ const teardown: SourceTeardown = {
   ],
   sections: [
     {
-      heading: '让恢复后的迟到外部结果平滑落入终态，避免“卡死”和“重跑”两端踩坑',
+      heading: '别把所有晚到的结果都当成重复记录',
       body: [
-        '在人机协同或外部执行器（HITL external execution）架构里，工具并非在 Agent 进程内同步跑完，而是发出 `REQUIRE_EXTERNAL_EXECUTION` 后挂起等待外部提交 `EXTERNAL_EXECUTION_RESULT`。当会话先恢复、结果晚到时，事件重放必须把该结果精准对齐到待执行调用上，并跳过重复迟到回执让 `TOOL_RESULT_END` 完成闭环。',
-        'AgentScope 在 `message/_base.py`（L616-645）中统一了外部执行事件折叠逻辑，并由 `hitl_external_execution_test.py`（L1660-1775）核对重放拒绝重试与部分输出恢复（`a82d52ac` 静态核验；不测任意外接服务）。',
+        '请求外部执行时，已有的调用块会进入 `SUBMITTED`。收到结果后，构建器先收集当前内容里的结果 ID。如果其中已有这个结果，就跳过该回执，让流式结果由 `TOOL_RESULT_END` 收尾。',
+        '尚无结果时再看调用块。找到且仍为 `SUBMITTED` 时才把调用改为 `FINISHED`；找到但状态不符会跳过。若压根没有找到调用块，这段代码仍会走到追加结果的逻辑，不能把它当作完整的来源校验。',
+        '用一份已输出半截的结果做对照，分别在恢复前后送入同一回执。检查消息中结果块数量和最终状态，单看工具返回文本会漏掉重复块。',
       ],
       evidence: ['agentscope-external-tool-replay', 'test-agentscope-external-replay'],
     },
@@ -63,6 +63,12 @@ const teardown: SourceTeardown = {
       ref: 'a82d52a',
       url: 'https://github.com/agentscope-ai/agentscope/commit/a82d52ac05fcbdb70981e36c73940bc66810140c',
       change: '【T-237 首次建立】拆解 AgentScope 恢复后迟到外部工具结果的事件折叠与终态收口机制（静态核验）。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 a82d52ac',
+      url: 'https://github.com/agentscope-ai/agentscope/commit/a82d52ac05fcbdb70981e36c73940bc66810140c',
+      change: '已存在结果块、调用状态不匹配和根本找不到调用块的分支不同。',
     },
   ],
   engineeringChecklist: [

@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261219,
   title: 'OpenHands 人工审批记录、历史事件和模型输入为什么要分开？',
-  subtitle: '拆解 `local_conversation.py` 与 `test_confirmation_decisions.py`：审计事件 `ConfirmationDecisionEvent` 持久化保留但绝不喂给模型，且迟到/重复审批不写垃圾记录。',
+  subtitle: '同一次审批在审计历史和模型上下文中的不同表示',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '人工批准或拒绝高危工具调用时，OpenHands 会把精确点名待审批调用的 `ConfirmationDecisionEvent` 落盘到会话历史以便重开审计，但将它严格排除在模型输入（LLM input）之外；同时对迟到或重复审批不重复落盘，也不把普通自动运行或自动拒绝伪装成人工审批决定。',
+  readMinutes: 2,
+  oneLiner: '用户批准了一组调用，系统需要记住是哪些调用获得许可。审计事件留在历史中，但不会变成一条新的模型指令。',
   keyFindings: [
     '`local_conversation.py`（`d3979063` L3832-3875）在记录确认决定时构造 `ConfirmationDecisionEvent`，精确列出当前处于等待态的调用 ID 与决策结果（`APPROVED`/`REJECTED` 及拒绝理由），只在状态真正落定时通知回调。',
     '`test_confirmation_decisions.py` 用 6 组用例划清边界：批准事件点名等待调用且不进入 LLM 输入；拒绝事件保留理由；重复/迟到决定不写入记录；普通运行与自动拒绝不记为人工决策；会话重开后决策记录仍留在持久化历史里。',
@@ -38,10 +37,11 @@ const teardown: SourceTeardown = {
   ],
   sections: [
     {
-      heading: '三层分离：审计落盘、模型上下文与并发回调',
+      heading: '用户点了一次批准，历史里应该多出什么？',
       body: [
-        '在带人工确认（HITL）的 Agent 运行时里，如果直接把“用户点了批准”拼成一条普通用户消息塞进对话历史，模型上下文很快就会被噪音污染，甚至让模型误以为用户下达了新指令；但如果不落盘，会话重开后又查不到是谁批准了哪次工具调用。',
-        'OpenHands 在 `local_conversation.py`（L3832-3875）中把人工审批沉淀为独立的 `ConfirmationDecisionEvent`：落盘到会话历史（重开仍在），精确点名当前等待审批的调用并在拒绝时保留理由，但在构造 LLM 输入时完全过滤；重复或迟到的审批不额外落盘，回调也仅在拒绝状态真正落定后才触发（`test_confirmation_decisions.py` L50-170 静态核验；未验证其他 UI）。',
+        '让两个工具同时等待答复。用户批准后，`ConfirmationDecisionEvent` 保存这次决定和对应的调用 ID。测试将工具结果关联的 ID 与审批事件逐一比较，避免“批准一次”意外覆盖另一批调用。',
+        '审计事件要在重开会话后仍能读到，但不能当作新的用户指令交给模型。测试分别检查历史与模型输入；拒绝路径还保存拒绝原因。',
+        '最后再送一次相同决定，并在没有待处理调用时尝试拒绝。两次操作都不应增加人工审批记录。自动运行或系统自动拒绝也不能记到用户头上。',
       ],
       evidence: ['openhands-confirmation-decision', 'test-openhands-confirmation-decision'],
     },
@@ -63,6 +63,12 @@ const teardown: SourceTeardown = {
       ref: 'd397906',
       url: 'https://github.com/OpenHands/software-agent-sdk/commit/d39790634412c295c9d77ed0875ee5c7607ff7b6',
       change: '【T-117 首次建立】拆解 OpenHands 人工审批记录、持久化历史事件与模型输入三层分离机制（静态核验）。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 d3979063',
+      url: 'https://github.com/OpenHands/software-agent-sdk/commit/d39790634412c295c9d77ed0875ee5c7607ff7b6',
+      change: '补上审批调用 ID 与审计记录、模型输入和迟到回调的独立检查。',
     },
   ],
   engineeringChecklist: [

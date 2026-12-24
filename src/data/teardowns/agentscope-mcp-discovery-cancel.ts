@@ -10,16 +10,11 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261218,
   title: 'AgentScope 发现 MCP 工具时连续取消，谁把无状态会话清理完？',
-  subtitle: '拆解 `mcp/_mcp_client.py` 的有限清理超时与取消隔离：多等待者互不误杀、最后取消者负责关闭连接，且卡死的清理可被打破以便重试。',
+  subtitle: '从两名等待者到最后一次连接清理',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '无状态 HTTP MCP 客户端每次 `list_tools()` 都会建立临时连接。如果发现工具时遇到 AnyIO 取消，或者多个调用方共享一次发现、随后连接清理自己又阻塞挂死，谁来保证资源最终关闭且下一次 `list_tools()` 还能正常使用？AgentScope 用有限 `_cleanup_timeout()`、`_handshake_scope` 与按调用方计数收尾封闭了这条竞态链。',
-  keyFindings: [
-    '`_mcp_client.py`（L41-68, L760-770）引入 `_cleanup_timeout(timeout)` 与 `_HTTPSessionCleanupTimeout`：即使 HTTP 请求本身没设 deadline，清理阶段也强制有界超时，避免卡死的清理把客户端永久锁死。',
-    '在并发共享工具发现时，单个被取消的等待者不会连坐取消其他仍在等待的调用方；只有当最后一个等待者也被取消时才关闭底层连接（`test_cancelled_caller_does_not_cancel_other_waiters`、`test_last_cancelled_caller_closes_connection`）。',
-    '面对 AnyIO 取消、清理阻塞以及重复取消，`test_anyio_cancellation_finishes_discovery_cleanup`、`test_stalled_cleanup_allows_cancel_and_retry` 与 `test_cancelled_cleanup_does_not_clear_new_discovery`（L488-580）验证了清理完成后再试仍可用，且旧清理被取消时绝不会误清后续新发起的发现任务。',
-  ],
+  readMinutes: 2,
+  oneLiner: '让两次工具发现共享一个任务，可以减少重复连接。取消其中一个请求时，需要同时检查等待人数和任务身份。',
+  keyFindings: ['无状态发现允许多个等待者共享任务。', '最后一个等待者才有权取消仍在运行的任务，退出前还需核对共享任务的身份。', 'SDK 清理超过等待预算时，代码不会再次无限等待。'],
   sourceFiles: [
     {
       id: 'agentscope-mcp-cleanup-timeout',
@@ -34,6 +29,13 @@ const teardown: SourceTeardown = {
       symbol: 'test_stalled_cleanup_allows_cancel_and_retry',
       lines: [453, 575],
       role: '五组取消与清理竞态单测：多等待者隔离、最后取消者关闭、AnyIO 取消完成清理、阻塞清理允许再试、旧清理不误清新发现。',
+    },
+    {
+      id: 's8-742',
+      path: 'src/agentscope/mcp/_mcp_client.py',
+      symbol: '_discovery_waiters',
+      lines: [742, 772],
+      role: '按任务身份修改等待人数，最后一个等待者负责清理',
     },
   ],
   diagramTitle: 'AgentScope MCP 工具发现取消与有界清理状态机',
@@ -62,17 +64,17 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '为什么“在清理阶段又被取消”最容易把 MCP 客户端锁死',
+      heading: '谁能取消共享的发现任务？',
       body: [
-        '在基于 AnyIO 的异步 MCP 客户端里，发现工具（`list_tools`）和关闭临时 HTTP 会话都可能卡在网络 I/O 上。如果清理阶段没有任何超时上限，一旦远端半开连接不回 FIN，客户端就永久卡死；反过来，如果旧清理被取消时无条件把客户端共享字段清空，又会把用户紧接着发起的新一次 `list_tools()` 发现任务给误清掉。',
-        '`_mcp_client.py` 用 `_cleanup_timeout()` 保证清理永远有限，并配合引用计数与代际隔离：`test_mcp_client_list_changed_test.py`（L453-575）五组测试完整覆盖了多等待者互不误杀、最后取消者关闭连接、AnyIO 取消完成清理、阻塞清理超时后可再试以及旧清理不误清新发现。',
+        'A 与 B 共享一次无状态工具发现。两者通过 `asyncio.shield` 等待同一任务。A 取消后仍有一名等待者，B 不受影响。只有最后一个等待者离开，才清空共享引用并取消未完成的发现。',
+        '调用者退出前先核对 `_discovery_task is task`。如果旧任务已经被新发现替换，旧调用者就不能再扣减新任务的等待人数。',
+        '最后一名等待者在 AnyIO 的取消屏蔽范围内等待清理。即使 HTTP 请求没有截止时间，清理也有有限预算。超时后可以再发取消，但不再无限等待 SDK。',
       ],
-      evidence: ['agentscope-mcp-cleanup-timeout', 'test-agentscope-mcp-cancel-cleanup'],
+      evidence: ['agentscope-mcp-cleanup-timeout', 'test-agentscope-mcp-cancel-cleanup', 's8-742'],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
-        content:
-          '本轮未在本地安装 `agentscope` 依赖运行 pytest；结论基于固定提交 `316f11ab` 源码与单测静态核对，不承诺任意远端 MCP 服务会话状态可恢复。',
+        content: '本轮未在本地安装 `agentscope` 依赖运行 pytest；结论基于固定提交 `316f11ab` 源码与单测静态核对，不承诺任意远端 MCP 服务会话状态可恢复。',
       },
     },
   ],
@@ -108,6 +110,12 @@ const teardown: SourceTeardown = {
       ref: '316f11a',
       url: 'https://github.com/agentscope-ai/agentscope/commit/316f11abebe413c25d58d231c806b1762391df69',
       change: '在 `_mcp_client.py` 中完善无状态 MCP 工具发现的连续取消、有界清理超时与新发现隔离。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 316f11ab',
+      url: 'https://github.com/agentscope-ai/agentscope/commit/316f11abebe413c25d58d231c806b1762391df69',
+      change: '原引用仅指向超时辅助函数，补入等待者计数和任务身份检查。',
     },
   ],
   engineeringChecklist: [

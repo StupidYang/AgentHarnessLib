@@ -9,17 +9,12 @@ const teardown: SourceTeardown = {
   commitSha: 'eda8f0733775818c4f92706fe90e7045ada8d490',
   analyzedDate: '2026.12',
   sortOrder: 20261222,
-  title: 'Google ADK 并行节点有一个失败，重试会把已完成项又跑一次吗？',
-  subtitle: '拆解 `workflow/_node_runner.py` 的 `_attempt_retry` 与 `_reset_dynamic_children_for_retry`：只重试失败子项而保住已完成静态/并行项，同时区分本地重试与外部副作用恰好一次。',
+  title: 'Google ADK 并行重试时，成功的分支还会再跑吗？',
+  subtitle: '从兄弟分支和外层批次的执行次数定位重复工作',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '工作流并行节点中多项并发执行、其中一项失败触发重试时，若直接把整个父工作流重跑一遍，不仅会让已经成功完成的项被重复执行，还会让带自身 `retry_config` 的静态子项发生重试次数相乘。ADK 在 `_node_runner.py` 中把重试收口在节点级，仅重置需要重跑的失败子项，不重跑已完成项。',
-  keyFindings: [
-    '`src/google/adk/workflow/_node_runner.py`（`eda8f073` L180-226）明确区分静态子项的原地重试与动态子项重试（`_reset_dynamic_children_for_retry`），注释指出“static children retry in place under their own or the inherited retry_config, so retrying the workflow on top would multiply their retries”。',
-    '`tests/unittests/workflow/test_node_runner_failure.py`（L44-160）验证节点按异常匹配策略决定立即失败还是局部重试，确保并行多项中仅失败项进入重试，已完成项不被重复调度。',
-    '边界需说清：节点级跳过已完成项保证的是工作流调度器不再重跑已成功节点，**不承诺失败项之前可能已经产生的外部副作用具备恰好一次（exactly-once）语义**。',
-  ],
+  readMinutes: 3,
+  oneLiner: '记录两个分支各自执行了几次，再看一个始终失败的批次。两组计数能分别发现重复调度和重试次数相乘。',
+  keyFindings: ['已成功的兄弟分支在该并行用例中只执行一次。', '单项耗尽重试后，外层不会重新执行整个批次。', '失败分支可能已产生写入，外部服务仍需按操作标识去重。'],
   sourceFiles: [
     {
       id: 'adk-node-runner-retry',
@@ -31,32 +26,42 @@ const teardown: SourceTeardown = {
     {
       id: 'test-adk-node-runner-failure',
       path: 'tests/unittests/workflow/test_node_runner_failure.py',
-      symbol: 'test_node_retries_on_matched_exception_string',
-      lines: [63, 155],
-      role: '对照匹配异常触发节点级重试与不匹配异常立即失败的调度行为。',
+      symbol: 'test_workflow_retry_with_parallel_branches_runs_succeeded_branch_once',
+      lines: [1506, 1560],
+      role: '等待兄弟分支完成后注入一次失败',
+    },
+    {
+      id: 'batch',
+      path: 'tests/unittests/workflow/test_node_runner_failure.py',
+      symbol: 'test_parallel_worker_never_reruns_the_batch_for_an_item_failure',
+      lines: [1562, 1609],
+      role: '同时断言元素和外层的尝试次数',
     },
   ],
   sections: [
     {
-      heading: '避免工作流级“连坐重跑”与重试次数相乘',
+      heading: '让 B 先返回，再让 A 失败',
       body: [
-        '在并行工作流节点里，如果 A、B、C 三项并发执行，A 和 B 都已成功而 C 抛出可重试异常，把整个并行父节点打回重跑会带来双重灾难：已完成项 A、B 被白白再跑一遍，且静态子项自带的重试配额还会和外层重试叠加成指数级放大。',
-        'ADK 在 `workflow/_node_runner.py`（L180-226）中让静态子项原地按自身或继承的 `retry_config` 重试，并对动态子项通过 `_reset_dynamic_children_for_retry(ctx, counters_at_start)` 精确控制重试范围（`eda8f073` 静态核验）。同时必须牢记：不重跑已完成项属于调度层语义，不能替代外部接口的幂等键。',
+        '让两个分支同时启动。A 先等 B 完成，第一次才抛出可重试异常。上游把总尝试上限设为 2，最终检查 A 运行两次、B 只运行一次。如果只检查最后的输出，即使第二次把 B 也跑了一遍，测试也可能通过。',
       ],
-      evidence: ['adk-node-runner-retry', 'test-adk-node-runner-failure'],
+      evidence: ['test-adk-node-runner-failure'],
+    },
+    {
+      heading: '把一次失败放到两层循环里',
+      body: [
+        '静态子节点按自身或继承的配置在原地重试。如果内外两层都允许三次尝试，外层每次从头执行，单项最多会跑九次。另一条测试只输入一个始终失败的元素，预期元素执行三次，外层却只尝试一次，最终错误仍返回调用者。',
+        '动态节点另有处理。遇到 `DynamicNodeFailError` 后先判断内部异常是否可重试，允许时才按本次开始的计数器重置动态子项。不要把静态分支的计数直接套在任意动态子图上。',
+      ],
+      evidence: ['adk-node-runner-retry', 'batch'],
     },
   ],
   verification: {
-    input: '固定提交 `eda8f073` 的 `workflow/_node_runner.py` 与 `test_node_runner_failure.py`：并行多项中某项抛出匹配/不匹配异常并触发节点重试。',
-    assertion: '仅失败项按匹配策略重试，已完成项不重跑，且父工作流不与子项重试配额叠加相乘。',
-    result: '本轮未在本地安装 Google ADK 测试依赖运行 pytest；结论基于固定提交 `eda8f073` 源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部引用路径、行号与符号文本。',
-    limit: '未运行本地 pytest，且不承诺失败节点已触发的外部副作用满足恰好一次。',
-    command: '在 adk-python 仓库根目录安装依赖后运行：pytest -q tests/unittests/workflow/test_node_runner_failure.py',
+    input: 'B 先完成，A 首次抛出可重试异常；另设一个始终失败的单元素批次。',
+    assertion: 'A 执行两次，B 一次。单元素执行三次后批次仍只尝试一次。',
+    result: 'eda8f073 的并行分支用例分别检查 branch_a_runs 和 branch_b_runs，批次用例还检查了外层 attempt_count。',
+    limit: '本次未运行上游测试。这些计数只覆盖所列调度路径。',
   },
-  invariants: [
-    '并行或复合工作流中单个子项失败时，重试必须隔离在失败项本身，不得重跑已完成项或与子项 `retry_config` 叠加倍增。',
-    '调度器层跳过已完成项不等于外部副作用恰好一次，有写操作的节点仍需业务幂等保护。',
-  ],
+  invariants: ['成功项的调度次数与失败项的外部写入次数必须分开核对。'],
   evolutionLog: [
     {
       date: '2026.12.22',
@@ -64,13 +69,36 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/google/adk-python/commit/eda8f0733775818c4f92706fe90e7045ada8d490',
       change: '【T-244 首次建立】拆解 Google ADK 并行工作流节点级重试跳过已完成项与防重试倍增机制（静态核验）。',
     },
+    {
+      date: '2026.12.24',
+      ref: '审校 eda8f073',
+      url: 'https://github.com/google/adk-python/commit/eda8f0733775818c4f92706fe90e7045ada8d490',
+      change: '并行分支执行次数要看后面的并行用例，原引用只检查异常匹配。',
+    },
   ],
-  engineeringChecklist: [
-    '设计嵌套工作流重试时，明确区分节点级局部重试与父图级重试，防止重试次数相乘。',
-    '在并行扇出测试里断言已完成项执行计数保持为 1，仅失败项递增。',
-  ],
+  engineeringChecklist: ['让 A 等 B 返回后失败一次，再单独测试一个连续失败的并行元素。', '分别核对分支计数 2 和 1，以及单项计数 3 与外层计数 1。'],
   relatedLessonIds: ['multi-agent-and-harness2', 'agent-loop-protocol'],
   relatedArticleIds: ['google-adk-context-architecture'],
+  diagramTitle: '把两次失败放在不同层级',
+  diagramCaption: '前两行来自同一工作流，第三行是独立的批处理测试。',
+  diagramSvg: `<svg viewBox="0 0 820 208" width="820" height="208" role="img" aria-label="把两次失败放在不同层级">
+<rect x="1" y="1" width="818" height="206" rx="12" fill="var(--bg-elevated)" stroke="var(--border)" />
+<text x="26" y="31" font-size="15" font-weight="650" fill="var(--text-secondary)">场景</text>
+<text x="299" y="31" font-size="15" font-weight="650" fill="var(--text-secondary)">允许尝试</text>
+<text x="551" y="31" font-size="15" font-weight="650" fill="var(--text-secondary)">实际断言</text>
+<path d="M16 48H804" stroke="var(--border)" />
+<text x="26" y="79" font-size="15" font-weight="500" fill="var(--text)">分支 A 失败一次</text>
+<text x="299" y="79" font-size="15" font-weight="500" fill="var(--text)">最多 2 次</text>
+<text x="551" y="79" font-size="15" font-weight="650" fill="var(--accent)">A 执行 2 次</text>
+<path d="M16 96H804" stroke="var(--border)" />
+<text x="26" y="127" font-size="15" font-weight="500" fill="var(--text)">分支 B 已经完成</text>
+<text x="299" y="127" font-size="15" font-weight="500" fill="var(--text)">同一工作流</text>
+<text x="551" y="127" font-size="15" font-weight="650" fill="var(--accent)">B 执行 1 次</text>
+<path d="M16 144H804" stroke="var(--border)" />
+<text x="26" y="175" font-size="15" font-weight="500" fill="var(--text)">元素持续失败</text>
+<text x="299" y="175" font-size="15" font-weight="500" fill="var(--text)">最多 3 次</text>
+<text x="551" y="175" font-size="15" font-weight="650" fill="var(--accent)">元素 3 次，外层 1 次</text>
+</svg>`,
 };
 
 export default teardown;

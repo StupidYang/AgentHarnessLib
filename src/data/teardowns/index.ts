@@ -10,6 +10,17 @@ export const ALL_TEARDOWNS: SourceTeardown[] = Object.entries(modules)
   .filter((item): item is SourceTeardown => Boolean(item && item.id))
   .sort((a, b) => b.sortOrder - a.sortOrder || a.id.localeCompare(b.id));
 
+// Resolve bookmarks without adding duplicate search results or completion targets.
+const mergedIds = new Map<string, string>([
+  ['agentscope-remote-command-cancel', 'agentscope-local-tool-process-cancellation'],
+  ['deerflow-sse-store-only-first-read', 'deerflow-authoritative-terminal-event'],
+  ['hermes-stop-during-413-shrink', 'hermes-durable-stop-recovery-fence'],
+  ['jcode-hosted-continuation-after-tool-work', 'jcode-hosted-silent-reasoning-retry'],
+  ['jcode-malformed-compaction-count', 'jcode-compaction-trigger-receipts'],
+  ['openhands-acp-usage-cost', 'openhands-acp-cost-currency'],
+]);
+
 export function getTeardownById(id: string): SourceTeardown | undefined {
-  return ALL_TEARDOWNS.find((t) => t.id === id);
+  const target = mergedIds.get(id) ?? id;
+  return ALL_TEARDOWNS.find((t) => t.id === target);
 }

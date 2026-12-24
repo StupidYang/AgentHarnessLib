@@ -9,16 +9,15 @@ const teardown: SourceTeardown = {
   commitSha: '48ea02e209c0cc2a6271c8ac6e40b2af0dc021b8',
   analyzedDate: '2026.12',
   sortOrder: 20261218,
-  title: 'OpenHands 一次运行失败，为什么事件流里不应出现两条错误事件？',
-  subtitle: '拆解 `event_service.py` 的 `_error_events_emitted` 计数器：运行期已发 `ConversationErrorEvent` 时不再补发兜底错误，仅未发过时才合成一条。',
+  title: 'OpenHands 内层已经报告失败，外层还要再发一条错误吗？',
+  subtitle: '从初始化失败前后的事件计数追踪通知来源',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    'Agent 运行失败时，内部代码往往先发出一条带具体类型的 `ConversationErrorEvent`，随后又把异常抛到外层 `EventService`。如果外层 `except` 分支不检查这次运行是否已经发过错误事件、一律再补发一条通用错误，前端事件流就会看到两条重复的失败卡片。OpenHands 用运行前后对比 `_error_events_emitted` 计数器彻底消除重复。',
+  readMinutes: 2,
+  oneLiner: '先发布错误再抛出异常，与只抛异常需要不同处理。检查运行前后的事件计数能避免重复通知。',
   keyFindings: [
-    '`EventService`（`event_service.py` L331, L923-945）维护实例级计数器 `_error_events_emitted`，每经过 `_count_error_event()` 观察到一条 `ConversationErrorEvent` 就递增。',
-    '在启动运行前先拍快照 `error_events_before = self._error_events_emitted`（L1862）；捕获异常时仅当 `self._error_events_emitted == error_events_before`（说明运行内部尚未发出任何错误事件）才调用 `_publish_error_event_sync(exc)` 补发一条错误事件（L1947-1949）。',
-    '`test_acp_startup_failure_yields_one_typed_error_event`（`test_conversation_service.py` L6166-6194）验证了运行已发类型化错误并抛异常时事件流只留 1 条对应错误（核对事件流而非 HTTP 状态码；未验证跨服务重放）。',
+    '内部已发布类型化错误时，外层需要避免再次报告。',
+    '外层比较同一次运行前后的事件计数，并单独处理 ConversationRunError。',
+    '这个计数器不负责判断两个独立请求是否遇到了相同故障。',
   ],
   sourceFiles: [
     {
@@ -70,17 +69,21 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '一条轻量级单调计数器，解决“内部发错 + 外层兜底”的双重报错',
+      heading: '谁负责把初始化失败通知给客户端？',
       body: [
-        '在分层 Agent 服务中，底层（如 ACP 启动器）常常能构造最准确的类型化 `ConversationErrorEvent` 并在抛出异常前先推给事件流；而顶层 `EventService` 为了防止未知异常静默消失，又必须在 `except` 里提供兜底发布 `_publish_error_event_sync(exc)`。',
-        '如果两层互不知情，一次失败就会在 UI 和事件日志里留下两条错误事件。`event_service.py` 的解法非常克制：通过 `_count_error_event()` 维护单调计数 `_error_events_emitted`，每次运行前记录 `error_events_before`，异常退出时仅当计数未变（说明本次运行还没发过任何错误事件）才补发兜底事件。`test_acp_startup_failure_yields_one_typed_error_event` 直接验证了事件流只出现 1 条精确的类型化错误。',
+        '内部组件可能先发布一条带错误类型的事件，再抛出异常通知调用方。外层如果逢异常就发布，用户会看到两条失败提示；若从不发布，又会漏掉只抛异常的组件。',
+        '外层在运行前保存事件计数。处理普通异常时，只有计数没有改变才补发。`ConversationRunError` 有自己的判断分支，不能直接套用普通异常的处理。',
+        '测试要对照内部已经发出错误和只抛异常两种情况，同时检查错误类型与事件条数。这个计数器并不负责跨会话比较两段错误文本。',
       ],
-      evidence: ['event-service-error-counter', 'event-service-error-dedup-check', 'test-event-service-one-error'],
+      evidence: [
+        'event-service-error-counter',
+        'event-service-error-dedup-check',
+        'test-event-service-one-error',
+      ],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
-        content:
-          '本轮未在本地安装 `openhands-agent-server` 依赖运行 pytest；结论基于固定提交 `48ea02e2` 源码与单测静态核对，仅覆盖单服务事件流，未验证跨服务重放。',
+        content: '本轮未在本地安装 `openhands-agent-server` 依赖运行 pytest；结论基于固定提交 `48ea02e2` 源码与单测静态核对，仅覆盖单服务事件流，未验证跨服务重放。',
       },
     },
   ],
@@ -119,6 +122,12 @@ except Exception as exc:
       ref: '48ea02e',
       url: 'https://github.com/OpenHands/software-agent-sdk/commit/48ea02e209c0cc2a6271c8ac6e40b2af0dc021b8',
       change: '在 `event_service.py` 中通过 `_error_events_emitted` 快照比对避免单次运行失败产生两条重复错误事件。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 48ea02e2',
+      url: 'https://github.com/OpenHands/software-agent-sdk/commit/48ea02e209c0cc2a6271c8ac6e40b2af0dc021b8',
+      change: '外层比较计数并区分 ConversationRunError，不能把它当成按内容全局去重。',
     },
   ],
   engineeringChecklist: [

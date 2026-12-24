@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261218,
   title: 'Inspect AI OpenRouter 返回 HTTP 200，就一定不是可重试失败吗？',
-  subtitle: '拆解 `openrouter.py` 的 choice 级错误分类：识别 200 响应体内嵌的 429 限流与 5xx 暂时故障，同时拒绝重试 400 客户端错误。',
+  subtitle: '同一个成功响应头下，分别注入 429、服务端错误与 400',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '通过聚合网关（如 OpenRouter）调模型时，HTTP 状态码经常是 `200 OK`，但响应体 `choices[0].error` 里却塞着上游返回的 `429` 限流或 `502`/`503` 暂时故障。如果重试层只看 HTTP 状态码，评测就会直接把可恢复的瞬时限流判成样本失败；反之如果把所有 200 内嵌错误都盲目重试，又会在 `400` 非法请求上空耗配额。',
+  readMinutes: 2,
+  oneLiner: '聚合网关的选择项里也会带错误。重试前要读内层原因，否则可能把错误文本送去评分，或反复重发无效请求。',
   keyFindings: [
     '`openrouter.py`（L267-281, L390-410）在 `on_response` 中提取 `choices` 内嵌的 `error` 并转为 `OpenRouterError` 或限流异常，再由 `should_retry()` 返回精细化的 `RetryDecision`：429 归类为限流重试，服务端错误码（如 500/502/503）归类为 `RetryDecision.transient()`，而 400 等客户端错误返回 `RetryDecision.no()` 直接抛出不重试。',
     '`test_openrouter.py`（L1087-1165, L1246-1275）用假响应逐一对照了 choice 级 429、服务端错误码、400 不可重试、顶层错误优先于 choice 错误、畸形 choice error 忽略，以及非流式与流式下的自动重试行为。',
@@ -75,17 +74,17 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '为什么聚合网关的 HTTP 200 里藏着必须分类处理的上游故障',
+      heading: '同一个 HTTP 200，三种评分结果',
       body: [
-        '在 OpenRouter 等多模型路由网关上，客户端与网关建立连接成功后就会先收到 HTTP 200（尤其是流式场景），上游真实供应商的限流（429）或 5xx 故障则被装在 `choices[i].error` 中下发。如果客户端只靠 HTTP 状态码触发重试，评测批量跑下来会因为偶发 429 出现大量假失败。',
-        '`openrouter.py` 在响应检查阶段解析 `choice.error`，把 `code == 429` 映射为限流异常，把 5xx 服务端故障在 `should_retry()` 中判为 `RetryDecision.transient()`，同时把 400 客户端错误判为 `RetryDecision.no()` 立即抛出。`test_openrouter.py` 在非流式与流式两条路径上都验证了这套分类边界。',
+        '把三份响应交给同一个评测器，外层都成功，选择项却分别带 429、服务端错误和 400。如果只检查响应头，就可能把错误对象当成正常模型回答送去判分。',
+        'OpenRouter 适配器提取选择项里的错误，再根据错误码决定是否重试。429 按限流处理，适用的服务端错误归入瞬时故障，400 仍然抛错但不进入重试。',
+        '上游还把顶层错误和选择项错误放进同一个响应，检查顶层优先。复现时同时保存外层状态和内层错误码，否则很难解释为何同样的 HTTP 200 消耗了不同的请求次数。',
       ],
       evidence: ['openrouter-should-retry', 'openrouter-choice-error-429', 'test-openrouter-choice-errors'],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
-        content:
-          '本轮未在本地安装 `inspect_ai` 依赖运行 pytest，也未向真实 OpenRouter 线上接口发起请求；结论基于固定提交 `7bd27258` 源码与单测静态核对。',
+        content: '本轮未在本地安装 `inspect_ai` 依赖运行 pytest，也未向真实 OpenRouter 线上接口发起请求；结论基于固定提交 `7bd27258` 源码与单测静态核对。',
       },
     },
   ],
@@ -123,6 +122,12 @@ return RetryDecision.no()              # 400 等客户端错误绝不盲重试`,
       ref: '7bd2725',
       url: 'https://github.com/UKGovernmentBEIS/inspect_ai/commit/7bd2725868073469cc81c84f90b8e744d22452c1',
       change: '在 OpenRouter 提供方中支持对 HTTP 200 choice 级 429 与 5xx 错误分类重试，同时拒绝重试 400 错误。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 7bd27258',
+      url: 'https://github.com/UKGovernmentBEIS/inspect_ai/commit/7bd2725868073469cc81c84f90b8e744d22452c1',
+      change: 'HTTP 成功响应内的选择项错误按具体错误码分类。',
     },
   ],
   engineeringChecklist: [

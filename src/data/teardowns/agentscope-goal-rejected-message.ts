@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261218,
   title: 'AgentScope 拒绝不兼容新消息时，原来暂停的 Goal 会被一起丢掉吗？',
-  subtitle: '拆解 `_goal_pipeline.py` 的 `_check_new_goal()`：先校验再改状态，无论执行器暂停还是 verifier 等待，拒绝新输入均完整保留原 Goal。',
+  subtitle: '新目标与正在等待的工具回复',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '当 `GoalPipeline` 正停在执行器（executor）等待用户输入或评审器（verifier）等待确认的暂停态时，如果调用方误提交了一条不兼容的新 Goal 消息，最怕的是代码先清空了旧 Goal 预算和暂停句柄再校验报错。AgentScope 在修改任何状态前先跑 `_check_new_goal()`，拒绝新输入并原封不动保留原暂停态。',
+  readMinutes: 2,
+  oneLiner: '执行器或验证器还有待答调用时，新目标会在改写状态前被拒绝。检查执行器调用次数可以发现意外重跑。',
   keyFindings: [
     '`_check_new_goal()`（`_goal_pipeline.py` L155-164）明确注释 `"Reject new work before changing a pending goal or its budgets."`：只要当前管道已有挂起的 Goal，任何不合法的新 Goal 提交都会在改动任何预算或参与者状态前直接抛出 `ValueError`。',
     '在 `reply_stream()`（L235-255）恢复暂停态时，管道按当前究竟是 executor 还是 verifier 处于 `parked` 状态精准路由回复，不会在 verifier 等待时误重新唤醒 executor。',
@@ -75,17 +74,20 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '为什么状态机入口必须遵守“先全量校验、再动原状态”',
+      heading: '谁在等工具回复？',
       body: [
-        '在由执行器（`executor`）和验证器（`verifier`）交替驱动的 `GoalPipeline` 里，任意一方都可能进入暂停态（`parked`）等待人类回复。如果外部在此时误传了一条开启新 Goal 的消息，或者携带了无法匹配的回复 ID，最危险的实现是“先把当前 goal 指针和重试预算清零，再检查输入合法性”——那样一次误调用就会把整个正在进行的长程目标直接弄丢。',
-        '`_goal_pipeline.py` 通过 `_check_new_goal()`（L155-164）把所有前置校验挡在任何状态写入之前；`test_rejected_goal_preserves_parked_executor` 与 `test_rejected_goal_skips_executor_while_verifier_waits` 在无真实模型调用的确定性测试中证明：无论停在 executor 还是停在 verifier，拒绝不兼容输入后原 Goal 状态丝毫无损，且 verifier 等待阶段绝不会误重新运行 executor。',
+        '执行器已经交出结果，验证器却还在等一个工具回复。此时提交新目标，如果先清空上一轮状态，再通知调用者输入不合法，用户将无法继续原来的验证。',
+        '`_check_new_goal` 依次查询执行器和验证器的待答调用。任一方仍在等待就抛出 `ValueError`。测试先让验证器暂停，再尝试新目标，并检查执行器收到的请求仍只有一次。这个计数比只检查异常更能发现错误的重新派发。',
       ],
-      evidence: ['agentscope-goal-check-new', 'agentscope-goal-parked-route', 'test-agentscope-goal-reject'],
+      evidence: [
+        'agentscope-goal-check-new',
+        'agentscope-goal-parked-route',
+        'test-agentscope-goal-reject',
+      ],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
-        content:
-          '本轮未在本地安装 `agentscope` 依赖运行 pytest；结论基于固定提交 `98c8fcf7` 源码与单测静态核对，不涉及真实模型推理。',
+        content: '本轮未在本地安装 `agentscope` 依赖运行 pytest；结论基于固定提交 `98c8fcf7` 源码与单测静态核对，不涉及真实模型推理。',
       },
     },
   ],
@@ -122,6 +124,12 @@ const teardown: SourceTeardown = {
       ref: '98c8fcf',
       url: 'https://github.com/agentscope-ai/agentscope/commit/98c8fcf7103ebb42ece6989675f14ff7e8f86430',
       change: '在 `_goal_pipeline.py` 中强化 `_check_new_goal()` 写前校验，确保拒绝不兼容消息时不丢弃暂停中的 executor/verifier Goal 状态。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 98c8fcf7',
+      url: 'https://github.com/agentscope-ai/agentscope/commit/98c8fcf7103ebb42ece6989675f14ff7e8f86430',
+      change: '前置条件是任一参与者仍有待答工具调用，原稿将其扩大到所有无效消息。',
     },
   ],
   engineeringChecklist: [

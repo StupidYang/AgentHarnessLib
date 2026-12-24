@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261218,
   title: 'OpenHands ACP 初始化卡住时，重试边界划在哪里？',
-  subtitle: '拆解 `acp_agent.py` 的 `_ACP_STARTUP_RETRY_STAGES`：只对尚未发送凭据与会话的 `initialize` 阶段重试一次，进入会话请求后绝不盲重试。',
+  subtitle: '对照 initialize 与 session/new 两个超时位置',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '拉起外部 ACP 代理子进程时，偶尔会在首步 `initialize` 握手就卡死超时。为什么不能把整条启动链路（`initialize` → `authenticate` → `new_session`）统统包进重试循环？OpenHands 将可重试阶段严格收窄到 `frozenset({"initialize"})` 且上限 1 次，一旦越过握手进入会话请求，卡住就直接报错而不冒险重复建会话。',
+  readMinutes: 2,
+  oneLiner: '第一次握手失败时可以用新进程再试一次。创建会话时超时，服务端却可能已经创建成功，重试条件必须更窄。',
   keyFindings: [
     '`acp_agent.py`（L212-216）明确界定 `_ACP_STARTUP_RETRY_STAGES = frozenset({"initialize"})` 与 `_ACP_STARTUP_RETRIABLE_ERRORS = (TimeoutError, ConnectionError, EOFError)`——只覆盖尚未发送任何凭据或会话状态的纯握手阶段。',
     '`test_acp_startup_retry.py`（L56-97）设计了三组清晰对照：① `initialize` 首次卡住、第二次成功 → 重试 1 次后正常跑完回合；② `initialize` 永久卡住 → 重试 1 次后明确失败，不无限循环；③ 进入 `session` 请求后才卡住 → **0 次重试**直接失败。',
@@ -25,8 +24,8 @@ const teardown: SourceTeardown = {
       id: 'acp-startup-retry-stages',
       path: 'openhands-sdk/openhands/sdk/agent/acp_agent.py',
       symbol: '_ACP_STARTUP_RETRY_STAGES',
-      lines: [209, 222],
-      role: '限定启动阶段仅在 `initialize` 且遇到 `TimeoutError`/`ConnectionError`/`EOFError` 时允许重试。',
+      lines: [209, 215],
+      role: '阶段和异常白名单',
     },
     {
       id: 'test-acp-startup-retry',
@@ -34,6 +33,13 @@ const teardown: SourceTeardown = {
       symbol: 'test_stall_after_session_request_is_not_retried',
       lines: [56, 97],
       role: '三组对照：initialize 卡一次成功、initialize 永久卡住只试一次、进入 session 请求后卡住不重试。',
+    },
+    {
+      id: 'retry',
+      path: 'openhands-sdk/openhands/sdk/agent/acp_agent.py',
+      symbol: '_start_acp_server_with_retry',
+      lines: [3302, 3319],
+      role: '清理并只重启一次',
     },
   ],
   diagramTitle: 'OpenHands ACP 启动卡死重试边界：仅限无状态 initialize 首阶段',
@@ -68,17 +74,17 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '把重试边界死锁在“发出任何凭据或会话之前”',
+      heading: '同一个超时，为什么有时重开进程，有时直接结束？',
       body: [
-        '在外部子进程协议（ACP）启动流程里，`initialize` 只是能力协商握手，不携带用户凭据也不在服务端创建会话状态；而一旦进入 `authenticate` 或 `new_session` / `load_session`，重试就可能重复扣费、重复建立孤儿会话或撞上认证限流。',
-        'OpenHands 在 `acp_agent.py` 中直接把允许启动重试的阶段声明为常量 `_ACP_STARTUP_RETRY_STAGES = frozenset({"initialize"})`，错误白名单限定为 `(TimeoutError, ConnectionError, EOFError)`。`test_acp_startup_retry.py` 的三个测试函数形成完整闭环：首阶段卡一次后恢复可成功、首阶段永久卡死只重试一次就报错、进入 `session` 请求后再卡死则直接失败绝不重试。',
+        '握手时进程没有回应，可以清理这次启动再尝试一次。到了 `session/new`，服务端却可能已经创建会话，只是响应没有送达。两次请求的错误类型相同，重复执行的后果却不同。',
+        '`_start_acp_server_with_retry` 先按异常类型筛选，再检查当前阶段是否为 `initialize`。满足条件才清理并重建执行器。第二次直接调用启动函数，不会递归进入外层重试。',
+        '用例检查子进程日志。握手连续失败会出现两次 initialize；在新建会话时超时，只看到同一进程的一次 initialize 和一次 session/new。',
       ],
-      evidence: ['acp-startup-retry-stages', 'test-acp-startup-retry'],
+      evidence: ['acp-startup-retry-stages', 'test-acp-startup-retry', 'retry'],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
-        content:
-          '本轮未在本地安装 `openhands-sdk` 依赖运行 pytest，也未接入真实第三方 ACP 服务进程；结论基于固定提交 `27da2e74` 源码与单测静态核对。',
+        content: '本轮未在本地安装 `openhands-sdk` 依赖运行 pytest，也未接入真实第三方 ACP 服务进程；结论基于固定提交 `27da2e74` 源码与单测静态核对。',
       },
     },
   ],
@@ -112,6 +118,12 @@ _ACP_STARTUP_RETRIABLE_ERRORS = (TimeoutError, ConnectionError, EOFError)`,
       ref: '27da2e7',
       url: 'https://github.com/OpenHands/software-agent-sdk/commit/27da2e7455e58bf4d24d585f77a9e1cb2fadf7ee',
       change: '在 `acp_agent.py` 中为 ACP 启动卡死加入仅限 `initialize` 首阶段的一次性重试，并补齐三组对照单测。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 27da2e74',
+      url: 'https://github.com/OpenHands/software-agent-sdk/commit/27da2e7455e58bf4d24d585f77a9e1cb2fadf7ee',
+      change: '初始化阶段错误白名单和一次重启入口都已定位。',
     },
   ],
   engineeringChecklist: [

@@ -9,106 +9,77 @@ const teardown: SourceTeardown = {
   commitSha: 'b57044c80d481a4a2ee235d7f826f74a356755b6',
   analyzedDate: '2026.12',
   sortOrder: 20261218,
-  title: 'AgentScope 会话删除后，迟到的后台回调会不会把它重新建出来？',
-  subtitle: '拆解 `_tool_offload_middleware.py` 与 `service_chat_locking_test.py`：用 `session_generation` 拦截迟到回调落盘，把在线客户端通知与持久层写入彻底分开。',
+  title: 'AgentScope 删除会话后，为什么客户端还能收到一条错误？',
+  subtitle: '沿启动响应、在线通知、事件日志和收件箱追踪一次删除',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '用户已经删掉了会话，但此前卸载到后台运行的工具刚刚完成并返回结果。如果后台回调直接往会话收件箱和持久层写回 `HintBlock` 并触发唤醒，被删的会话就会像僵尸一样被重新建出来。AgentScope 在 `_deliver_result()` 中核对会话存在性与 `session_generation`，对已删会话直接丢弃迟到事件，且只给在线客户端报状态而不写持久层。',
-  keyFindings: [
-    '`_tool_offload_middleware.py`（L143-215）为离线工具任务保存 `session_storage` 与 `session_generation`（启动该工具时的会话代次）；后台结果就绪进入 `_deliver_result()` 时，核对目标会话是否已被删除或代次已变化，若已失效则直接丢弃结果，绝不向持久层重建会话或写入旧事件。',
-    '`test_deleted_continuation_only_notifies_live_clients`（`service_chat_locking_test.py` L252-295）验证了删除后的延续请求与迟到唤醒：返回 404/拒绝延续、不新建会话、不落旧事件，同时明确区分“给当前在线客户端推送终止状态”与“写入持久层”。',
-    '单测使用内存/假存储夹具验证锁与删除边界，未覆盖多节点跨库复制延迟场景。',
-  ],
+  readMinutes: 3,
+  oneLiner: '延续请求已经启动，删除却先完成了。观察在线通知、持久日志和收件箱，可以区分三条不同的写入路径。',
+  keyFindings: ['初始响应为 started，在线错误由后续事件传达。', '旧代次的结果在带存储和代次的投递路径上被拦截。'],
   sourceFiles: [
     {
       id: 'agentscope-offload-generation',
       path: 'src/agentscope/app/middleware/_tool_offload_middleware.py',
       symbol: '_deliver_result',
-      lines: [180, 220],
-      role: '投递卸载工具结果前检查会话存在性与 `session_generation`，丢弃已删除会话的迟到回调，避免重建僵尸会话。',
+      lines: [185, 212],
+      role: '核对存储、代次和投递共用的锁范围',
     },
     {
       id: 'test-agentscope-deleted-session',
       path: 'tests/service_chat_locking_test.py',
       symbol: 'test_deleted_continuation_only_notifies_live_clients',
-      lines: [252, 295],
-      role: '验证会话删除后的延续与迟到回调不落持久层、不重建会话，仅通知在线客户端。',
+      lines: [252, 297],
+      role: '核对 started、错误通知和持久写入次数',
     },
   ],
-  diagramTitle: 'AgentScope 已删会话的迟到回调防复活：核对存在性与 session_generation',
-  diagramCaption: '在线客户端状态通知与持久层写入分账：已删会话返回 404 且丢弃迟到结果，绝不因 upsert 重新建出旧会话。',
-  diagramSvg: `<svg viewBox="0 0 820 236" width="820" height="236" role="img" aria-label="AgentScope 已删会话防迟到回调复活">
-  <rect x="1" y="1" width="818" height="234" rx="14" fill="var(--bg-elevated)" stroke="var(--border)" />
-
-  <rect x="18" y="24" width="194" height="140" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
-  <text x="115" y="54" font-size="13" font-weight="700" text-anchor="middle" fill="var(--accent)">会话已被删除</text>
-  <text x="115" y="84" font-size="11.5" text-anchor="middle" fill="var(--text-secondary)">后台卸载工具迟到完成</text>
-  <text x="115" y="108" font-size="11.5" text-anchor="middle" fill="var(--text-secondary)">或延续请求迟到到达</text>
-
-  <path d="M216 94h28m-5-5 5 5-5 5" fill="none" stroke="var(--accent)" stroke-width="2" />
-
-  <rect x="248" y="24" width="258" height="140" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
-  <text x="377" y="54" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--accent)">_deliver_result 代次核验</text>
-  <text x="377" y="84" font-size="11.5" text-anchor="middle" fill="var(--text)">校验 session 存在性</text>
-  <text x="377" y="108" font-size="11.5" text-anchor="middle" fill="var(--text-secondary)">比对 session_generation</text>
-  <text x="377" y="132" font-size="11.5" text-anchor="middle" fill="var(--text-secondary)">不匹配 → 直接丢弃结果</text>
-
-  <path d="M510 94h28m-5-5 5 5-5 5" fill="none" stroke="var(--accent)" stroke-width="2" />
-
-  <rect x="542" y="24" width="260" height="140" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
-  <text x="672" y="54" font-size="12.5" font-weight="700" text-anchor="middle" fill="var(--accent)">通知与落盘严格分账</text>
-  <text x="672" y="84" font-size="11.5" text-anchor="middle" fill="var(--text)">持久层：不建新会话、不落旧事件</text>
-  <text x="672" y="108" font-size="11.5" text-anchor="middle" fill="var(--text-secondary)">HTTP 延续：返回 404</text>
-  <text x="672" y="132" font-size="11.5" text-anchor="middle" fill="var(--text-secondary)">在线客户端：仅广播状态通知</text>
-
-  <rect x="18" y="180" width="784" height="36" rx="8" fill="var(--accent-soft)" />
-  <text x="410" y="203" font-size="12.5" font-weight="600" text-anchor="middle" fill="var(--text)">后台回调写回必须带 session_generation 条件校验，绝不能盲目 upsert 复活已删会话。</text>
+  diagramTitle: '收到了错误通知，不代表写入了历史',
+  diagramCaption: '删除后的延续请求和后台结果投递是两个入口。',
+  diagramSvg: `<svg viewBox="0 0 820 256" width="820" height="256" role="img" aria-label="收到了错误通知，不代表写入了历史">
+<rect x="1" y="1" width="818" height="254" rx="12" fill="var(--bg-elevated)" stroke="var(--border)" />
+<text x="26" y="31" font-size="15" font-weight="650" fill="var(--text-secondary)">观察点</text>
+<text x="299" y="31" font-size="15" font-weight="650" fill="var(--text-secondary)">看到的结果</text>
+<text x="551" y="31" font-size="15" font-weight="650" fill="var(--text-secondary)">能说明什么</text>
+<path d="M16 48H804" stroke="var(--border)" />
+<text x="26" y="79" font-size="15" font-weight="500" fill="var(--text)">延续请求</text>
+<text x="299" y="79" font-size="15" font-weight="500" fill="var(--text)">started</text>
+<text x="551" y="79" font-size="15" font-weight="650" fill="var(--accent)">请求已启动</text>
+<path d="M16 96H804" stroke="var(--border)" />
+<text x="26" y="127" font-size="15" font-weight="500" fill="var(--text)">在线通道</text>
+<text x="299" y="127" font-size="15" font-weight="500" fill="var(--text)">结束原因为 error</text>
+<text x="551" y="127" font-size="15" font-weight="650" fill="var(--accent)">客户端得知失败</text>
+<path d="M16 144H804" stroke="var(--border)" />
+<text x="26" y="175" font-size="15" font-weight="500" fill="var(--text)">事件历史</text>
+<text x="299" y="175" font-size="15" font-weight="500" fill="var(--text)">空列表</text>
+<text x="551" y="175" font-size="15" font-weight="650" fill="var(--accent)">通知没有追加到日志</text>
+<path d="M16 192H804" stroke="var(--border)" />
+<text x="26" y="223" font-size="15" font-weight="500" fill="var(--text)">后台工具投递</text>
+<text x="299" y="223" font-size="15" font-weight="500" fill="var(--text)">发现会话代次不符</text>
+<text x="551" y="223" font-size="15" font-weight="650" fill="var(--accent)">不向新会话投递</text>
 </svg>`,
   sections: [
     {
-      heading: '为什么“会话删除 + 后台回调”最容易制造僵尸会话',
+      heading: '先看在线客户端看到什么',
       body: [
-        '只要系统允许异步卸载工具或延迟唤醒，删除会话与后台回调之间就必然存在时间窗。如果回调写回路径用的是无条件 `get_or_create_session` 或 `upsert`，晚到半秒的回调就会把刚刚删除的会话重新插回数据库。',
-        '`_tool_offload_middleware.py` 在派发后台任务时绑定了 `session_storage` 和当前 `session_generation`，结果就绪后 `_deliver_result()` 先核对会话是否仍存在且代次一致，一旦会话已删或已重建便直接丢弃结果。`test_deleted_continuation_only_notifies_live_clients` 同时验证了删除后只向在线客户端发通知、绝不向持久层写入旧事件，也不会为迟到延续请求重新建出会话。',
+        '测试先断言响应状态是 `started`，随后检查会话事件通道只发布一次。结束原因是 `error`，提示会话已不存在。这个顺序解释了为什么只检查初始响应会误判操作成功。',
+        '同一测试还检查事件日志为空，`upsert_message` 没有被调用。在线订阅者可以收到失败通知，而下次打开历史时不会读到一条凭空补写的消息。',
       ],
-      evidence: ['agentscope-offload-generation', 'test-agentscope-deleted-session'],
-      callout: {
-        type: 'warning',
-        title: '静态核对范围说明',
-        content:
-          '本轮未在本地安装 `agentscope` 依赖运行 pytest；结论基于固定提交 `b57044c8` 源码与单测静态核对。',
-      },
+      evidence: ['test-agentscope-deleted-session'],
+    },
+    {
+      heading: '同名会话重建时，旧工具该往哪里投递？',
+      body: [
+        '后台工具走另一条路径。配置了存储时，`_deliver_result` 在会话配置锁内读取会话，找不到就返回。如果启动工具时还记录了代次，当前代次不同也会返回。只有通过这些检查才调用 `deliver_to_inbox`。',
+        '检查与投递放在同一个锁范围内，可以避免检查刚通过就被同样遵守这把锁的删除操作打断。没有配置存储时这里不会查询会话，也就不能依赖这层检查。',
+      ],
+      evidence: ['agentscope-offload-generation'],
     },
   ],
   verification: {
-    input:
-      '固定提交 `b57044c8` 的 `_tool_offload_middleware.py` 与 `service_chat_locking_test.py`：模拟会话删除后的延续请求与迟到后台回调。',
-    assertion:
-      '迟到回调核对 `session_generation` 后丢弃，持久层无新会话、无旧事件，延续返回 404，仅通知在线客户端。',
-    result:
-      '本轮未在本地安装 `agentscope` 依赖运行 pytest；结论基于固定提交 `b57044c80d481a4a2ee235d7f826f74a356755b6` 源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部 2 条引用路径、行号与符号文本。',
-    limit:
-      '未运行本地 pytest，未覆盖分布式跨机房异步复制延迟下的删除竞态。',
-    command:
-      '在 agentscope 仓库安装测试依赖后运行：pytest -q tests/service_chat_locking_test.py -k "deleted_continuation"',
+    input: '延续已经启动，但处理时会话不存在；另考察带有旧 generation 的结果。',
+    assertion: '响应为 started，在线通道收到错误，日志为空且消息写入未调用。带存储的旧代次投递提前返回。',
+    result: 'b57044c8 的测试明确检查 started、结束事件和空日志。代次不符的提前返回由 _deliver_result 实现推导。',
+    limit: '本次未运行上游测试。两条路径分别取证，未模拟跨节点锁失效。',
   },
-  invariants: [
-    '后台回调写回前必须校验目标会话仍存在且 `session_generation` 一致，禁止通过 upsert 复活已删除会话。',
-    '给在线客户端发送终止/状态通知不得伴随持久层事件写入。',
-  ],
-  codeExcerpts: [
-    {
-      title: '回调投递前核对会话代次',
-      lang: 'python',
-      code: `session = await self._session_storage.get(session_id)
-if session is None or (
-    self._session_generation is not None and session.generation != self._session_generation
-):
-    return  # 已删除或已重建：丢弃迟到回调，不写持久层`,
-      caption: '本站伪代码，提炼 `_deliver_result()` 防止迟到后台结果复活已删会话的核心检查。',
-    },
-  ],
+  invariants: ['核对会话与写入收件箱之间不能放开双方共用的会话配置锁。'],
   evolutionLog: [
     {
       date: '2026.12.18',
@@ -116,11 +87,14 @@ if session is None or (
       url: 'https://github.com/agentscope-ai/agentscope/commit/b57044c80d481a4a2ee235d7f826f74a356755b6',
       change: '在 `_tool_offload_middleware.py` 中引入 `session_generation` 校验，防止已删会话被迟到回调重建，并分离在线通知与持久层写入。',
     },
+    {
+      date: '2026.12.24',
+      ref: '审校 b57044c8',
+      url: 'https://github.com/agentscope-ai/agentscope/commit/b57044c80d481a4a2ee235d7f826f74a356755b6',
+      change: '删除后的延续测试返回 started，随后发送错误事件，原文声称直接返回 404。',
+    },
   ],
-  engineeringChecklist: [
-    '为每个会话分配单调或随机 `session_generation`，所有后台回调和唤醒消息必须携带并在写前比对。',
-    '严禁在后台回调路径使用 `get_or_create` 创建会话；会话不存在一律丢弃或记审计日志。',
-  ],
+  engineeringChecklist: ['延续请求已启动后删除会话，再单独让旧工具向重建的同名会话返回。', '同时观察在线错误事件、持久日志、消息写入和收件箱投递。'],
   relatedLessonIds: ['background-tasks', 'agent-loop-protocol'],
   relatedArticleIds: ['openai-unrolling-codex'],
 };

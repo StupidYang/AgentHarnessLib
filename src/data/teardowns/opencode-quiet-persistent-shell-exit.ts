@@ -10,16 +10,11 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261218,
   title: 'OpenCode CLI 退出清理持久 shell，为什么不该再唤醒一轮对话？',
-  subtitle: '拆解 `persistent-pty.ts` 与 `noninteractive.test.ts`：通过透传取消查询参数静默取消 job，避免退出清理通知触发额外模型回合。',
+  subtitle: '退出清理需要停止 job，但不应额外启动回合',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '非交互式 CLI 运行结束退出前，需要把会话中还活着的持久 PTY shell 清理掉。如果直接按普通用户取消发一条 `job.cancel`，取消完成的异步通知会通过收件箱再次把已经准备退出的会话唤醒、白白多跑一轮模型对话。OpenCode 在 `job.cancel` 透传查询参数支持静默取消，只停掉 job 而不生成新回合。',
-  keyFindings: [
-    '`packages/server/src/handlers/persistent-pty.ts`（L89）将 `job.cancel` 处理器从仅传 `ctx.params.id` 扩展为 `job.cancel(ctx.params.id, ctx.query)`，使 CLI 退出清理可以传入静默选项，在取消持久 shell job 的同时抑制后续唤醒会话的完成通知。',
-    '`packages/cli/test/run/noninteractive.test.ts`（L318, L380-390）在非交互式退出路径中构造运行中的持久 `shellJob`，验证退出时取消 job 且不因取消通知衍生新一轮对话。',
-    '需要明确边界：静默关闭终端/取消持久 shell 只终止本地会话与 PTY 进程，不等同于回滚该 shell 此前已经完成的外部副作用。',
-  ],
+  readMinutes: 2,
+  oneLiner: '检查退出时的取消参数，还要数一遍模型收到几次请求。只看后台作业消失，发现不了额外的对话回合。',
+  keyFindings: ['退出清理将 quiet 参数传给取消接口。', '模拟客户端检查一次取消及一次 prompt，覆盖额外唤醒这一风险。'],
   sourceFiles: [
     {
       id: 'opencode-pty-job-cancel',
@@ -31,9 +26,9 @@ const teardown: SourceTeardown = {
     {
       id: 'test-opencode-noninteractive-shell',
       path: 'packages/cli/test/run/noninteractive.test.ts',
-      symbol: 'shellJob',
-      lines: [375, 405],
-      role: '非交互 CLI 退出夹具与持久 shell 作业清理验证：取消 job 且取消通知不生成新对话回合。',
+      symbol: 'exit cleanup cancels persistent shells quietly',
+      lines: [932, 948],
+      role: '检查任务 ID、quiet 参数和调用次数',
     },
   ],
   diagramTitle: 'OpenCode 非交互 CLI 退出清理持久 shell：静默取消 vs 普通运行期取消',
@@ -62,17 +57,17 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '拆开“终止资源”与“唤醒模型”两个动作',
+      heading: '退出清理也会变成下一轮输入吗？',
       body: [
-        '在事件驱动的后台 Job 架构里，取消一个后台 shell 通常会产生一条取消完成通知并唤醒所属会话，让模型决定下一步怎么补救。这套机制在交互式对话中途完全合理，但在非交互式 CLI 已经完成任务、临退出前做资源清扫时却成了反效果——清扫本身会把已经结束的会话重新叫醒。',
-        'OpenCode 在 `persistent-pty.ts`（L89）将 `ctx.query` 透传给 `job.cancel(ctx.params.id, ctx.query)`，让退出清理路径显式走静默取消：`noninteractive.test.ts` 验证了退出时持久 shell job 被干净取消，且不会因为取消通知再衍生新一轮模型对话。',
+        '命令行运行结束后，持久 shell 可能还在。普通取消如果又产生回合通知，程序就可能为了处理清理通知而启动新的模型请求。',
+        '路由把查询参数传给 `job.cancel`。上游测试配置一个持久任务，检查客户端只发送一次取消，参数包含 `quiet: true`，同时统计 prompt 调用次数和回合数都为 1。',
+        '这个测试用模拟客户端核对请求契约，不能证明每个操作系统都终止了整个进程树。',
       ],
       evidence: ['opencode-pty-job-cancel', 'test-opencode-noninteractive-shell'],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
-        content:
-          '本轮未在本地安装 `opencode` 依赖运行测试；结论基于固定提交 `243b76b9` 源码与单测静态核对，不把关闭终端等同于外部操作回滚。',
+        content: '本轮未在本地安装 `opencode` 依赖运行测试；结论基于固定提交 `243b76b9` 源码与单测静态核对，不把关闭终端等同于外部操作回滚。',
       },
     },
   ],
@@ -105,6 +100,12 @@ const teardown: SourceTeardown = {
       ref: '243b76b',
       url: 'https://github.com/anomalyco/opencode/commit/243b76b96bfb02dedb35586419055d8ac4d4206c',
       change: '在 `persistent-pty.ts` 中透传取消选项以支持非交互 CLI 退出静默清理持久 shell，不触发新对话回合。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 243b76b9',
+      url: 'https://github.com/anomalyco/opencode/commit/243b76b96bfb02dedb35586419055d8ac4d4206c',
+      change: '原测试段落没有静默取消断言，改到实际核对 quiet 和回合数的用例。',
     },
   ],
   engineeringChecklist: [

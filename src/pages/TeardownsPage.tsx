@@ -771,6 +771,9 @@ export const TeardownsPage: React.FC<Props> = ({
       <div className="section-head" style={{ marginTop: 0 }}>
         <div>
           <h2>一线开源项目源码拆解（共 {ALL_TEARDOWNS.length} 篇）</h2>
+          {teardownId && !selected && (
+            <p role="status">这篇文章已撤下或链接有误。你可以在下方按仓库或主题查找其他拆解。</p>
+          )}
           <p>
             按问题、仓库或子系统筛选。通过固定版本的文件和测试核对实现，演进记录保留不同时间的行为差异。
           </p>

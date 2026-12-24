@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261219,
   title: 'LangGraph 已有线程在 `TranscriptChannel` 和旧消息渠道之间切换会丢历史吗？',
-  subtitle: '拆解 `channels/transcript.py` 与 `test_pregel_transcript.py`：同一 thread 在两种 channel 间双向切换与空写入的兼容边界。',
+  subtitle: '把消息顺序、存储类型和空写入分别验收',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '把既有 thread 从旧消息通道（`add_messages` / `BinaryOperatorAggregate`）迁到新的 `TranscriptChannel`，或因灰度回滚再切回旧通道时，LangGraph 经 `from_checkpoint` 保持消息历史条数完整不丢；同时对全空写入线程与新线程首次空写入划分了清晰边界。',
+  readMinutes: 2,
+  oneLiner: '同一线程切换消息通道时，历史的底层表示可以变化。空历史和首次写入空列表也可能留下不同记录。',
   keyFindings: [
     '`libs/langgraph/langgraph/channels/transcript.py`（`a17c5dc0` L29-180）定义的 `TranscriptChannel` 在 `from_checkpoint` 恢复时兼容既有消息列表快照，使同一 `thread_id` 在新旧消息通道间双向切换时不会清空已有对话。',
     '`test_pregel_transcript.py` 同时覆盖同步与异步执行路径：`test_a_thread_keeps_its_messages_when_the_channel_changes` 与 `test_async_a_thread_keeps_its_messages_when_the_channel_changes` 验证双向切换后历史条数一致；`test_a_thread_whose_writes_are_all_empty_loads_without_its_history` 与 `test_a_new_thread_whose_first_write_is_empty_writes_a_transcript` 明确空写入边界。',
@@ -38,10 +37,11 @@ const teardown: SourceTeardown = {
   ],
   sections: [
     {
-      heading: '双向切换兼容与“空写入”的细微边界',
+      heading: '换通道时，应该比消息内容还是底层表示？',
       body: [
-        '线上图编排升级消息存储通道时，最怕两件事：一是升级后老用户的 thread 历史瞬间归零，二是升级出问题想回滚到旧通道时却读不回新格式。`TranscriptChannel`（`a17c5dc0`）通过 `from_checkpoint` 兼容旧列表格式，并在 `test_pregel_transcript.py` 中分别对同步与异步 Pregel 跑通了同一 thread 在两种 channel 间的双向切换。',
-        '同样值得关注的是“空写入”边界：`test_a_thread_whose_writes_are_all_empty_loads_without_its_history` 与 `test_a_new_thread_whose_first_write_is_empty_writes_a_transcript` 区分了全空写入的旧线程加载行为与新线程首次空写入落盘行为，避免迁移测试只测非空对话而漏掉边界。该验证覆盖同步与异步 Pregel 路径，但不自动覆盖所有第三方 checkpointer 后端。',
+        '给同一个线程保存几条消息，切换通道后再次读取。迁移需要保持的是消息的内容和顺序，持久层可以从普通列表变成转录引用。只比较底层对象类型，会把正常迁移也判成失败。',
+        '`from_checkpoint` 负责从已有状态构造通道。测试既覆盖同步切换也覆盖异步切换，还把只有空写入的旧线程与第一次写入空值的新线程分开。',
+        '旧线程可以没有可遍历的消息历史，而新线程首次空写入仍可能得到 `_TranscriptRef`。因此“读取内容为空”与“从未保存过通道”需要两个断言。',
       ],
       evidence: ['langgraph-transcript-channel', 'test-langgraph-transcript-migration'],
     },
@@ -63,6 +63,12 @@ const teardown: SourceTeardown = {
       ref: 'a17c5dc',
       url: 'https://github.com/langchain-ai/langgraph/commit/a17c5dc0f228aeec0306ff935080b1a8479b1ea2',
       change: '【T-122 首次建立】拆解 LangGraph `TranscriptChannel` 与旧消息通道双向切换及空写入边界（静态核验）。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 a17c5dc0',
+      url: 'https://github.com/langchain-ai/langgraph/commit/a17c5dc0f228aeec0306ff935080b1a8479b1ea2',
+      change: '用旧线程和新线程两种空写入对照，避免把空列表当成没有存储记录。',
     },
   ],
   engineeringChecklist: [

@@ -12,13 +12,13 @@ const teardown: SourceTeardown = {
   title: 'Mem0 TypeScript 的 Memory 重置或关闭时，谁负责关闭向量存储连接？',
   subtitle: '拆解 `Memory.reset()` / `close()` 的连接所有权边界：实例自建连接统一回收、调用方传入客户端不越权关闭。',
   difficulty: '进阶',
-  readMinutes: 6,
+  readMinutes: 4,
   oneLiner:
     '一个 `Memory` 实例同时持有主向量库 `vectorStore`、按需创建的 `_entityStore` 和历史库 `db`。当初始化中途失败、调用 `reset()` 重建或多次并发 `close()` 时，旧连接如果没关会泄漏连接池，如果关错调用方传入的外部客户端又会拖垮同进程其他模块。',
   keyFindings: [
-    '`close()` 把清理挂在单例 `this._closePromise` 上：先等待 `_initPromise` 完成，再用 `Promise.allSettled` 并行关闭主向量库与 `_entityStore`，并在 `finally` 中必关 `db.close()`，即使一个存储抛错也不会漏关其余资源。',
-    '`reset()` 删除集合后调用 `_closeVectorStores().catch(...)` 吞掉旧客户端关闭异常，再清空 `_entityStore` 并重新初始化新向量库，保证旧连接关闭失败不会把 `Memory` 卡死在半废状态。',
-    '连接所有权下沉到具体存储适配器：实例自己创建的 `pgvector` 客户端由 `reset()`/`close()` 回收，而像 `MongoDB({ client })` 这样由调用方传入的外部客户端，在 `store.close()` 时保持打开、不越权关闭。',
+    '并发关闭复用同一份 Promise。',
+    '两个向量存储都获得清理机会，其中一个失败时也会尝试关闭历史数据库。',
+    '重置后需要新客户端，而调用方提供的外部连接仍归调用方管理。',
   ],
   sourceFiles: [
     {
@@ -81,10 +81,10 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '一次 reset 背后其实藏着几个客户端？',
+      heading: '一个 close 抛出异常，后面的资源怎么办？',
       body: [
-        '在 `mem0-ts` 中，一个 `Memory` 实例并不只持有一个向量库连接：除了主 `vectorStore`，启用实体存储时还会按需拉起 `_entityStore`，另外还有历史记录库 `db`。如果 `reset()` 只清数据不关旧客户端，每次重置都会多泄出 1～2 条数据库连接；反过来，如果 `close()` 遇到其中一个存储抛错就提前退出，剩下的存储和历史库句柄就会永久泄漏。',
-        '固定提交 `0cb85aed` 把这两个生命周期理顺了：`Memory.close()` 用 `this._closePromise ??= this._initPromise.then(...)` 保证并发或重复调用共享同一份清理，内部用 `Promise.allSettled` 同时关闭 `vectorStore` 和 `_entityStore`，再用 `finally` 确保 `this.db.close()` 必然执行，之后所有操作统一拒绝并抛出 `"Memory is closed"`。',
+        '`Memory` 可能同时持有主向量存储、实体存储和历史数据库。若依次等待关闭，第一项失败就可能跳过后续清理。另一种风险是两个调用者同时执行 close，重复释放同一资源。',
+        '初始化成功后，并发关闭复用 `_closePromise`。内部通过 `Promise.allSettled` 等待两个向量存储各自尝试关闭，再抛出其中一个失败原因。历史数据库的关闭放在 finally。这样能保证走到相应的清理代码，却不能证明每个底层资源都成功释放。',
       ],
       evidence: ['close-lifecycle', 'test-ownership'],
     },
@@ -98,8 +98,7 @@ const teardown: SourceTeardown = {
       callout: {
         type: 'warning',
         title: '静态核对与驱动边界',
-        content:
-          '上游测试通过 `jest.mock("pg")` 与内存假对象验证关闭与重建次数，并未连接真实 PostgreSQL、MongoDB 或其他第三方向量驱动；各驱动是否都正确实现了 `close()` 及外部客户端所有权标记仍需逐个核对。',
+        content: '上游测试通过 `jest.mock("pg")` 与内存假对象验证关闭与重建次数，并未连接真实 PostgreSQL、MongoDB 或其他第三方向量驱动；各驱动是否都正确实现了 `close()` 及外部客户端所有权标记仍需逐个核对。',
       },
     },
   ],
@@ -147,6 +146,12 @@ const teardown: SourceTeardown = {
       ref: '0cb85ae',
       url: 'https://github.com/mem0ai/mem0/commit/0cb85aede67ed1f814ec3e243f6c02622c902208',
       change: '补齐 `Memory.close()` 幂等终态关闭、`reset()` 容错关闭旧向量存储并重建，以及外部传入客户端不越权关闭的所有权边界。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 0cb85aed',
+      url: 'https://github.com/mem0ai/mem0/commit/0cb85aede67ed1f814ec3e243f6c02622c902208',
+      change: '去掉未测量的连接泄漏数量，区分尝试关闭与成功关闭。',
     },
   ],
   engineeringChecklist: [

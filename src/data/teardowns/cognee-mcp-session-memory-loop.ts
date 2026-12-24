@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261216,
   title: 'Cognee MCP 记忆怎么从这一轮对话变成可检索的长期经验？',
-  subtitle: '拆解 `cognee-mcp/src/server.py`：`remember_turn` → `add_feedback` → `improve` 的会话记忆闭环与归属校验。',
+  subtitle: '默认目录、工具检索和反馈归属检查',
   difficulty: '进阶',
-  readMinutes: 7,
-  oneLiner:
-    '很多 MCP 记忆服务只提供“存一段文本 / 搜一段文本”，无法把一轮对话的正负反馈沉淀成长期经验。Cognee MCP 将 `remember_turn`、`add_feedback` 和 `improve` 串成固定协议闭环，并在写入反馈或提炼前强制校验会话存在性与归属，拒绝把未知或他人的会话写脏。',
+  readMinutes: 4,
+  oneLiner: '会话已经创建，反馈工具却没出现在默认列表里。沿着搜索和间接调用找到它，再核对评分写到了哪一轮问答。',
   keyFindings: [
     '默认模式下，MCP 工具集把每轮必用的会话闭环（`create_session`、`remember_turn`、`add_feedback`、`improve`）暴露为可按协议发现和调用的工具链：`remember_turn` 记录问答并产出 `qa_id`，`add_feedback` 绑定 1–5 整数评分与文字评论，`improve` 读取评论并提炼长期经验。',
     '`add_feedback()`（`server.py` L1470-1520）先做严格参数校验（拒绝空 `qa_id`、布尔值或越界分数），随后必须先查 `cognee_client.get_session(session_id, last_n=0)` 核实会话存在与归属——遇到不存在或无归属的会话直接返回错误、不落任何写入。',
@@ -75,9 +74,10 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '把会话记忆做成四步 MCP 协议闭环，而不是裸写文本',
+      heading: '默认列表里找不到反馈工具怎么办？',
       body: [
-        '在 `cognee-mcp/src/server.py` 中，Cognee 没有把记忆简化成单一的 `store`/`search`，而是按对话生命周期暴露了 `create_session`、`remember_turn`、`add_feedback` 与 `improve`。`test_the_whole_loop_runs_over_the_protocol_in_default_mode` 验证了在默认模式下，客户端通过标准 MCP 协议即可发现这组工具并走通完整链路：每轮对话先用 `remember_turn` 拿到 `qa_id`，用户表达对错后通过 `add_feedback` 记下 1–5 分与具体评论，最后由 `improve` 消费这些评论提炼出长期可检索经验。',
+        '上游测试连接 MCP 后先列工具。`create_session`、`remember_turn` 和 `improve` 都在列表，`add_feedback` 却不在。如果把四步流程直接写成四个同名顶层调用，就会卡在第三步。',
+        '先建会话并记下一轮问答，分别保存 `session_id` 和 `qa_id`。用 `search_tools` 检索反馈工具，再通过 `call_tool` 传入 `add_feedback` 和这两个标识，示例评分为 5。最后调用 `improve`，检查它接收的数据集与原会话一致。',
       ],
       evidence: ['mcp-add-feedback', 'test-mcp-whole-loop'],
     },
@@ -85,14 +85,13 @@ const teardown: SourceTeardown = {
       heading: '写前归属守卫：未知会话绝不被当作有归属的对象写入',
       body: [
         '`add_feedback()` 的关键工程细节在于写前双重防线：首先拒绝空 `qa_id`、布尔值（Python 中 `isinstance(True, int)` 为真，因此显式排除 `isinstance(score, bool)`）和越界分值；其次在真正写入反馈之前先查 `get_session(session_id, last_n=0)` 核实该会话存在且归属当前调用方。',
-        '`test_add_feedback_refuses_unknown_and_foreign_sessions_before_writing` 确认，对不存在的 `' + "nope" + '` 会话或他人会话调用 `add_feedback` 会直接返回错误且不写入任何记录。同理，`improve` 也会检查会话集合的归属与 dataset 绑定，拒绝混入跨属会话。',
+        '`test_add_feedback_refuses_unknown_and_foreign_sessions_before_writing` 确认，对不存在的 `nope` 会话或他人会话调用 `add_feedback` 会直接返回错误且不写入任何记录。同理，`improve` 也会检查会话集合的归属与 dataset 绑定，拒绝混入跨属会话。',
       ],
       evidence: ['mcp-add-feedback', 'test-mcp-refuse-unknown'],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
-        content:
-          '本轮未在本地安装 `cognee-mcp` 依赖运行 pytest，也未接入真实图/向量后端评测提炼耗时与收敛质量；结论基于固定提交 `8ddf84a3` 源码与单测静态核对。',
+        content: '本轮未在本地安装 `cognee-mcp` 依赖运行 pytest，也未接入真实图/向量后端评测提炼耗时与收敛质量；结论基于固定提交 `8ddf84a3` 源码与单测静态核对。',
       },
     },
   ],
@@ -130,6 +129,12 @@ if session is None:
       ref: '8ddf84a',
       url: 'https://github.com/topoteretes/cognee/commit/8ddf84a33f9489b58cbe66433386aab62cc52a4e',
       change: '梳理 Cognee MCP 的 `remember_turn` → `add_feedback` → `improve` 会话记忆闭环与写前归属校验边界。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 8ddf84a3',
+      url: 'https://github.com/topoteretes/cognee/commit/8ddf84a33f9489b58cbe66433386aab62cc52a4e',
+      change: '默认工具列表没有 add_feedback，补齐搜索与间接调用步骤。',
     },
   ],
   engineeringChecklist: [
