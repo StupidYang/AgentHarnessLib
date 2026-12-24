@@ -9,103 +9,72 @@ const teardown: SourceTeardown = {
   commitSha: 'e657f874abd8400193fc239226b35b0962d6a67a',
   analyzedDate: '2026.12',
   sortOrder: 20261218,
-  title: 'DeepAgents 最新检查点没写 `agent` 字段，线程原来的 agent 会丢吗？',
-  subtitle: '拆解 `deepagents_code/sessions.py` 的 `get_thread_agent`：跳过稀疏检查点向前回溯，找回最近一个有效的 `agent` 归属。',
+  title: 'DeepAgents 最新检查点没有代理名，如何找回线程归属？',
+  subtitle: '用根检查点和工具子图记录复现一次归属丢失',
   difficulty: '入门',
-  readMinutes: 5,
-  oneLiner:
-    'LangGraph 检查点存储里，后续写入的某些中间或辅助 checkpoint 可能是稀疏的——元数据里并没有重复写 `agent` 字段。如果 `get_thread_agent()` 只看最新一条 checkpoint 的 metadata，线程就会瞬间“失忆”丢失自己原本绑定的 agent。DeepAgents 通过向前回溯跳过缺字段检查点，定位最近一条有效 `agent` 记录。',
-  keyFindings: [
-    '`deepagents_code/sessions.py`（L1890-1925）中的 `get_thread_agent(thread_id)` 在解析线程归属 agent 时，不再只读最新一条检查点，而是按时间倒序跳过缺少 `agent` 字段的稀疏检查点，返回最近一个非空有效值。',
-    '`tests/unit_tests/test_sessions.py`（L420-455）的 `test_get_thread_agent_skips_checkpoints_without_agent` 在临时 SQLite 检查点库上构造“较早 checkpoint 有 `agent`、后续最新 checkpoint 无 `agent`”的序列，验证解析准确返回较早的有效 agent 名称。',
-    '该解析仅针对本地 LangGraph SQLite checkpointer 中的单线程检查点序列，未覆盖跨库同步。',
-  ],
+  readMinutes: 3,
+  oneLiner: '工具子图刚写下一条检查点，线程列表却可能突然失去代理名。问题出在先取最新记录，还是先筛选字段。',
+  keyFindings: ['查询先过滤 agent_name 为空的行，再按 checkpoint_id 倒序取一行。', '元数据中的空字符串和缺少字段对 SQL 过滤的影响不同。'],
   sourceFiles: [
     {
-      id: 'deepagents-get-thread-agent',
-      path: 'libs/code/deepagents_code/sessions.py',
-      symbol: 'get_thread_agent',
-      lines: [1890, 1930],
-      role: '沿线程检查点历史向前回溯，跳过不含 `agent` 元数据的稀疏检查点，解析最近有效 agent。',
-    },
-    {
-      id: 'test-deepagents-sparse-agent',
+      id: 'ref-1',
       path: 'libs/code/tests/unit_tests/test_sessions.py',
       symbol: 'test_get_thread_agent_skips_checkpoints_without_agent',
-      lines: [420, 455],
-      role: '构造先有 `agent`、后无 `agent` 的稀疏检查点序列，验证 `get_thread_agent` 不丢失原归属。',
+      lines: [420, 436],
+      role: '同一线程插入三条元数据不同的检查点',
+    },
+    {
+      id: 'ref-2',
+      path: 'libs/code/deepagents_code/sessions.py',
+      symbol: 'get_thread_agent',
+      lines: [1890, 1914],
+      role: 'SQLite 过滤条件、排序与读取',
     },
   ],
-  diagramTitle: 'DeepAgents 稀疏检查点解析：跳过空 metadata 回溯最近有效 agent',
-  diagramCaption: '最新 checkpoint 不一定携带全部元字段；回溯查找保证线程恢复时绑定正确的 agent。',
-  diagramSvg: `<svg viewBox="0 0 820 226" width="820" height="226" role="img" aria-label="DeepAgents 稀疏检查点回溯 agent 字段">
-  <rect x="1" y="1" width="818" height="224" rx="14" fill="var(--bg-elevated)" stroke="var(--border)" />
-
-  <rect x="18" y="26" width="220" height="126" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
-  <text x="128" y="56" font-size="13" font-weight="700" text-anchor="middle" fill="var(--accent)">Checkpoint #1（较早）</text>
-  <text x="128" y="88" font-size="11.5" text-anchor="middle" fill="var(--text)">metadata.agent = "coder"</text>
-  <text x="128" y="116" font-size="11.5" text-anchor="middle" fill="var(--text-secondary)">记录了有效归属</text>
-
-  <path d="M242 89h30m-5-5 5 5-5 5" fill="none" stroke="var(--accent)" stroke-width="2" />
-
-  <rect x="276" y="26" width="228" height="126" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
-  <text x="390" y="56" font-size="13" font-weight="700" text-anchor="middle" fill="var(--accent)">Checkpoint #2（最新）</text>
-  <text x="390" y="88" font-size="11.5" text-anchor="middle" fill="var(--text)">metadata 无 agent 字段</text>
-  <text x="390" y="116" font-size="11.5" text-anchor="middle" fill="var(--text-secondary)">稀疏检查点 → 跳过继续回溯</text>
-
-  <path d="M508 89h30m-5-5 5 5-5 5" fill="none" stroke="var(--accent)" stroke-width="2" />
-
-  <rect x="542" y="26" width="260" height="126" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
-  <text x="672" y="56" font-size="13" font-weight="700" text-anchor="middle" fill="var(--accent)">get_thread_agent() 结果</text>
-  <text x="672" y="88" font-size="11.5" text-anchor="middle" fill="var(--text)">返回 "coder"</text>
-  <text x="672" y="116" font-size="11.5" text-anchor="middle" fill="var(--text-secondary)">不因稀疏写丢掉原 agent</text>
-
-  <rect x="18" y="170" width="784" height="36" rx="8" fill="var(--accent-soft)" />
-  <text x="410" y="193" font-size="12.5" font-weight="600" text-anchor="middle" fill="var(--text)">读取稀疏检查点元数据时，把“字段缺失”当成继承沿用，而非清空归属。</text>
+  diagramTitle: '三条记录中哪条决定线程归属？',
+  diagramCaption: '按 checkpoint_id 倒序展示。先过滤 NULL，再取第一条。',
+  diagramSvg: `<svg viewBox="0 0 820 208" width="820" height="208" role="img" aria-label="三条记录中哪条决定线程归属？">
+<rect x="1" y="1" width="818" height="206" rx="12" fill="var(--bg-elevated)" stroke="var(--border)" />
+<text x="26" y="31" font-size="15" font-weight="650" fill="var(--text-secondary)">检查点</text>
+<text x="299" y="31" font-size="15" font-weight="650" fill="var(--text-secondary)">agent_name</text>
+<text x="551" y="31" font-size="15" font-weight="650" fill="var(--text-secondary)">查询结果</text>
+<path d="M16 48H804" stroke="var(--border)" />
+<text x="26" y="79" font-size="15" font-weight="500" fill="var(--text)">c_sub</text>
+<text x="299" y="79" font-size="15" font-weight="500" fill="var(--text)">缺失</text>
+<text x="551" y="79" font-size="15" font-weight="650" fill="var(--accent)">跳过</text>
+<path d="M16 96H804" stroke="var(--border)" />
+<text x="26" y="127" font-size="15" font-weight="500" fill="var(--text)">b_root</text>
+<text x="299" y="127" font-size="15" font-weight="500" fill="var(--text)">agent1</text>
+<text x="551" y="127" font-size="15" font-weight="650" fill="var(--accent)">命中并返回</text>
+<path d="M16 144H804" stroke="var(--border)" />
+<text x="26" y="175" font-size="15" font-weight="500" fill="var(--text)">a_first</text>
+<text x="299" y="175" font-size="15" font-weight="500" fill="var(--text)">缺失</text>
+<text x="551" y="175" font-size="15" font-weight="650" fill="var(--accent)">不再需要检查</text>
 </svg>`,
   sections: [
     {
-      heading: '为什么不能只查最新一条 checkpoint 的 metadata',
+      heading: '用三条记录复现',
       body: [
-        '在基于 LangGraph checkpointer 的会话管理里，不同阶段（如内部状态更新、工具恢复或子命名空间）写入的新 checkpoint 并不总是重复携带顶层 `agent` 字段。如果 `get_thread_agent()` 只取最新一条记录，一旦最新记录省略了 `agent`，恢复线程就会错误回退成默认 agent。',
-        '`sessions.py` 的 `get_thread_agent()` 改为遍历该线程的检查点记录并跳过无 `agent` 字段的条目，命中最近一条有效记录即返回；`test_get_thread_agent_skips_checkpoints_without_agent` 在临时 SQLite 库中验证了该行为（未覆盖跨库同步）。',
+        '测试把三条记录写入线程 `mixed`。`a_first` 只有来源，`b_root` 写着 `agent_name=agent1`，较新的 `c_sub` 属于工具子图，只记了线程 ID。直接查询最后一行会得到空值。',
       ],
-      evidence: ['deepagents-get-thread-agent', 'test-deepagents-sparse-agent'],
-      callout: {
-        type: 'warning',
-        title: '静态核对范围说明',
-        content:
-          '本轮未在本地安装 `deepagents_code` 依赖运行 pytest；结论基于固定提交 `e657f874` 源码与单测静态核对。',
-      },
+      evidence: ['ref-1'],
+    },
+    {
+      heading: '让数据库找到最近一次明确的归属',
+      body: [
+        '`get_thread_agent` 把线程条件和 `json_extract` 的非空过滤写进同一个 WHERE 子句。随后按 `checkpoint_id DESC` 排序，限制一条。这里没有把整条历史读回 Python 遍历。',
+        '没有符合条件的行才返回 None。SQL 过滤的是 NULL，空字符串仍可能通过。',
+      ],
+      evidence: ['ref-2'],
     },
   ],
   verification: {
-    input:
-      '固定提交 `e657f874` 的 `sessions.py` 与 `test_sessions.py`：构造较早 checkpoint 有 `agent`、最新 checkpoint 无 `agent` 的稀疏序列。',
-    assertion:
-      '`get_thread_agent()` 跳过无 `agent` 的最新记录，准确返回较早检查点中的有效 `agent`。',
-    result:
-      '本轮未在本地安装 `deepagents_code` 依赖运行 pytest；结论基于固定提交 `e657f874abd8400193fc239226b35b0962d6a67a` 源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部 2 条引用路径、行号与符号文本。',
-    limit:
-      '未运行本地 pytest，未覆盖分布式跨库同步或检查点被截断清理后的归属恢复。',
-    command:
-      '在 deepagents 仓库安装测试依赖后运行：pytest -q libs/code/tests/unit_tests/test_sessions.py -k "skips_checkpoints_without_agent"',
+    input: 'mixed 线程按 ID 先后拥有 a_first、b_root 和 c_sub，只有中间一行带代理名。',
+    assertion: '结果为 agent1，最新子图行没有遮蔽根记录。',
+    result: '已在固定版本 e657f874 核对 test_get_thread_agent_skips_checkpoints_without_agent、get_thread_agent。',
+    limit: '本次未运行上游测试。这个查询依赖检查点 ID 的排序约定，不按墙钟时间挑选。',
   },
-  invariants: [
-    '解析线程的 `agent` 归属时，必须跳过缺少该字段的稀疏检查点向前回溯，直到找到最近有效值或耗尽历史。',
-  ],
-  codeExcerpts: [
-    {
-      title: '向前回溯稀疏检查点找回最近有效 agent',
-      lang: 'python',
-      code: `for checkpoint in list_checkpoints_newest_first(thread_id):
-    agent = (checkpoint.metadata or {}).get("agent")
-    if agent:
-        return agent
-return None`,
-      caption: '本站伪代码，提炼 `get_thread_agent()` 处理稀疏检查点元数据的回溯逻辑。',
-    },
-  ],
+  invariants: ['最近一次声明代理名的记录可能早于最新一次写入。'],
   evolutionLog: [
     {
       date: '2026.12.18',
@@ -113,10 +82,14 @@ return None`,
       url: 'https://github.com/langchain-ai/deepagents/commit/e657f874abd8400193fc239226b35b0962d6a67a',
       change: '在 `deepagents_code/sessions.py` 中使 `get_thread_agent()` 跳过稀疏检查点回溯最近有效 `agent` 字段。',
     },
+    {
+      date: '2026.12.24',
+      ref: '审校 e657f874',
+      url: 'https://github.com/langchain-ai/deepagents/commit/e657f874abd8400193fc239226b35b0962d6a67a',
+      change: '查询先过滤 agent_name 为空的行，再按 checkpoint_id 倒序取一行。',
+    },
   ],
-  engineeringChecklist: [
-    '从检查点元数据读取线程级粘性属性（如 `agent`、`workspace`）时，不要只读最后一条——支持向前回溯跳过稀疏检查点。',
-  ],
+  engineeringChecklist: ['向同一线程追加缺少 agent_name 的工具子图记录。', '确认返回 agent1，再用全为空值的线程对照 None。'],
   relatedLessonIds: ['memory-and-long-running', 'agent-loop-protocol'],
   relatedArticleIds: ['anthropic-harness-long-running-apps'],
 };
