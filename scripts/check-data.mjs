@@ -222,6 +222,7 @@ for (const m of roadmapSrc.matchAll(/sublabel: 'Step (\d{2})[^']*',(?:(?!\n  \},
 const teardownsDir = path.join(root, 'src/data/teardowns');
 const validSubsystems = new Set(['compaction', 'memory', 'subagent', 'retrieval', 'runtime-protocol', 'sandbox', 'evals-observability']);
 const teardownIds = new Set();
+const checklistOwners = new Map();
 if (fs.existsSync(teardownsDir)) {
   const files = fs
     .readdirSync(teardownsDir)
@@ -239,6 +240,19 @@ if (fs.existsSync(teardownsDir)) {
     }
 
     const { default: article } = await import('../src/data/teardowns/' + file);
+    // Catch copied task briefs and whole checklists. Source semantics still need review.
+    const paragraphs = article.sections.flatMap((section) => section.body ?? []);
+    if (paragraphs.some((p) => /本轮复核默认分支改动|建议验收[：:]/.test(p))) {
+      fail(file + ': replace task-board instructions with a worked example');
+    }
+    const checklist = article.engineeringChecklist.map((line) => line.replace(/\s+/g, '')).sort();
+    if (checklist.length >= 2) {
+      const key = JSON.stringify(checklist);
+      if (checklistOwners.has(key)) {
+        fail(file + ': engineering checklist duplicates ' + checklistOwners.get(key));
+      }
+      checklistOwners.set(key, file);
+    }
     const fullSha = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
     if (!fullSha.test(article.commitSha)) fail(file + ': use a full Git object ID');
     if (!/^[\w.-]+\/[\w.-]+$/.test(article.repo) || article.repoUrl !== 'https://github.com/' + article.repo) {
