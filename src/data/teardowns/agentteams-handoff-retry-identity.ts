@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261219,
   title: 'AgentTeams 失败派单重试，怎样保证仍针对原任务？',
-  subtitle: '拆解 `task_retry_handoff_cmd.go` 与 `task_handoff_retry_test.go`：校验 `<main-task-id>`、`matrix:$` 尝试 ID 与未计划状态，阻断已规划任务被误重试。',
+  subtitle: '用 403、409 和 202 分辨权限、身份冲突与成功受理',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '首次派单失败后执行 `agt task retry-handoff <main-task-id> --attempt matrix:$...` 时，CLI 与服务端共同校验精确任务 ID、失败尝试的 `retryNativeId` 以及任务尚未进入已规划态；一旦任务已经推进到规划之后，重试请求会被拒绝，防止旧派单重试覆盖正在执行的计划。',
+  readMinutes: 2,
+  oneLiner: '同一任务可能派发多次。重试需要对上原尝试标识，还要检查任务此刻是否仍然允许重新派发。',
   keyFindings: [
     '`cmd/agt/task_retry_handoff_cmd.go`（`8921960a` L13-35）强制要求合法的 `<main-task-id>` 与以 `matrix:$` 开头的 `--attempt`（来自 `task.notifications.handoff.retryNativeId`），请求固定指向 `/api/v1/tasks/<taskId>/retry-handoff`，在入口层就阻止无身份盲目重试。',
     '`internal/server/task_handoff_retry_test.go`（`TestFailedHandoffCanRetryOnlyTheSameUnplannedTask`）对照了同一未计划任务与任务已规划后的重试：只有针对同一未计划任务的精确失败尝试才允许放行，任务一旦进入已规划态即拒绝重试。',
@@ -38,10 +37,11 @@ const teardown: SourceTeardown = {
   ],
   sections: [
     {
-      heading: '从 CLI 到服务端：三重身份与状态校验防误重发',
+      heading: '重试要认准哪几个身份？',
       body: [
-        '在多 Agent 团队派单链路里，首次派单失败后如果只凭“重发最近一条失败任务”做恢复，极易撞上两个坑：一是把重试发给了另一个同名任务，二是原任务其实已经由别处推进到规划阶段，迟到的重试反而把新状态冲掉。',
-        'AgentTeams 在 `task_retry_handoff_cmd.go` 中要求操作者同时提供精确的 `<main-task-id>` 与 `task.notifications.handoff.retryNativeId`（必须以 `matrix:$` 开头），服务端再校验该任务仍处于未计划（unplanned）状态且尝试 ID 匹配后才放行重投（`TestFailedHandoffCanRetryOnlyTheSameUnplannedTask` 静态核验；范围限于 CLI 到服务端状态机，不含网关模型路由）。',
+        '派单失败后先保存服务端返回的 `retryNativeId`。上游示例是 `matrix:$first`。单独保存标题或任务号，无法说明希望重试的是哪一次。',
+        '测试让 TeamLeader 持正确 ID 请求，得到 403。换管理员但提交 `matrix:$wrong`，得到 409。允许重试时，管理员使用原 ID 得到 202，记录里的事件和任务保持不变，重放计数变成 1。',
+        '若任务已进入规划阶段，即使管理员持有原 ID，也会遇到冲突。202 只能说明请求已受理。',
       ],
       evidence: ['agentteams-retry-handoff-cli', 'test-agentteams-retry-handoff'],
     },
@@ -63,6 +63,12 @@ const teardown: SourceTeardown = {
       ref: '8921960',
       url: 'https://github.com/agentscope-ai/AgentTeams/commit/8921960aac470bbcbb42938c7acd6514347e324e',
       change: '【T-109 首次建立】拆解 AgentTeams 失败派单重试的 CLI 参数与服务端未计划任务身份校验（静态核验）。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 8921960a',
+      url: 'https://github.com/agentscope-ai/AgentTeams/commit/8921960aac470bbcbb42938c7acd6514347e324e',
+      change: '补入同一任务下错误尝试 ID、错误角色与成功受理的对照。',
     },
   ],
   engineeringChecklist: [

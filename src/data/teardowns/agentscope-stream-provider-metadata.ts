@@ -12,13 +12,13 @@ const teardown: SourceTeardown = {
   title: 'AgentScope 流式进度发出以后，最终 token 统计会不会把先前的快照悄悄改掉？',
   subtitle: '拆解 Anthropic 流式适配器：用新建/复制 `ChatUsage` 保护历史块快照，并让空内容流也能带出最终用量与响应 ID。',
   difficulty: '进阶',
-  readMinutes: 6,
+  readMinutes: 3,
   oneLiner:
     '流式调用把第一块 `ChatResponse` 发出去后，消费方把这块对象存进了进度日志。等 `message_delta` 带来最终的 `output_tokens` 和总耗时时，如果适配器直接原地修改之前那个 `ChatUsage` 实例，历史进度快照就会被事后篡改。',
   keyFindings: [
-    '收到 `message_delta` 的最终用量或更新耗时时，适配器通过重新构造 `ChatUsage(...)` 或 `dataclasses.replace(usage, time=...)` 生成新对象，绝不原地修改已 `yield` 出去的旧 `ChatUsage` 引用。',
-    '即使整条流没有任何文本/工具内容，只要带回最终 `usage` 或满足 `emit_id_only`（结束且有 `response_id`），适配器依然会产出尾块，把用量与响应 ID 传递给流式累加器。',
-    '如果流在没有收到 `stop_reason` 的情况下结束（`not finished`），适配器主动抛出 `EOFError`，避免把断流误判为正常完成的空响应。',
+    '用量块需要保存当时的值，累计输出从 1 变为 12 时不应改写第一块。',
+    '空正文不意味着没有元数据，只有 ID 的尾块有单独的发送条件。',
+    '没有结束原因的断流不能当作正常完成。',
   ],
   sourceFiles: [
     {
@@ -39,8 +39,22 @@ const teardown: SourceTeardown = {
       id: 'test-late-usage',
       path: 'tests/model_anthropic_test.py',
       symbol: 'test_stream_usage_from_message_delta_without_start_usage',
-      lines: [1401, 1475],
-      role: '构造首块 `usage=None`、尾块 `message_delta` 补齐用量的模拟流，验证第一块保留 `usage=None` 而最终块携带完整用量与原响应 ID。',
+      lines: [1401, 1485],
+      role: '首块与末块的 ID 和用量对照',
+    },
+    {
+      id: 'snapshot-test',
+      path: 'tests/model_anthropic_test.py',
+      symbol: 'test_stream_message_delta_does_not_mutate_prior_chunk_usage',
+      lines: [1313, 1399],
+      role: '检查历史块仍为 1，末块已更新到 12',
+    },
+    {
+      id: 'empty-test',
+      path: 'tests/model_anthropic_test.py',
+      symbol: 'test_stream_empty_content_preserves_usage_and_id',
+      lines: [1233, 1311],
+      role: '没有正文时也保留 ID 与用量',
     },
   ],
   diagramTitle: 'Anthropic 流式适配器：不可变快照更新与空内容元数据透传',
@@ -78,20 +92,20 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '为什么流式用量不能在旧对象上原地累加',
+      heading: '把第一块保存起来，等流结束再读',
       body: [
-        '在流式 SDK 中，上层观测器或 UI 经常把每次 `yield` 出来的 `ChatResponse` 放进列表留作时间线快照。如果适配器在循环外部只维护一个可变 `ChatUsage`，等到 `message_delta` 到达时直接改它的 `output_tokens` 或 `time`，前面早就发出去的每一块 `ChatResponse.usage` 都会被一并改写，事后排查首字耗时或增量进度时会看到全篇一样的终态数字。',
-        '固定提交 `cf5e6303` 在 `_anthropic/_model.py` 里明确避免原地修改：当 `message_delta` 带来新 `event.usage` 时，重新实例化一个新的 `ChatUsage(...)`（合并未缓存输入、缓存写入、缓存命中与输出 token）；如果只有 `stop_reason` 而没有新用量，则用 `replace(usage, time=elapsed.total_seconds())` 生成新副本，让历史块保持当时的耗时与用量快照。',
+        '上游构造一条流，开始时有 100 个输入 token 和 1 个输出 token，末尾事件把输出累计数更新为 12。若两个响应块共用一个可变用量对象，流结束后回头看第一块，它也会显示 12。',
+        '适配器构造新的 `ChatUsage`，更新时间时还使用 `replace` 返回副本。测试先收齐响应，再确认第一块的输出仍为 1，尾块是 12，两块输入都是 100。',
       ],
-      evidence: ['fresh-usage', 'test-late-usage'],
+      evidence: ['fresh-usage', 'test-late-usage', 'snapshot-test'],
     },
     {
-      heading: '空内容流怎么带回元数据，以及只覆盖单一适配器的限制',
+      heading: '没有文本的最后一块还要不要发？',
       body: [
-        '另一个常见边界是“模型流里没有可见文本块（或所有文本已在前面块发完），最后一条 `message_delta` 只带了最终用量或响应 ID”。如果产出条件只检查 `if delta_res.content`，尾块的 token 统计和 `response_id` 就会被静默丢弃。代码通过 `delta_res.content or delta_res.usage or delta_res.finished_reason != FinishedReason.COMPLETED or emit_id_only` 放行这类纯元数据尾块；同时在流结束却未见到 `stop_reason` 时直接抛出 `EOFError`。',
-        '需要强调的是，本文核验范围严格限定在 `src/agentscope/model/_anthropic/_model.py` 与 `tests/model_anthropic_test.py`，不能直接外推到 OpenAI、Gemini 或 DashScope 等其他模型适配器——跨厂商接入观测与计费系统时，仍需逐个核对对应适配器是否也做到了快照不可变与空内容元数据透传。',
+        '另一组用例开头没有用量，只有响应 ID。最终用量到达时，第一块仍没有 usage，尾块才出现完整统计。若整条流都没有正文，适配器还需要判断是否发送只有 ID 的尾块。',
+        '`emit_id_only` 要求消息已经结束、先前没有内容、存在响应 ID 且没有用量。若流关闭却一直没有收到结束原因，此路径会抛出 `EOFError`。这些行为只针对这里引用的 Anthropic 适配器。',
       ],
-      evidence: ['emit-id-only', 'test-late-usage'],
+      evidence: ['emit-id-only', 'test-late-usage', 'empty-test'],
     },
   ],
   verification: {
@@ -129,6 +143,12 @@ if delta_res.content or delta_res.usage or emit_id_only:
       ref: 'cf5e630',
       url: 'https://github.com/agentscope-ai/agentscope/commit/cf5e6303f4e3ec33c01d86ce6151f1790a95562e',
       change: '在 Anthropic 流式适配器中以不可变方式构造终态 `ChatUsage` 保护历史块快照，并支持空内容流携带最终用量与 `response_id`。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 cf5e6303',
+      url: 'https://github.com/agentscope-ai/agentscope/commit/cf5e6303f4e3ec33c01d86ce6151f1790a95562e',
+      change: '用 1 和 12 两个输出计数核对历史快照，补齐空内容和迟到用量的断言。',
     },
   ],
   engineeringChecklist: [

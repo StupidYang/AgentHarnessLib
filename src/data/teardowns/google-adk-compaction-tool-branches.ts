@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261218,
   title: 'Google ADK 工具子代理的旁支事件，会不会偷偷混进主 Agent 摘要？',
-  subtitle: '拆解 `apps/compaction.py` 的 `_without_tool_sub_branch_events`：压缩前按 `event.branch` 剥离工具子分支，防止子代理内部对话污染主线摘要。',
+  subtitle: '在摘要输入和下一轮模型请求里各查一次',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '主 Agent 调用 `AgentTool` 等工具子代理时，子代理内部产生的旁支事件也会落进同一个 Session 事件列表，只是带有独立的工具子分支标识 `event.branch`。如果压缩器直接把整个 Session 事件列表喂给 summarizer，子代理的内部草稿就会混进主 Agent 的长期摘要。Google ADK 在压缩前专门用 `_without_tool_sub_branch_events()` 把旁支过滤干净。',
+  readMinutes: 2,
+  oneLiner: '主代理看不到的子任务文本，仍可能经由共享日志进入摘要。测试需要确认压缩确实发生过，再检查两处输入。',
   keyFindings: [
     '`apps/compaction.py`（L594-640）新增 `_without_tool_sub_branch_events()`，在送入摘要生成器之前按 `event.branch` 剔除工具子代理产生的旁支事件，仅保留主线分支事件参与压缩。',
     '`tests/unittests/apps/test_compaction_tool_branch_e2e.py`（L152-198）在同一历史里同时放入主线用户消息和工具子分支文本，触发压缩后双重断言：summarizer 收到的输入与最终发往模型的请求都**不包含**工具子分支文本。',
@@ -67,17 +66,17 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '让压缩器的可见范围与主 Agent 保持同一个分支边界',
+      heading: '一条隐藏信息可能经过摘要重新进入主对话',
       body: [
-        '在 Google ADK 的设计中，主 Agent 与 `AgentTool` 工具子代理共用同一个 Session 日志，但子代理的内部推理和工具调用会被打上子分支标签（`event.branch`），运行时上下文编译器对主 Agent 隐藏这些旁支。',
-        '如果压缩器（`apps/compaction.py`）忘记执行同样的分支过滤，就会在压缩时把原本隐藏的旁支文本汇总进主 Agent 的摘要里，变相打破隔离。`_without_tool_sub_branch_events()` 补齐了这一漏网点，`test_compaction_summary_leaves_out_tool_sub_branch_events` 端到端确认 summarizer 输入和压缩后的最终模型请求均不含子分支文本。',
+        '主代理和作为工具运行的子代理共用会话日志。如果模型请求会过滤工具旁支，而摘要却读取整份日志，子代理内部文本就可能先进入摘要，再随摘要回到主代理。',
+        '`_without_tool_sub_branch_events` 在压缩前过滤工具旁支。测试分别给主对话和子分支放入容易识别的文本。先确认首个问题确实进入摘要器，再检查旁支文本既不在摘要输入里，也不在最终模型请求里。',
+        '第一条正向检查很重要。若压缩从未触发，单独断言旁支文本不在摘要输入里也可能通过。',
       ],
       evidence: ['adk-compaction-drop-subbranch', 'test-adk-compaction-tool-branch'],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
-        content:
-          '本轮未在本地安装 `google-adk` 依赖运行 pytest；结论基于固定提交 `65403237` 源码与单测静态核对，只覆盖当前分支语义。',
+        content: '本轮未在本地安装 `google-adk` 依赖运行 pytest；结论基于固定提交 `65403237` 源码与单测静态核对，只覆盖当前分支语义。',
       },
     },
   ],
@@ -111,6 +110,12 @@ summary = await summarizer.summarize(main_branch_events)`,
       ref: '6540323',
       url: 'https://github.com/google/adk-python/commit/65403237c1d6c8bed9a04de81d28df8f1bdbbaea',
       change: '在 `apps/compaction.py` 中增加 `_without_tool_sub_branch_events()`，阻止工具子代理旁支事件进入主 Agent 摘要。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 65403237',
+      url: 'https://github.com/google/adk-python/commit/65403237c1d6c8bed9a04de81d28df8f1bdbbaea',
+      change: '补入正向对照，证明旁支文本缺席并非压缩根本没有运行。',
     },
   ],
   engineeringChecklist: [

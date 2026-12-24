@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261218,
   title: 'Deer-Flow 一条评测 query 出现两次，能否先切训练集再评？',
-  subtitle: '拆解 `skill-creator/scripts/run_loop.py`：在拆分 train/test 之前直接拒绝重复 query（无论同标签还是异标签），防止数据泄漏污染 holdout。',
+  subtitle: '从评分字典的键推导数据集约束',
   difficulty: '入门',
-  readMinutes: 5,
-  oneLiner:
-    '自动优化 Skill 触发描述时，如果 `--eval-set` 里同一条 query 文本出现了两次，哪怕随机切分 train/test，一条进训练集、另一条进留出测试集（holdout），就会造成隐蔽的数据泄漏（或者异标签自相矛盾）。Deer-Flow 在切分与评测开始之前直接拒绝重复 query，并提示需要多次试验应使用 `--runs-per-query`。',
+  readMinutes: 2,
+  oneLiner: '评分结果按问题原文索引。训练和留出样本使用同一个键会污染结果，重复采样应该使用独立的运行次数参数。',
   keyFindings: [
     '`skills/public/skill-creator/scripts/run_loop.py`（L24, L265-280）在进入 train/test 拆分与模型评测前校验评测集中的 `query` 唯一性：一旦发现重复 query，抛出 `ValueError` 并由 CLI 给出明确错误 `duplicate query in --eval-set; use --runs-per-query for repeated trials`。',
     '`tests/skills/test_skill_creator_eval_output.py`（L80-96）的 `test_optimizer_rejects_duplicate_queries_before_evaluation` 参数化测试了同标签重复和异标签重复两种样本，均在拆分和评测发起前被拦截。',
@@ -67,17 +66,16 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '为什么重复 query 必须在 `split_eval_set` 之前报错，而不是自动去重或硬跑',
+      heading: '同一问题要跑三次，该复制三行吗？',
       body: [
-        '在提示词/Skill 自动优化循环里，holdout 测试集的公信力取决于训练集与测试集严格隔离。如果用户为了多测几次而在 `--eval-set` 里复制了两行相同 query，切分后极易一条落进 train、一条落进 holdout，造成虚高指标；而如果是同文本不同标签，则是数据集本身存在矛盾，无论怎么静默去重都会掩盖标注错误。',
-        '`run_loop.py`（L265-282）因此采取 fail-fast 策略：在拆分与任何模型调用之前直接拒绝重复 query 并指引使用 `--runs-per-query`。`test_optimizer_rejects_duplicate_queries_before_evaluation` 分别验证了同标签与异标签重复样本均在评测前即被拦截。',
+        '设训练样本和留出样本都叫“读取昨天的日志”。即使标签不同，只要结果字典按问题文本索引，两次评分就会竞争同一个键。先切集合再检查，还可能让这对样本分别落到两边。',
+        '入口比较 `query` 集合大小与样本总数，在评测前拒绝完全重复的文本。如果只是要观察三次采样的波动，应保留一条样本并设置 `--runs-per-query 3`。换一种措辞会产生新的键，仍需另外排查语义泄漏。',
       ],
       evidence: ['deerflow-run-loop-dup-check', 'test-deerflow-dup-queries'],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
-        content:
-          '本轮未在本地安装 `deer-flow` 依赖运行 pytest；结论基于固定提交 `dfd78506` 源码与单测静态核对，仅覆盖精确文本重复，不涉及语义近义句去重。',
+        content: '本轮未在本地安装 `deer-flow` 依赖运行 pytest；结论基于固定提交 `dfd78506` 源码与单测静态核对，仅覆盖精确文本重复，不涉及语义近义句去重。',
       },
     },
   ],
@@ -113,6 +111,12 @@ except ValueError as exc:
       ref: 'dfd7850',
       url: 'https://github.com/bytedance/deer-flow/commit/dfd78506ec6a5833eefd05caac980135d3ac2ead',
       change: '在 Skill 优化器 `run_loop.py` 中于切分前拒绝重复 query，防止数据泄漏与同题异标。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 dfd78506',
+      url: 'https://github.com/bytedance/deer-flow/commit/dfd78506ec6a5833eefd05caac980135d3ac2ead',
+      change: '以相同文本跨集合造成评分键冲突为例，限定为精确相等。',
     },
   ],
   engineeringChecklist: [

@@ -10,11 +10,10 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261218,
   title: 'OpenClaw 未报告缓存读的回合，算命中率时应该按 0 还是从分母排除？',
-  subtitle: '拆解 `usage-accumulator.ts`、`session-cost-usage-rollup-scan.ts` 与 `google-interactions.ts`：分离“未测量输入（`cacheUnmeasuredInput`）”与“显式 0 缓存读”，且稀疏流事件不擦除已见计量。',
+  subtitle: '拿两条 cacheRead 都为零的记录对账',
   difficulty: '进阶',
-  readMinutes: 7,
-  oneLiner:
-    '假设一个会话跑了三轮：第 1 轮命中 800 缓存读，第 2 轮供应商根本没返回 `cacheRead` 字段（未测量），第 3 轮显式报告 `cacheRead: 0`。如果把第 2 轮的输入 token 直接算进缓存命中率分母并把分子当 0，整个会话的缓存命中率就会被人为拉低。OpenClaw 把“未测量输入”单列为 `cacheUnmeasuredInput`，并在 Google 稀疏事件流中只替换新上报字段、不擦掉已见计量。',
+  readMinutes: 2,
+  oneLiner: '一次真正没有读取缓存，另一次压根没测量。把两者都放进命中率分母，遥测缺失就会被误判成缓存退化。',
   keyFindings: [
     '`usage-accumulator.ts`（`30d67a2e` L12-76）在 `UsageAccumulator` 中引入 `cacheReadReported?: true` 与 `cacheUnmeasuredInput?: number`：`mergeUsageIntoAccumulator()` 将未报告缓存读的回合输入单独累入 `cacheUnmeasuredInput`，从而把“未测量回合”与“显式上报 `cacheRead: 0` 的回合”彻底分开（`usage-accumulator.test.ts` L43）。',
     '事后汇总扫描 `session-cost-usage-rollup-scan.ts`（`3d247508` L49-85）的 `usageEntryTotals()` 与实时累积器保持同一口径，同样计算 `cacheUnmeasuredInput: unmeasuredCacheInput(entry.usage)`，避免实时指标和离线汇总算出来的缓存命中率打架。',
@@ -84,17 +83,22 @@ const teardown: SourceTeardown = {
 </svg>`,
   sections: [
     {
-      heading: '把“未知（未报告）”和“已知为 0”彻底分家，再拉齐实时与事后两套账',
+      heading: '两次读取都写着 0，为什么分母不同？',
       body: [
-        '在跨多模型、多网关的 Agent 运行时里，不同提供方对 `cacheRead` 的上报完整度参差不齐。如果把“没返回 `cacheRead` 字段”强行当成 `0`，缓存命中率分母就会被大量未测量回合稀释；反之如果把“显式返回 `cacheRead: 0`”也排除，又会掩盖真正的缓存失效。',
-        'OpenClaw 在三处协同拉齐口径：实时累积器 `usage-accumulator.ts`（`30d67a2e`）与事后扫描 `session-cost-usage-rollup-scan.ts`（`3d247508`）都通过 `unmeasuredCacheInput()` 把未报告缓存读的输入单独计入 `cacheUnmeasuredInput`；同时 Google 提供方 `google-interactions.ts`（`42054aa9`）在稀疏事件更新时只替换本次实际出现的字段，绝不把前一个 chunk 已经报过的计量擦掉。',
+        '上游构造两次调用，每次普通输入 40、缓存写入 60、缓存读取 0。区别只有遥测状态，一次可用，一次不可用。累计器把其中 100 个输入 token 放进 `cacheUnmeasuredInput`。',
+        '只看 `cacheRead` 两者没有区别。若把缺报也当作零命中，采集故障会变成一条虚假的缓存退化曲线。应同时检查已测量输入和未测量输入，再解释命中率。',
+        '后续提交还处理增量事件没有携带全部字段的情况。要区分明确上报 0 与这一帧根本没带该字段。',
       ],
-      evidence: ['openclaw-usage-accumulator', 'test-openclaw-usage-accumulator', 'openclaw-rollup-scan-unmeasured', 'openclaw-google-sparse-usage'],
+      evidence: [
+        'openclaw-usage-accumulator',
+        'test-openclaw-usage-accumulator',
+        'openclaw-rollup-scan-unmeasured',
+        'openclaw-google-sparse-usage',
+      ],
       callout: {
         type: 'warning',
         title: '静态核对范围说明',
-        content:
-          '本轮未在本地运行 OpenClaw 测试套件；结论基于三笔固定提交（`30d67a2e`、`3d247508`、`42054aa9`）源码与单测静态核对，且本地汇总指标不等同供应商真实账单。',
+        content: '本轮未在本地运行 OpenClaw 测试套件；结论基于三笔固定提交（`30d67a2e`、`3d247508`、`42054aa9`）源码与单测静态核对，且本地汇总指标不等同供应商真实账单。',
       },
     },
   ],
@@ -130,6 +134,12 @@ const teardown: SourceTeardown = {
       ref: '30d67a2 / 3d24750 / 42054aa',
       url: 'https://github.com/openclaw/openclaw/commit/30d67a2e472645d20b1e4344b752b625000056e3',
       change: '统一实时累积器、事后 rollup 扫描与 Google 稀疏事件流的缓存命中率分母口径，分离未测量输入与显式 0。',
+    },
+    {
+      date: '2026.12.24',
+      ref: '审校 30d67a2e',
+      url: 'https://github.com/openclaw/openclaw/commit/30d67a2e472645d20b1e4344b752b625000056e3',
+      change: '用相同的零读数对比未知与已测量，区分缺报和真实零命中。',
     },
   ],
   engineeringChecklist: [
