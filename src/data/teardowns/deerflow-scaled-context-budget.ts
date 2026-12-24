@@ -9,24 +9,26 @@ const teardown: SourceTeardown = {
   commitSha: '324c90a578429c51a684521891d6a7b2ddd2f7f0',
   analyzedDate: '2026.12',
   sortOrder: 20261219,
-  title: 'DeerFlow 为什么删除几条消息后要重算整窗 token？',
-  subtitle: '拆解 `context_budget_middleware.py`：用供应商实测 usage 校准本地估算倍率后，让 guard 判定与裁剪器共用同一缩放口径。',
+  title: 'DeerFlow 裁剪历史后，为什么仍可能超出上下文窗口？',
+  subtitle: '分别核算消息、工具声明和系统提示占用',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '面对含中文的多轮历史和庞大的工具 schema，本地粗算往往严重低估真实 token 数；当供应商实测 usage 显示实际 token 高于本地估算时，DeerFlow 用缩放系数校准整个窗口，并在裁剪删掉若干旧消息后按同一缩放口径重算整窗 token，防止 guard 认为已过线但实际仍触发 400 超窗。',
-  keyFindings: [
-    '`context_budget_middleware.py`（`324c90a5`）在声明了 `context_window` 时同时计入消息与工具 schema（`_count_tools`），并与供应商返回的 total tokens 对齐，避免只算消息正文而忽略工具定义开销。',
-    '单测 `test_usage_metadata_scaling_trims_singleton_history_without_tool_calls` 构造了未缩放时看似刚好装下、按供应商 usage 缩放后实则超限的历史，验证 guard 与 `trim_messages_to_budget` 采用一致的缩放口径并在裁剪后重算整窗。',
-    '该机制用于离线/中间件层的窗口预算校准，不等同于真实模型服务端计价或精确 tokenizer 账单。',
-  ],
+  readMinutes: 2,
+  oneLiner: '假设总预算 1000，系统提示和工具说明用了 800。历史只能用剩余的 200，不能把整份 1000 都交给裁剪器。',
+  keyFindings: ['系统提示和工具可能已经占满预算，这条路径会记录告警并原样返回。', '工具声明与对话内容分开估算，自定义消息计数器不必接受工具参数。'],
   sourceFiles: [
     {
-      id: 'deerflow-budget-middleware',
+      id: 'ref-1',
       path: 'backend/packages/harness/deerflow/agents/middlewares/context_budget_middleware.py',
-      symbol: 'ContextBudgetMiddleware',
-      lines: [52, 110],
-      role: '上下文窗口预算守卫：结合工具 schema 计数与供应商实测 usage 缩放系数，确保准入判断与裁剪重算口径一致。',
+      symbol: 'use_usage_metadata_scaling',
+      lines: [62, 80],
+      role: '默认消息计数与工具声明的估算方式',
+    },
+    {
+      id: 'ref-2',
+      path: 'backend/packages/harness/deerflow/agents/middlewares/context_budget_middleware.py',
+      symbol: 'trim_messages_to_budget',
+      lines: [115, 148],
+      role: '计算剩余预算和无法裁剪时的出口',
     },
     {
       id: 'test-deerflow-scaled-budget',
@@ -38,25 +40,26 @@ const teardown: SourceTeardown = {
   ],
   sections: [
     {
-      heading: '本地估算与供应商实测偏差下，为什么 guard 和裁剪必须同口径重算？',
+      heading: '先确定在数什么',
       body: [
-        '在多语言（尤其是中文）对话叠加大量 JSON 工具 schema 的场景下，本地字符估算常比供应商真实分词少算一截。如果中间件只在触发守卫时看一次供应商 `usage_metadata`，裁剪时却按未缩放的本地估算逐条扣减，就会出现“本地以为已经删够了，发出去依然撞供应商 400 超窗”的循环失败。',
-        '`ContextBudgetMiddleware`（`324c90a5`）把工具 schema（`_count_tools`）与消息一起纳入总预算，并依据供应商实测 usage 计算缩放系数，让守卫检查和 `trim_messages_to_budget` 在删除旧消息后按同一缩放口径重算整窗（`test_context_budget_middleware.py` L428-495 静态核验；该校准只服务于出站防超窗，不是真实模型测价）。',
+        '默认消息计数器启用实际用量校准，调用方传入自定义计数器时使用传入的实现。工具声明另行估算，因此只支持消息列表的计数函数也可以工作。',
+        '上游用相同历史对照两种计数方式。校准后只发两条，最新问题仍在；普通计数下还保留那段很长的旧文本。',
       ],
-      evidence: ['deerflow-budget-middleware', 'test-deerflow-scaled-budget'],
+      evidence: ['ref-1', 'test-deerflow-scaled-budget'],
+    },
+    {
+      heading: '两个无法继续裁剪的出口',
+      body: ['预算扣除系统提示与工具后若已经不大于零，删光旧消息也解决不了问题。另一种情况是必须丢掉当前回合才能继续缩小。代码在这两种情况下都会记录警告并返回原请求。'],
+      evidence: ['ref-2'],
     },
   ],
   verification: {
-    input: '固定提交 `324c90a5` 的 `context_budget_middleware.py` 与 `test_context_budget_middleware.py`：含中文历史、供应商 usage 与工具 schema，构造未缩放刚好、缩放后超限的对照。',
-    assertion: 'guard 与裁剪器共享缩放口径，裁剪后按整窗重算确保不再低于实测预算，且普通 callable counter 带工具不崩溃。',
-    result: '本轮未在本地安装 DeerFlow 测试依赖运行 pytest；结论基于固定提交 `324c90a5` 源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部引用路径、行号与符号文本。',
-    limit: '未运行本地 pytest，且不代表真实模型服务端的精确分词或计费结果。',
-    command: '在 deer-flow/backend 目录安装依赖后运行：pytest -q tests/test_context_budget_middleware.py -k "scaling or plain_callable_counter"',
+    input: '给相同历史分别使用校准计数和普通计数，再让固定部分独占预算。',
+    assertion: '上游对照分别发出两条和三条消息；没有正的消息预算时实现返回原请求。',
+    result: '已在固定版本 324c90a5 核对 use_usage_metadata_scaling、trim_messages_to_budget、test_usage_metadata_scaling_trims_singleton_history_without_tool_calls。',
+    limit: '本次未运行上游测试。本地计数是估算值，不能保证服务端必定接受请求。',
   },
-  invariants: [
-    '窗口守卫（guard）与实际裁剪器必须共享同一套含工具 schema 的缩放估算口径，并在删除消息后重算整窗。',
-    '仅在模型声明了 `context_window` 时启用预算守卫，未声明时不做盲目裁剪。',
-  ],
+  invariants: ['只能从允许丢弃的历史中回收额度，不能假设所有请求都可以裁到目标大小。'],
   evolutionLog: [
     {
       date: '2026.12.19',
@@ -64,11 +67,14 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/bytedance/deer-flow/commit/324c90a578429c51a684521891d6a7b2ddd2f7f0',
       change: '【T-105 首次建立】拆解 DeerFlow 基于供应商 usage 缩放的整窗 token 重算与工具 schema 预算守卫（静态核验）。',
     },
+    {
+      date: '2026.12.24',
+      ref: '审校 324c90a5',
+      url: 'https://github.com/bytedance/deer-flow/commit/324c90a578429c51a684521891d6a7b2ddd2f7f0',
+      change: '系统提示和工具可能已经占满预算，这条路径会记录告警并原样返回。',
+    },
   ],
-  engineeringChecklist: [
-    '把工具 schema 开销纳入上下文预算，不要只统计对话消息正文。',
-    '用最近一次供应商实测 `input_tokens` 校准本地估算倍率，并让守卫与裁剪器共用同一重算函数。',
-  ],
+  engineeringChecklist: ['让工具声明占满预算，检查返回的消息和告警。', '在同一历史上切换计数方式，确认最新用户问题仍在。'],
   relatedLessonIds: ['context-engineering', 'agent-loop-protocol'],
   relatedArticleIds: ['anthropic-context-engineering'],
 };
