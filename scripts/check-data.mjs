@@ -264,21 +264,19 @@ if (fs.existsSync(teardownsDir)) {
     for (const source of article.sourceFiles ?? []) {
       if (!source.path || /(^\/|\\|[?#]|(^|\/)\.\.(\/|$))/.test(source.path)) fail(file + ': invalid source path');
       if (source.commitSha !== undefined && !fullSha.test(source.commitSha)) fail(file + ': invalid source version');
-      if (source.id || source.lines || source.commitSha) {
-        if (!source.id || keys.has(source.id) || !source.symbol?.trim()) fail(file + ': invalid evidence ' + source.id);
-        keys.add(source.id);
-        const [from, to] = source.lines ?? [];
-        if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || from > to) fail(file + ': invalid line range');
-      }
+      if (!source.id?.trim() || keys.has(source.id) || !source.symbol?.trim()) fail(file + ': invalid evidence ' + source.id);
+      keys.add(source.id);
+      const [from, to] = source.lines ?? [];
+      if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || from > to) fail(file + ': invalid line range');
+    }
+    for (const section of article.sections) {
+      if (!section.evidence?.length) fail(file + ': missing evidence in ' + section.heading);
     }
     const used = new Set(article.sections.flatMap((section) => section.evidence ?? []));
     for (const key of used) if (!keys.has(key)) fail(file + ': unknown evidence ' + key);
     for (const key of keys) if (!used.has(key)) fail(file + ': unused evidence ' + key);
-    if (article.verification || keys.size) {
-      if (!keys.size) fail(file + ': link the reproduction to source evidence');
-      for (const key of ['input', 'assertion', 'result', 'limit']) {
-        if (!article.verification?.[key]?.trim()) fail(file + ': missing verification.' + key);
-      }
+    for (const key of ['input', 'assertion', 'result', 'limit']) {
+      if (!article.verification?.[key]?.trim()) fail(file + ': missing verification.' + key);
     }
 
     const svgMatch = src.match(/\n  diagramSvg: `([\s\S]*?)`,/);
