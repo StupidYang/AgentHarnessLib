@@ -9,54 +9,52 @@ const teardown: SourceTeardown = {
   commitSha: '5fb8895f15fab2761c36cb3b9625683ab8bd036a',
   analyzedDate: '2026.12',
   sortOrder: 20261222,
-  title: 'Google ADK 案例钉住同一个会话 ID，多次评测如何不共享运行历史？',
-  subtitle: '拆解 `evaluation/agent_evaluator.py`：即使评测集里固定了 `session_id`，每次重复运行（`repetition_index`）仍隔离到全新会话，防止前轮历史污染后轮。',
+  title: 'Google ADK 固定会话 ID 后，重复评测会读到上次输入吗？',
+  subtitle: '用一个只会数消息的代理检验样本独立性',
   difficulty: '进阶',
-  readMinutes: 6,
-  oneLiner:
-    '在基准评测中，同一个 eval case 经常钉死了一个 `session_id` 并配置多次重复评测（`num_runs > 1`）；如果每次重复都直接复用原会话，第二轮模型就会看到第一轮的对话历史导致评测失真。ADK 在 `agent_evaluator.py` 中为每次重复创建独立的新会话，同时保留原始固定输入不变。',
-  keyFindings: [
-    '`src/google/adk/evaluation/agent_evaluator.py`（`5fb8895f` L836-862）在构造 `inference_request` 时明确注释并实现：按 `repetition_index` 追踪，即便 eval case 钉住了固定的 `session_id`，每次重复评测也必须获得一个全新的干净会话。',
-    '`tests/unittests/evaluation/test_agent_evaluator.py`（L187-245）中的 `test_evaluate_eval_set_runs_each_repeat_in_a_fresh_pinned_session` 验证同一钉住 `session_id` 的案例多次重复启动时，每轮都在独立新会话中运行，原固定输入不被污染且后轮看不到前轮历史。',
-    '边界在于：该隔离解决的是重复评测间的历史污染，不代表所有会话存储后端都支持任意高并发写同一评测集。',
-  ],
+  readMinutes: 3,
+  oneLiner: '只发一句 hi，让代理回答自己看到过几条用户消息。第二次回答 2 就暴露了跨轮污染。',
+  keyFindings: ['固定输入标识不要求重复使用上次运行的对话。', '入口委托服务执行重复推理，重复序号用于区分结果。'],
   sourceFiles: [
     {
       id: 'adk-eval-fresh-session',
       path: 'src/google/adk/evaluation/agent_evaluator.py',
       symbol: 'perform_inference',
-      lines: [836, 862],
-      role: '在多次重复评测中按 `repetition_index` 隔离会话，即使 eval case 钉住 `session_id` 也为每轮提供全新会话。',
+      lines: [836, 857],
+      role: '配置重复次数并收集推理结果',
     },
     {
       id: 'test-adk-eval-fresh-session',
       path: 'tests/unittests/evaluation/test_agent_evaluator.py',
       symbol: 'test_evaluate_eval_set_runs_each_repeat_in_a_fresh_pinned_session',
-      lines: [187, 245],
-      role: '重复启动同一钉住 `session_id` 的评测案例，验证每轮使用独立新会话且历史不互相污染。',
+      lines: [187, 222],
+      role: '输入、计数代理和评分阈值',
     },
   ],
   sections: [
     {
-      heading: '为什么“钉住 `session_id`”绝不能等同于“多轮复用同一条运行历史”？',
+      heading: '用计数代理替代真实模型',
       body: [
-        '评测集 JSON 里写死 `session_id` 往往是为了复现某种初始会话输入或满足工具依赖的会话键格式。但在多次重复采样（pass@k / 均值方差统计）时，如果评测框架直接把第 1 轮跑完的会话交给第 2 轮，第 2 轮模型就会直接读到第 1 轮的答案和工具输出，彻底毁掉重复评测的独立性。',
-        'ADK 在 `agent_evaluator.py`（L836-862）中把“原始案例里钉住的输入”与“每次重复运行的实际新会话”分开，保证每轮 `repetition_index` 都从零开始（`test_evaluate_eval_set_runs_each_repeat_in_a_fresh_pinned_session` 静态核验；不代表所有持久化后端都支持无锁并发）。',
+        '案例将会话名固定为 `pinned`，会话里只有一条 `hi`。评测要求跑两次，预期文本为 `user messages seen 1`，匹配分数要求 1.0。若第二轮继承第一轮历史，它看到的用户消息就会增加。这样可以在不依赖模型采样的情况下观察历史泄漏。',
       ],
-      evidence: ['adk-eval-fresh-session', 'test-adk-eval-fresh-session'],
+      evidence: ['test-adk-eval-fresh-session'],
+    },
+    {
+      heading: '重复序号与会话历史各管一件事',
+      body: [
+        '入口将 `num_runs` 写进 `InferenceConfig`，再交给 `perform_inference`。服务负责为重复运行分配独立会话并标注 `repetition_index`。这个序号用来区分重复结果，不能用它是否为零判断历史是否干净。',
+        '把这个方法迁移到自己的评测框架时，可以再加一个对照组，让同一会话连续接收两条输入。若计数仍是 1，就要先检查计数代理是否能读到历史。',
+      ],
+      evidence: ['adk-eval-fresh-session'],
     },
   ],
   verification: {
-    input: '固定提交 `5fb8895f` 的 `agent_evaluator.py` 与 `test_agent_evaluator.py`：同一钉住 `session_id` 的案例重复运行多轮，比较实际新会话与原固定输入。',
-    assertion: '每次重复评测都在全新会话中执行，前轮对话历史不污染后轮，原始案例输入保持不变。',
-    result: '本轮未在本地安装 Google ADK 测试依赖运行 pytest；结论基于固定提交 `5fb8895f` 源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部引用路径、行号与符号文本。',
-    limit: '未运行本地 pytest，且不代表所有外部会话后端在并发评测时都无锁竞争。',
-    command: '在 adk-python 仓库根目录安装依赖后运行：pytest -q tests/unittests/evaluation/test_agent_evaluator.py -k fresh_pinned_session',
+    input: '同一案例只有一条 hi，session_id 为 pinned，num_runs 为 2。',
+    assertion: '两次预期都为 user messages seen 1，匹配阈值为 1.0。',
+    result: '5fb8895f 的计数代理检查第二次输入是否带入前次对话，评分依据是响应文本。',
+    limit: '本次未运行上游测试。该用例没有验证不同存储后端的并发隔离。',
   },
-  invariants: [
-    '同一 eval case 配置多次重复评测时，即使钉住了 `session_id`，每次重复也必须隔离在全新的会话实例中。',
-    '重复评测的会话隔离不得篡改原始 eval case 里的固定输入定义。',
-  ],
+  invariants: ['重复采样前应恢复相同的起始输入，不能把上一轮生成的内容当成下一轮条件。'],
   evolutionLog: [
     {
       date: '2026.12.22',
@@ -64,11 +62,14 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/google/adk-python/commit/5fb8895f15fab2761c36cb3b9625683ab8bd036a',
       change: '【T-240 首次建立】拆解 Google ADK 钉住 `session_id` 的多轮重复评测如何隔离新会话防历史污染（静态核验）。',
     },
+    {
+      date: '2026.12.24',
+      ref: '审校 5fb8895f',
+      url: 'https://github.com/google/adk-python/commit/5fb8895f15fab2761c36cb3b9625683ab8bd036a',
+      change: '测试以第二轮可见的用户消息数检测污染，没有断言重复序号始终为零。',
+    },
   ],
-  engineeringChecklist: [
-    '在支持 `num_runs > 1` 的评测框架里，把 `repetition_index` 编入会话隔离策略，防止多轮重复共享历史。',
-    '在评测单元测试中显式断言第 2 轮启动时的初始历史长度与第 1 轮完全一致。',
-  ],
+  engineeringChecklist: ['固定 session_id，向计数代理提交一条 hi 并重复两次。', '对照两轮预期文本和 response_match_score，另测复用历史时计数是否增加。'],
   relatedLessonIds: ['evals-and-verification', 'context-engineering'],
   relatedArticleIds: ['anthropic-demystifying-evals', 'google-adk-context-architecture'],
 };
