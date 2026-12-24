@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23",
+  "updatedAt": "2026-12-24",
   "livenessPolicy": {
     "hotMaxDays": 14,
     "staleAfterDays": 90,
@@ -237,6 +237,13 @@
       "language": "Python / C#",
       "subsystems": ["runtime-protocol", "compaction", "subagent", "memory", "evals-observability"],
       "pathPrefixes": ["python/packages/core/agent_framework"]
+    },
+    {
+      "repo": "pydantic/pydantic-ai",
+      "track": "harness",
+      "language": "Python",
+      "subsystems": ["runtime-protocol", "compaction", "memory", "subagent", "retrieval"],
+      "pathPrefixes": ["src/pydantic_ai_harness/pydantic_ai_harness", "pydantic_ai_slim/pydantic_ai", "src/pydantic_ai_pax/pydantic_ai_pax"]
     }
   ]
 }
