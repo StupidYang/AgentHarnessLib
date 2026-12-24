@@ -244,6 +244,41 @@
       "language": "Python",
       "subsystems": ["runtime-protocol", "compaction", "memory", "subagent", "retrieval"],
       "pathPrefixes": ["src/pydantic_ai_harness/pydantic_ai_harness", "pydantic_ai_slim/pydantic_ai", "src/pydantic_ai_pax/pydantic_ai_pax"]
+    },
+    {
+      "repo": "xai-org/grok-build",
+      "track": "harness",
+      "language": "Rust",
+      "subsystems": ["compaction", "runtime-protocol", "memory", "subagent", "retrieval"],
+      "pathPrefixes": ["crates/codegen/xai-grok-agent/src", "crates/codegen/xai-grok-shell/src", "crates/codegen/xai-chat-state/src", "crates/codegen/xai-codebase-graph/src", "crates/common/xai-grok-compaction/src"]
+    },
+    {
+      "repo": "ClickHouse/loom",
+      "track": "memory-context",
+      "language": "Python / TypeScript",
+      "subsystems": ["memory", "retrieval"],
+      "pathPrefixes": ["server/memory", "server/code", "integrations/claude-code-plugin"]
+    },
+    {
+      "repo": "google/ax",
+      "track": "multi-agent",
+      "language": "Go",
+      "subsystems": ["runtime-protocol", "sandbox", "subagent", "evals-observability"],
+      "pathPrefixes": ["internal/controller", "internal/server", "internal/substrate"]
+    },
+    {
+      "repo": "TencentCloud/octop-harness",
+      "track": "harness",
+      "language": "Python",
+      "subsystems": ["memory", "compaction", "runtime-protocol", "subagent"],
+      "pathPrefixes": ["src/octop_harness"]
+    },
+    {
+      "repo": "vercel-labs/durable-harness",
+      "track": "harness",
+      "language": "TypeScript",
+      "subsystems": ["runtime-protocol", "subagent", "compaction", "sandbox"],
+      "pathPrefixes": ["packages/harness-world/src", "packages/durable-harness/src", "packages/harness-codex/src", "packages/harness-process/src", "packages/harness-opencode/src", "packages/harness-claude-code/src"]
     }
   ]
 }
