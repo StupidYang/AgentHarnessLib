@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24",
+  "updatedAt": "2026-12-25",
   "livenessPolicy": {
     "hotMaxDays": 14,
     "staleAfterDays": 90,
@@ -279,6 +279,13 @@
       "language": "TypeScript",
       "subsystems": ["runtime-protocol", "subagent", "compaction", "sandbox"],
       "pathPrefixes": ["packages/harness-world/src", "packages/durable-harness/src", "packages/harness-codex/src", "packages/harness-process/src", "packages/harness-opencode/src", "packages/harness-claude-code/src"]
+    },
+    {
+      "repo": "openJiuwen-ai/agent-core",
+      "track": "harness",
+      "language": "Python",
+      "subsystems": ["runtime-protocol", "memory", "subagent", "compaction"],
+      "pathPrefixes": ["openjiuwen/core/session", "openjiuwen/harness", "openjiuwen/agent_teams", "openjiuwen/agent_evolving"]
     }
   ]
 }
