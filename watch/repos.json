@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-25",
+  "updatedAt": "2026-12-26",
   "livenessPolicy": {
     "hotMaxDays": 14,
     "staleAfterDays": 90,
@@ -286,6 +286,13 @@
       "language": "Python",
       "subsystems": ["runtime-protocol", "memory", "subagent", "compaction"],
       "pathPrefixes": ["openjiuwen/core/session", "openjiuwen/harness", "openjiuwen/agent_teams", "openjiuwen/agent_evolving"]
+    },
+    {
+      "repo": "Parcha-ai/agentrun",
+      "track": "harness",
+      "language": "TypeScript",
+      "subsystems": ["runtime-protocol", "evals-observability"],
+      "pathPrefixes": ["packages/dsl/src/recovery", "packages/dsl/src"]
     }
   ]
 }
