@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26",
+  "updatedAt": "2026-12-28",
   "livenessPolicy": {
     "hotMaxDays": 14,
     "staleAfterDays": 90,
@@ -293,6 +293,20 @@
       "language": "TypeScript",
       "subsystems": ["runtime-protocol", "evals-observability"],
       "pathPrefixes": ["packages/dsl/src/recovery", "packages/dsl/src"]
+    },
+    {
+      "repo": "future-agi/omega",
+      "track": "harness",
+      "language": "TypeScript",
+      "subsystems": ["memory", "retrieval", "runtime-protocol", "subagent"],
+      "pathPrefixes": ["packages/agent-harness/src", "packages/core/src"]
+    },
+    {
+      "repo": "rohitg00/agentmemory",
+      "track": "memory-context",
+      "language": "TypeScript",
+      "subsystems": ["memory", "retrieval", "runtime-protocol"],
+      "pathPrefixes": ["src/functions", "src/state", "src/replay"]
     }
   ]
 }
