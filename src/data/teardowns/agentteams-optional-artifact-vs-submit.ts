@@ -1,0 +1,168 @@
+import type { SourceTeardown } from '../../types';
+
+const teardown: SourceTeardown = {
+  id: 'agentteams-optional-artifact-vs-submit',
+  repo: 'agentscope-ai/AgentTeams',
+  repoUrl: 'https://github.com/agentscope-ai/AgentTeams',
+  language: 'Python / Go',
+  subsystem: 'runtime-protocol',
+  commitSha: '1351a1a12daef289679317a4c72106140397bb82',
+  analyzedDate: '2026.12',
+  sortOrder: 20261229,
+  title: 'AgentTeams 的回执能确认哪一种任务状态？',
+  subtitle: '用四类迟到或缺失的回执，判断草稿、执行、投递和提醒各能走到哪。',
+  difficulty: '进阶',
+  readMinutes: 7,
+  oneLiner: 'Worker 的草稿上传发生超时，随后释放任务的请求也丢了响应。两条结果都写着“未确认”，处理方式却不同。前者允许继续正式工作，后者需要读取同一执行的已保存状态再决定。晚到的协作投递和失败提示也要先证明自己仍属于相应任务。',
+  keyFindings: [
+    '可选中间产物使用独立的操作标记和失败处理，超时分支不给自动重试。',
+    '释放回复丢失后，重读进度和执行身份，还要确认确实进入 `released`。',
+    '异步投递先区分任务消失和读库失败，Worker 的失败提示则须匹配当前 run 的最新事件。',
+  ],
+  sourceFiles: [
+    {
+      id: 'optional-ledger',
+      path: 'plugins/teamharness/mcp/common/task_canonical.py',
+      symbol: 'run',
+      lines: [163, 208],
+      role: '带 optionalIntermediate 的入账动作只进入一次 begin；副作用不明保留待核验。',
+    },
+    {
+      id: 'optional-caller',
+      path: 'plugins/teamharness/mcp/common/task_cli.py',
+      symbol: '_skip_optional_upload',
+      lines: [375, 408],
+      role: '可选上传未确认时显式返回不可重试，并让正式交付继续。',
+    },
+    {
+      id: 'optional-test',
+      path: 'plugins/tests/teamharness/test_task_cli_tool.py',
+      symbol: 'test_optional_intermediate_is_isolated_and_never_retried',
+      lines: [204, 246],
+      role: '覆盖旧端点不可用、上传超时、finish 丢失、上传成功四种结果。',
+    },
+    {
+      id: 'release',
+      path: 'shared/lib/task_recovery.py',
+      commitSha: 'f9467016936af96afaf3e059d81de0d3320420ef',
+      symbol: 'checkpoint_committed',
+      lines: [188, 243],
+      role: '以实例、进程、代次、checkpoint 和 released 状态确认是否发生释放。',
+    },
+    {
+      id: 'release-reject',
+      path: 'tests/test_task_recovery.py',
+      commitSha: 'f9467016936af96afaf3e059d81de0d3320420ef',
+      symbol: 'test_lost_release_response_requires_matching_owner_progress_and_state',
+      lines: [299, 337],
+      role: '相同进度下区分普通保存和释放；改变身份、进度或状态继续报告不确定。',
+    },
+    {
+      id: 'release-http',
+      path: 'tests/test_task_recovery.py',
+      commitSha: 'f9467016936af96afaf3e059d81de0d3320420ef',
+      symbol: 'test_real_http_lost_release_response_confirms_progress_without_replaying_release',
+      lines: [389, 448],
+      role: '本地 HTTP 夹具更改内存中的服务端执行快照后断开，检查 POST 后只有 GET。',
+    },
+    {
+      id: 'orphan-handler',
+      path: 'agentteams-controller/internal/server/coordination_handler.go',
+      commitSha: '9296b539d2bf382583ffbcfc15595827b76ecc3a',
+      symbol: 'readTaskDocument',
+      lines: [108, 119],
+      role: '仅把对象不存在包装成任务已消失的已知状态。',
+    },
+    {
+      id: 'orphan-routing',
+      path: 'agentteams-controller/internal/server/coordination_transport.go',
+      commitSha: '9296b539d2bf382583ffbcfc15595827b76ecc3a',
+      symbol: 'recordStateReadError',
+      lines: [72, 95],
+      role: '确定不存在时忽略投递，其他读取错误只记录失败原因。',
+    },
+    {
+      id: 'orphan-test',
+      path: 'agentteams-controller/internal/server/coordination_task_absent_test.go',
+      commitSha: '9296b539d2bf382583ffbcfc15595827b76ecc3a',
+      symbol: 'TestCoordinationTaskAbsentBecomesTerminal',
+      lines: [27, 91],
+      role: '测试排队任务不存在、瞬时读取失败和已投递后的关闭状态。',
+    },
+    {
+      id: 'failure-notice',
+      path: 'agentteams-controller/internal/server/task_stall_check.go',
+      commitSha: 'cf54de7f1104f58020b977d0f6340299643b5513',
+      symbol: 'confirmedFailure',
+      lines: [123, 179],
+      role: '先校验当前分派和时间，再构造提醒并用代次关联通知。',
+    },
+    {
+      id: 'latest',
+      path: 'agentteams-controller/internal/server/task_stall_check.go',
+      commitSha: 'cf54de7f1104f58020b977d0f6340299643b5513',
+      symbol: 'confirmedFailure',
+      lines: [283, 308],
+      role: '在当前 Worker、当前 run 的第一个匹配事件上校验事件 ID 和失败状态。',
+    },
+    {
+      id: 'notice-test',
+      path: 'agentteams-controller/internal/server/task_submission_check_test.go',
+      commitSha: 'cf54de7f1104f58020b977d0f6340299643b5513',
+      symbol: 'TestConfirmedFailureRequiresLatestMatchingWorkerRun',
+      lines: [514, 529],
+      role: '区分其他 Worker 的消息、同一运行的新消息和早于基准时间的旧失败。',
+    },
+  ],
+  sections: [
+    {
+      heading: '1. 草稿提交超时，Worker 继续正式工作',
+      body: [
+        'Worker 完成了一份供同伴预览的 draft。只有 `files_put` 同时带 `kind=intermediate` 和 `optional=true` 才进入这一分支。客户端把 `optionalIntermediate` 交给 Controller 的 begin，拿到 operationId 才调用 CLI。产物 ID 回来后仍需一次 finish 核准。上传中断或确认丢失时，客户端尽力写入 unknown，但失败回执始终带 `retryable: false`。调用方应继续正式工作，不把草稿重发为必需产物。',
+        '测试分四组。Controller 的 begin 失败时 CLI 调用次数为零，上传超时和 finish 回复丢失时各调用一次，成功组返回产物 ID。所有四组只发一次 begin。这个计数确保可选上传遇错不会自己循环，夹具没有调用最终提交接口。',
+      ],
+      evidence: ['optional-ledger', 'optional-caller', 'optional-test'],
+    },
+    {
+      heading: '2. 释放回复丢了，查看原执行的 checkpoint 和状态',
+      body: [
+        'Worker 随后想保留进度、释放已失败的一轮。相同的 checkpoint 可以随 `checkpoint` 或 `release` 发送。如果 POST 回复丢了，Recovery 只重读当前任务，校验最初的 Controller 实例、执行实例、进程、代次和 checkpoint 内容，允许忽略服务端生成的保存时间。释放要求读回 `released`。普通保存收到同样的已释放状态也会继续报不确定，因为它要确认另一种操作。',
+        'HTTP 夹具在内存里更新服务端快照后断开，客户端 POST 后只有一次 GET，且确认 `released` 后才清除活动标记。回归再改换执行代次、进程或进度，或者让 GET 也失败，客户端保留异常，不清除活动标记。显式的 MetadataConflict 另有一次重新校验后的写入尝试；这个行为和回复未知时的只读核验分开。',
+      ],
+      evidence: ['release', 'release-reject', 'release-http'],
+    },
+    {
+      heading: '3. 消息晚到，要区分任务已删除和暂时读不到',
+      body: [
+        '现在一条异步投递等待处理。Controller 读对象存储中的任务文档，只有明确的文件不存在才会转换为任务已消失。随后投递可在发出前停在 `ignored`，不计重试次数。如果任务可能还在，只是存储读失败，就记录错误，保留后续尝试。',
+        '测试让已拥有 `NativeID=matrix:$sent` 的投递进入关闭检查。删除任务时将状态设为 `ignored`；同一个读操作改成暂时失败时依然是 `running`，错误是 `closure state unavailable`。这解释了为什么已有发送回执也不能代替任务文档的读结果。',
+      ],
+      evidence: ['orphan-handler', 'orphan-routing', 'orphan-test'],
+    },
+    {
+      heading: '4. 失败推送由当前执行的最新证据复核',
+      body: [
+        'Worker 推送执行失败，Controller 以 Leader 视角重查房间消息；只取同 Worker、同 run 的首个匹配，也就是这轮最新的运行消息。如果这条消息现在已是新的进展，旧失败推送无权跳过安静等待窗口。失败的时间还得不晚于当前时钟、不早于最新分派、认领或已存进度。',
+        '回归给旧消息 `$end` 前放同一执行的较新 `$resume`，确认失败时间变为空；前放其他 Worker 消息则不影响原失败收据。通过检查后发送的是请 Leader 核对该代执行的提醒。它按代次标记并更新通知意图，任务是否替换还要走另一个流程。',
+      ],
+      evidence: ['failure-notice', 'latest', 'notice-test'],
+    },
+  ],
+  verification: {
+    input: '分别注入可选上传超时，提交 release 后丢响应，任务文档不存在或暂时读失败，以及当前 run 的失败事件被后续事件覆盖。',
+    assertion: '草稿分支不重试，释放分支仅在读回确认同一执行且进度吻合时成功，缺失任务停止投递而瞬时错误保留投递，旧失败事件不能触发当前 run 的确认。',
+    result: '四个固定提交的实现和回归断言分别静态核对，未在本地执行。',
+    limit: '各路径分别使用模拟 CLI、HTTP、对象存储和 Matrix 事件。它们没有被拼成单个端到端回归，也没有验证多节点 exactly-once。',
+  },
+  invariants: [
+    '可选产物的未确认结果不授权自动升级成正式产物上传。',
+    '确认已释放需要对应的执行身份、进度与实际释放状态同时吻合。',
+    '任务不存在和暂时无法读取在投递状态中保留为不同语义。',
+  ],
+  engineeringChecklist: [
+    '分别令可选草稿与 release 请求丢失回复，检查 begin 次数、实际 CLI 次数、POST 后的方法序列和活动标记。',
+    '把已存在的任务换成读不到或已删除，分别对照投递计数；用更新的任务进度覆盖失败事件，检查 Leader 是否继续收到旧提醒。',
+  ],
+};
+
+export default teardown;
