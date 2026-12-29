@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-28",
+  "updatedAt": "2026-12-29",
   "livenessPolicy": {
     "hotMaxDays": 14,
     "staleAfterDays": 90,
@@ -307,6 +307,27 @@
       "language": "TypeScript",
       "subsystems": ["memory", "retrieval", "runtime-protocol"],
       "pathPrefixes": ["src/functions", "src/state", "src/replay"]
+    },
+    {
+      "repo": "openma-ai/open-managed-agents",
+      "track": "harness",
+      "language": "TypeScript",
+      "subsystems": ["runtime-protocol", "sandbox", "compaction", "memory"],
+      "pathPrefixes": ["packages/execution-control/src", "packages/session-runtime/src", "packages/managed-runtime-host/src", "packages/agent-harness/src"]
+    },
+    {
+      "repo": "harness/harness-evals",
+      "track": "evals-observability",
+      "language": "Python",
+      "subsystems": ["evals-observability", "runtime-protocol"],
+      "pathPrefixes": ["src/harness_evals/trace_eval.py", "src/harness_evals/adapters", "src/harness_evals/metrics"]
+    },
+    {
+      "repo": "microsoft/agent-framework-go",
+      "track": "harness",
+      "language": "Go",
+      "subsystems": ["memory", "runtime-protocol", "compaction", "subagent"],
+      "pathPrefixes": ["agent/harness", "agent/compaction", "agent", "workflow"]
     }
   ]
 }
