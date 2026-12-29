@@ -1,0 +1,125 @@
+import type { SourceTeardown } from '../../types';
+
+const teardown: SourceTeardown = {
+  id: 'loom-source-mining-daily-budget',
+  repo: 'ClickHouse/loom',
+  repoUrl: 'https://github.com/ClickHouse/loom',
+  language: 'Python',
+  subsystem: 'memory',
+  commitSha: '1e1049c9f65cd495d28705a28823d14c162dd033',
+  analyzedDate: '2026.12',
+  sortOrder: 20261229,
+  title: '每天的挖掘预算花完了，下一轮还能找到待处理文档吗？',
+  subtitle: '按来源逐篇对账，并保留日切可继续的队列',
+  difficulty: '进阶',
+  readMinutes: 4,
+  oneLiner: '知识源今天还剩 0.5 美元，下一份文档却实际花了 0.7 美元。已启动的挖掘可以结束，后续文档进入队列，等新一轮预算允许时再选。',
+  keyFindings: ['UTC 来源账本与本轮支出同时用于下一份文档的入场判断。', '预算耗尽和预算设为零各有原因，队列记录是延期状态，日切后仍能重新选择。'],
+  sourceFiles: [
+    {
+      id: 'allowance',
+      path: 'server/knowledge/app/mining_budget.py',
+      symbol: 'TurnBudget',
+      lines: [36, 91],
+      role: '读取当天支出、检查剩余量并记录本篇花费',
+    },
+    {
+      id: 'choose',
+      path: 'server/knowledge/app/decision_mining.py',
+      symbol: 'ripe_batch',
+      lines: [838, 863],
+      role: '上一阶段集中读取 budget 与排队候选',
+    },
+    {
+      id: 'lease',
+      path: 'server/knowledge/app/decision_mining.py',
+      symbol: 'TurnBudget.open',
+      lines: [1005, 1036],
+      role: '拿来源租约后复核所选行版本并重读当天账本',
+    },
+    {
+      id: 'close',
+      path: 'server/knowledge/app/decision_mining.py',
+      symbol: '_mine_rows',
+      lines: [1055, 1084],
+      role: '按文档启动，并在遇到预算原因时排队',
+    },
+    {
+      id: 'spend',
+      path: 'server/knowledge/app/decision_mining.py',
+      symbol: '_book_spend',
+      lines: [1120, 1149],
+      role: '守住每次文档调用的记账尾部',
+    },
+    {
+      id: 'spend-book',
+      path: 'server/knowledge/app/decision_mining.py',
+      symbol: '_book_spend',
+      lines: [1330, 1357],
+      role: '分账、写入失败和按来源排队',
+    },
+    {
+      id: 'admit-document',
+      path: 'server/knowledge/app/decision_mining.py',
+      symbol: '_not_now',
+      lines: [1258, 1272],
+      role: '每份文档开工前检查模型、来源资格和预算',
+    },
+    {
+      id: 'deferral',
+      path: 'server/knowledge/store/decision_mining.py',
+      symbol: 'queue_ripe',
+      lines: [237, 260],
+      role: '只把 ripe 及不同等待原因的候选改成 queued',
+    },
+    {
+      id: 'selection',
+      path: 'server/knowledge/store/decision_mining.py',
+      symbol: 'ripe_batch',
+      lines: [114, 146],
+      role: '根据当日耗尽来源跳过 queued 行',
+    },
+    {
+      id: 'day-ledger',
+      path: 'tests/integration/test_mining_budget_ch.py',
+      symbol: 'test_a_source_s_spend_of_the_day_sums_its_mining_and_lineage_rows',
+      lines: [102, 124],
+      role: '当天的 mining 与 lineage 总额和其他来源对照',
+    },
+    {
+      id: 'queue-count',
+      path: 'tests/integration/test_mining_budget_ch.py',
+      symbol: 'test_a_spent_budget_queues_the_ripe_pending_rows_alone',
+      lines: [128, 181],
+      role: '四条未完成中的三条排队，并断言可重新选择',
+    },
+  ],
+  sections: [
+    {
+      heading: '剩下多少钱，在来源租约里重新算',
+      body: [
+        '当天用过 0.5 的决策挖掘、0.25 的 lineage 和 0.25 的另一笔挖掘，预算 1.5 时还剩 0.5。夹具核对昨天的开支和不计入的类型不会混进来，另一个来源仍可花自己的预算。实际 worker 先针对整个组织读取候选，再取得来源租约，核对行版本仍与选择时一致，然后在租约内读取本来源的 UTC 账本。',
+        '它每次开始文档前按当天读到的数与本轮累计的支出判断。文档有 0.5 可用就能开始，即使结束后实际花了 0.7。调用收尾计入来源账本，下一份文档才停止。单次文档支出先进入本轮累计再尝试持久化，因此一次记账写失败仍会约束这轮后续文档，但下一轮可能读不到这笔。',
+      ],
+      evidence: ['allowance', 'choose', 'lease', 'spend', 'spend-book', 'admit-document', 'day-ledger'],
+    },
+    {
+      heading: '队列是可以撤销的等待决定',
+      body: [
+        '准备两份已到处理时间的 pending 文档、一份明天才到的 pending 文档、两份已经跳过的记录，以及一份之前由于预算为零而排队的记录。今日预算耗尽后，两份 ripe pending 成为 `queued/budget`，原 `queued/paused` 的原因改为 budget，明天的仍 pending。测试期望未处理总数 4，其中等待 budget 的 3。',
+        '读候选时，spent 列表只排除该来源的 queued 行，刚到处理时间的 pending 仍可见。用例把时钟推进两天，分别给查询传入和省略 spent 列表，后者会重新选到三条 queued。worker 每轮按 UTC 当天账本和配置决定 spent。零预算记为 `paused`，过了午夜也不会增加额度。',
+      ],
+      evidence: ['close', 'deferral', 'selection', 'queue-count'],
+    },
+  ],
+  verification: {
+    input: '来源 A 的 UTC 当天开支 1、预算 1.5；插入六条不同状态，分别核对预算耗尽和次日可选候选；给 B 设独立预算。',
+    assertion: 'A 初始余额 0.5，已经 ripe 的允许转入排队，尚未 ripe 和已跳过状态保持，恢复配额后任务可重选。',
+    result: '仅静态核对固定提交的源码与测试断言，未本地执行。核对了 ClickHouse 账本聚合、队列重写、已耗尽来源的队列过滤断言。',
+    limit: '没有运行模型和真实账单，未验证跨 UTC 日的长文档执行或账本异常后的恢复。',
+  },
+  invariants: ['预算以来源、UTC 日期和合格计量类别累计。', '耗尽的源仍保留待挖文档，后续有额度时可以重新选择。'],
+  engineeringChecklist: ['把预算设为刚好等于当日累计，再改成 0，分别记录 `budget` 与 `paused`。', '固定一份文档越过预算余额完成和一份尚未 ripe 的文档，检查费用、队列状态和重选数量。'],
+};
+
+export default teardown;
