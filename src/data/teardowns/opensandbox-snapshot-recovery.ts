@@ -4,23 +4,29 @@ const teardown: SourceTeardown = {
   id: 'opensandbox-snapshot-recovery',
   repo: 'opensandbox-group/OpenSandbox',
   repoUrl: 'https://github.com/opensandbox-group/OpenSandbox',
-  language: 'Python',
+  language: 'Python · Go',
   subsystem: 'runtime-protocol',
   commitSha: '10daf76c68c7655af08bbac5f97d3817604a364d',
   analyzedDate: '2026.12',
   sortOrder: 20261217,
   title: 'OpenSandbox 快照恢复写数据库失败，为什么不能立刻把快照判失败？',
-  subtitle: '拆解快照恢复循环对存储锁错误与运行时失败的边界划分：保留待恢复状态、跳过单行不阻断同批记录。',
+  subtitle: '存储错误保留待恢复状态，已失败的提交还要先收敛源 Pod 补偿',
   difficulty: '进阶',
-  readMinutes: 7,
+  readMinutes: 10,
   oneLiner:
     '服务重启后开始扫描未完成的 `CREATING` 快照。远端容器运行时其实已经提交好了可用镜像，但写回元数据库状态时撞上了锁超时。如果恢复循环把这次异常直接标成 `FAILED`，一张已经造好的快照就会被误判报废。',
   keyFindings: [
     '`recover_unfinished_snapshots()` 用 `(created_at, id)` 游标遍历未完成记录，并把单条恢复包在 `try/except` 中：写库报错只记 warning，既不把行改写为 `FAILED`，也不中断同批其余记录的恢复。',
     '遇到元数据库暂时不可写时，行继续停留在原状态（`CREATING` 或 `DELETING`），等待下一轮恢复重试；锁释放后无需重新触发运行时创建即可直接收敛到 `READY`。',
     '只有当运行时明确回报缺失镜像或创建失败时，`_complete_snapshot()` 才通过状态比对写入（CAS）把记录落到终态；单纯的查询失败（`runtime_status is None`）同样保持待恢复。',
+    'Kubernetes controller 在提交无法成功时，仍可能需要先解除源 Pod 的暂停。恢复提交前记录失败和原 Pod UID，恢复结果收敛后才发布快照 Failed。',
   ],
   sourceFiles: [
+    { id: 'k8s-commit-failure', path: 'kubernetes/internal/controller/sandboxsnapshot_lifecycle.go', commitSha: '390750907df04331a4cba7580fc3908a0d1df6e1', symbol: 'handleCommitting', lines: [152, 202], role: '保存失败原因及源 UID 后进入补偿，commit Job 消失后仍沿补偿分支继续' },
+    { id: 'k8s-compensation', path: 'kubernetes/internal/controller/sandboxsnapshot_lifecycle.go', commitSha: '390750907df04331a4cba7580fc3908a0d1df6e1', symbol: 'reconcileSourceRecovery', lines: [204, 253], role: '持久确认恢复已提交，再开启 Job TTL，最后发布快照失败' },
+    { id: 'k8s-source-uid', path: 'kubernetes/internal/controller/sandboxsnapshot_lifecycle.go', commitSha: '390750907df04331a4cba7580fc3908a0d1df6e1', symbol: 'ensureUnpauseJob', lines: [748, 809], role: '限制恢复 Job 所有者和重试状态，传递最初的 source UID' },
+    { id: 'k8s-compensation-test', path: 'kubernetes/internal/controller/sandboxsnapshot_controller_test.go', commitSha: '390750907df04331a4cba7580fc3908a0d1df6e1', symbol: 'TestSandboxSnapshotHandleCommitting_CreatesUnpauseJobWhenCommitJobFailed', lines: [532, 558], role: '快照未转 Failed、Ready=False，并检查补偿 Job 中原 source UID' },
+    { id: 'k8s-outcomes-test', path: 'kubernetes/internal/controller/sandboxsnapshot_controller_test.go', commitSha: '390750907df04331a4cba7580fc3908a0d1df6e1', symbol: 'TestSandboxSnapshotHandleCommitting_ReportsUnpauseOutcome', lines: [689, 743], role: '对照恢复成功、失败及 Job 被 TTL 移除的最终失败原因' },
     {
       id: 'recover-loop',
       path: 'server/opensandbox_server/services/snapshot_service.py',
@@ -100,7 +106,7 @@ const teardown: SourceTeardown = {
     {
       heading: '阻断一次写库：看 CREATING 与 DELETING 两条路径如何保留可重试性',
       body: [
-        '固定提交 `10daf76c` 的做法非常克制：`recover_unfinished_snapshots()` 用 `(created_at, id)` 游标分批读取（避免记录在恢复中途离开过滤集导致 offset 分页漏行），对每条记录的 `_recover_unfinished_snapshot(record)` 单独包一层 `try/except Exception`。一旦捕获异常，只写一条 warning 日志，绝不改写该行的状态，循环继续处理下一条。',
+        '固定提交 `10daf76c` 用 `(created_at, id)` 游标分批读取。恢复改变过滤集时，这种分页仍能沿上次键继续。每条记录独立恢复，异常分支只写 warning，不额外判快照失败，循环随后处理下一条。',
         '上游测试 `test_recovery_keeps_snapshot_retryable_when_write_is_locked` 用真实 SQLite 连接开 `BEGIN IMMEDIATE` 锁并把忙等待超时设为 0，对照“只锁第一次更新”和“整轮锁住”两种情况：第一条 `snap-a` 在 `update_if_state` 抛 `sqlite3.OperationalError` 后停留在 `CREATING`；若锁随后释放，同一轮里的 `snap-b` 照常收敛到 `READY`。等锁解除后再跑一次 `recover_unfinished_snapshots()`，两条记录都收敛为 `READY` 且镜像地址完整保留，期间没有重复调用运行时创建或删除。',
       ],
       evidence: ['recover-loop', 'recover-one', 'test-locked'],
@@ -119,16 +125,25 @@ const teardown: SourceTeardown = {
           '本地 SQLite `BEGIN IMMEDIATE` 验证的是单进程内“写库抛错后行保持待恢复”的控制流，并未覆盖生产 PostgreSQL 死锁、长事务阻塞或多节点同时扫同一张表时的竞争表现。',
       },
     },
+    {
+      heading: '镜像提交确实失败了，源 Pod 还可能处于暂停状态',
+      body: [
+        'Kubernetes controller 的另一版本遇到终态 JobFailed 时，故障已经成立，但还有源 Pod 要恢复。第一次 reconcile 先将 commit 原因和最初 Pod UID 写进快照状态，再确保存在解除暂停的 Job。这个 Job 关联到当前快照，并把 UID 作为 SOURCE_POD_UID 传给 image-committer，因此补偿使用提交时识别到的源对象。',
+        '恢复 Job 仍运行时，快照保持 Committing，Ready=False。控制器先记录补偿已经提交，再给补偿 Job 设置 TTL。此后即使原 commit Job 消失，持久状态也能把下一次协调导回补偿分支。若确认过提交的补偿 Job 后来无法找到，控制器按恢复错误写回，不会直接再创建一个替代 Job。',
+        '回归分别模拟恢复完成、恢复 Job 失败、commit Job 提前消失、两个 Job 都消失。最终快照都为 Failed 并保留原提交失败原因，恢复失败或 Job 不可用时再附加其原因。与 SQLite 分支相对照，中间态既可以意味着证据不足，也可能意味着已有结论但清理未结算。',
+      ],
+      evidence: ['k8s-commit-failure', 'k8s-compensation', 'k8s-source-uid', 'k8s-compensation-test', 'k8s-outcomes-test'],
+    },
   ],
   verification: {
     input:
-      '固定提交 `10daf76c` 的 `snapshot_service.py` 与 `test_snapshot_service.py`：用 SQLite `BEGIN IMMEDIATE` 写锁和 mock `repo.delete` 异常，分别拦截 `CREATING → READY` 更新与 `DELETING` 删除元数据。',
+      'Python 版本分别用 SQLite 写锁和 mock 的删除异常。Kubernetes 版本用 fake client 模拟提交失败、恢复成功、恢复失败及被 TTL 清掉的 Job。',
     assertion:
-      '写库抛 `OperationalError` 时，受阻记录保持原状态（`CREATING` / `DELETING`）而不被改写为 `FAILED`，同批未受阻记录继续收敛；锁释放后再次调用 `recover_unfinished_snapshots()`，记录收敛到终态且不触发多余的运行时创建。',
+      '写库失败保持原状态，同批其他记录继续。Kubernetes 恢复 Job 存在且运转时保持 Committing，Ready=False，带原 UID，补偿收敛后才把提交失败原因写到 Failed。',
     result:
-      '本轮未在本地安装 `opensandbox_server` Python 环境运行 pytest；全部结论基于固定提交 `10daf76c68c7655af08bbac5f97d3817604a364d` 源码与单元测试的静态核对，并通过 `npm run check:sources` 在线校验全部 5 条引用路径、行号与符号文本。',
+      '仅静态核对固定提交 10daf76c 与 39075090 的实现和测试断言，本轮未在本地执行上游测试。',
     limit:
-      '上游测试仅使用本地 SQLite 与 `StubSnapshotRuntime`，未覆盖线上 PostgreSQL、真实 Docker/Kubernetes 集群并发恢复以及连续多次写库失败后的告警降噪或退避策略。',
+      '使用 SQLite、StubSnapshotRuntime 与 fake Kubernetes client。未验证线上 PostgreSQL 或真实 Kubernetes 容器是否已经解除暂停。',
     command:
       '在 OpenSandbox 仓库的 server 目录安装测试依赖后运行：pytest -q tests/test_snapshot_service.py -k "keeps_snapshot_retryable_when_write_is_locked or does_not_repeat_runtime_delete_on_metadata_error"',
   },
@@ -137,6 +152,7 @@ const teardown: SourceTeardown = {
     '元数据库写失败或运行时查询返回 `None` 时，记录保持原中间态等待下轮重试，不直接落盘为 `FAILED`。',
     '状态收敛写入使用 `update_if_state` 条件更新，防止过期结果覆盖已被并发转换的状态。',
     '未完成列表扫描使用 `(created_at, id)` 游标分页，避免行在中途收敛出过滤条件导致 offset 分页漏扫。',
+    'Kubernetes 补偿发生时，保存快照的原失败和源 UID 先于创建恢复 Job。',
   ],
   codeExcerpts: [
     {
@@ -158,11 +174,18 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/opensandbox-group/OpenSandbox/commit/10daf76c68c7655af08bbac5f97d3817604a364d',
       change: '在快照恢复循环中按行隔离存储/恢复异常，避免把元数据库写锁错误误判为快照失败或阻断同批恢复。',
     },
+    {
+      date: '2026.12.29',
+      ref: '39075090 · #3999',
+      url: 'https://github.com/opensandbox-group/OpenSandbox/commit/390750907df04331a4cba7580fc3908a0d1df6e1',
+      change: 'Kubernetes controller 在提交失败时保存源 Pod 恢复工作，待解除暂停结果确定后再公布失败。',
+    },
   ],
   engineeringChecklist: [
     '给异步任务或沙箱资源写恢复巡检时，把“元数据库写入失败”和“底层资源真失败”分开处理，不要在 catch 块里直接把记录标成 FAILED。',
     '对会在扫描中途移出查询条件的状态表，用 `(created_at, id)` 等稳定游标替代 `OFFSET` 分页，防止漏扫。',
     '采用“先删远端产物、再删本地元数据”顺序时，确保远端删除接口对“资源已不存在”保持幂等，避免下轮重扫卡死。',
+    '模拟 commit Job 先被移除，再完成恢复 Job，复查 Failed 的原始原因及是否残留恢复过渡状态。',
   ],
   relatedLessonIds: ['background-tasks', 'memory-and-long-running'],
   relatedArticleIds: ['anthropic-long-running-harnesses', 'anthropic-managed-workflow-runs'],
