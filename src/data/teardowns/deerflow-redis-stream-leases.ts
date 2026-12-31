@@ -62,6 +62,36 @@ const teardown: SourceTeardown = {
       lines: [1938, 1981],
       role: '模拟清理尚未结束时关闭连接。',
     },
+    {
+      id: "producer-gap",
+      path: "backend/packages/harness/deerflow/runtime/stream_bridge/redis.py",
+      symbol: "_RECOVER_EXPIRED_PRODUCER_SCRIPT",
+      lines: [
+        144,
+        172
+      ],
+      role: "原子补 END，规避重建",
+      commitSha: "97fad7dba454d7669c1c01acbe53b8b4be4ed8e1"
+    },
+    {
+      id: 'removed-stream',
+      path: 'backend/tests/test_redis_stream_cleanup_gap.py',
+      symbol: 'test_sse_rechecks_store_only_run_after_cleanup_before_first_read',
+      lines: [443, 509],
+      role: '已清理的 Redis 流不会被重放读者复建',
+      commitSha: '97fad7dba454d7669c1c01acbe53b8b4be4ed8e1',
+    },
+    {
+      id: "multiple-readers",
+      path: "backend/tests/test_redis_stream_cleanup_gap.py",
+      symbol: "test_expired_producer_recovery_survives_other_readers",
+      lines: [
+        597,
+        634
+      ],
+      role: "两种触发方和多个读者",
+      commitSha: "97fad7dba454d7669c1c01acbe53b8b4be4ed8e1"
+    }
   ],
   diagramTitle: '释放被取消后的两条状态',
   diagramCaption: '普通 finish 路径。数字表示是否已停写，以及是否结束本轮释放处理。',
@@ -116,12 +146,24 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['close', 'drain'],
     },
+    {
+      heading: "生产者消失后任意读者都能接到同一结束项",
+      body: [
+        "`97fad7db` 的例子从运行已持久成功、生产者尚未写 END 就退出开始。任一 SSE 或 wait 发现缺口时，恢复 Lua 先确认无有效 producer 且会话仍在追踪，只有仍存在的 stream 且本批没有 END 才追加，最后撤掉追踪标记。这次追加不裁短历史、不续 TTL；已消失的流不重建。",
+        "测试先让慢订阅拿最后一个值，再由另外一个订阅或 wait 发起恢复。慢订阅接到 END，随后重放得到值和 END，wait 读到持久成功。旁路对照先清除已完成的 stream。有断点游标时 SSE 报重放缺口，引导读持久状态，底层仍无 stream；没有游标与缺口要求时才发送本连接的结束帧。"
+      ],
+      evidence: [
+        "producer-gap",
+        "multiple-readers",
+        "removed-stream"
+      ]
+    }
   ],
   verification: {
-    input: '在带旧令牌的删除操作前后分别取消。每种情况再分成原令牌未变、已被新令牌接替两组，另加一次 Redis 异常。',
-    assertion: '取消后本地已停写，释放仍可重试。重试不删除新令牌。已处理的网络错误不能作为键已消失的证据。',
-    result: '本地提取固定版本的 _stop_producer_lease 原函数，用内存键和假锁跑过 5 组检查。迟到发布与关闭顺序另核对上游测试源码。',
-    limit: '未运行 Redis 服务或完整的 Deer-Flow 测试套件。丢弃追踪记录的回滚路径有独立处理。',
+    input: "在带旧令牌的删除操作前后分别取消。每种情况再分成原令牌未变、已被新令牌接替两组，另加一次 Redis 异常。 此次还核对运行已持久成功且 producer 退出，SSE 或 wait 先发现。",
+    assertion: "取消后本地已停写，释放仍可重试。重试不删除新令牌。已处理的网络错误不能作为键已消失的证据。 另核对保留流里慢读者和重放得到同一 END，已清理的流保持缺席。",
+    result: "静态核对固定版本源码和测试断言，未运行上游测试。",
+    limit: "夹具覆盖若干后端组合，未实际跑 Redis 用例。",
   },
   invariants: ['可取消的释放动作开始前先禁止旧生产者发布。', '删除被取消后保留重试机会。重试沿用原令牌。', '关闭自有客户端前等待已登记的清理任务。'],
   crossRepoCompare: [
@@ -145,8 +187,17 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/bytedance/deer-flow/commit/e23198270e3d4707b221af373b26d4a3c7b959c8',
       change: '纠正前一版的描述。早期以 stopped 同时表达停止和释放，后续改动拆开两种状态。同步修正图、测试名和异常边界。',
     },
+    {
+      date: "2026.12.31",
+      ref: "97fad7db",
+      url: "https://github.com/bytedance/deer-flow/commit/97fad7dba454d7669c1c01acbe53b8b4be4ed8e1",
+      change: "producer 丢失后同一流原子封口，并保留既有读者的重放。"
+    }
   ],
-  engineeringChecklist: ['分别记录“禁止新写入”“释放流程结束”和“远端键消失”，排障时按三条证据核对。', '在远端已执行但响应未返回的位置也插入取消测试。', '旧任务清理要带上取得租约时的令牌。'],
+  engineeringChecklist: [
+    '分别记录“禁止新写入”“释放流程结束”和“远端键消失”，排障时按三条证据核对。', '在远端已执行但响应未返回的位置也插入取消测试。', '旧任务清理要带上取得租约时的令牌。',
+    "让一个慢订阅停在最后值，分别用新的 SSE 或 wait 恢复，再核其余读者。另清空 stream，核对 Lua 恢复只清理标记，不产生新流。"
+  ],
   relatedLessonIds: ['agent-loop-protocol', 'background-tasks'],
   relatedArticleIds: ['openai-harness-engineering', 'anthropic-harness-long-running-apps'],
 };
