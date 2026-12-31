@@ -101,6 +101,9 @@ const article: SourceTeardown = {
       role: '重放释放且核对旧占用、新占用和待释放条目',
       commitSha: '3fb56d71d491a533403bc595c0bb06124d34a5be',
     },
+    { id: 'recycle-id-contract', commitSha: 'bc56a301dee861c6a5d6c79d5ab977d26ae56bfd', path: 'kubernetes/internal/controller/recycle/interface.go', symbol: 'type Spec struct', lines: [34, 43], role: '定义回收记录所对应的 Sandbox 身份' },
+    { id: 'recycle-record-reset', commitSha: 'bc56a301dee861c6a5d6c79d5ab977d26ae56bfd', path: 'kubernetes/internal/controller/recycle/restart/restart_default.go', symbol: 'opts.ID !=', lines: [188, 223], role: '按身份及旧状态决定重建及继承重试预算' },
+    { id: 'recycle-identity-test', commitSha: 'bc56a301dee861c6a5d6c79d5ab977d26ae56bfd', path: 'kubernetes/internal/controller/recycle/restart/restart_default_test.go', symbol: 'TestTryRestartUnknownIDContinuesExistingRecord', lines: [485, 531], role: '重放未知请求与已知请求的两条分支' },
   ],
   sections: [
     {
@@ -141,22 +144,40 @@ const article: SourceTeardown = {
         'allocator-test',
       ],
     },
+    {
+      heading: '复用 Pod 时，完成记录也要识别 Sandbox 代次',
+      body: [
+        'Informer 保护的是读到的对象，复用 Pod 时还要保护写在 Pod 注解里的重启记录。`Spec.ID` 约定优先使用 BatchSandbox UID，可退回名字，空值表示对象已经消失。已知 ID 与旧记录不同，即使旧记录已经成功，也初始化当前代次的记录。',
+        '反过来，未知请求继续推进已存在记录，保留它的已知身份。切换 ID 遇上未完成的重启时，已有重试次数及上次时间延续到新记录，避免每次代次改变都从零开始重试。旧重启已经完成时允许新代次使用新预算。',
+        '回归分别模拟未知请求接着已知记录和已知请求遇上空 ID 旧记录。前者得到成功且未发新重启命令，后者发出一次新重启、保留新的 ID。',
+      ],
+      evidence: ['recycle-id-contract', 'recycle-record-reset', 'recycle-identity-test'],
+    },
   ],
   verification: {
-    input: '固定两个同名 UID，改变被删 UID 的事件顺序，另把 GET 发在两次同名外部写之间。对照重复提交含已交接 Pod 和仍待释放 Pod 的旧名单。',
-    assertion: '旧 UID 只确认相符条目。实时读不能确认晚于它开始才登记的写。旧沙箱重放后仍保留新 owner。',
-    result: '仅静态核对 Python informer 与 Go allocator 各自固定版的实现及测试断言，未执行上游测试。',
-    limit: '本文涉及本地写入登记顺序和 fake Kubernetes client，未验证真实集群事件交错、UID 缺失的网关或所有池级清理入口。',
+    input: "交错两个同名不同 UID 的删除与实时 GET，在旧释放名单中混入已交接的 Pod。另让同一 Pod 的重启记录遇到空 ID 或新 ID。",
+    assertion: "删除只确认匹配的 UID，GET 不替后来登记的写入作确认，重放旧名单仍保留新 owner。回收请求 ID 未知时沿用已有记录，已知新 ID 遇到未绑定记录时发起一次新重启并存新身份。",
+    result: "静态核对 Python informer 与 Go allocator 和 recycle 的独立实现、回归断言，未执行上游测试。",
+    limit: "未验证真实 WATCH 交错、缺 UID 的中间层、其他池清理入口或实际容器重启。",
   },
   invariants: [
     'WATCH 的 resourceVersion 用于精确确认和续读游标，代码没有按数值大小判断对象世代。',
     '外部写 token 未获足够证据时，相应名称走缓存外读取路径。',
     '旧沙箱的 released 注解与内存当前分配归属需要同时检查。',
   ],
+  evolutionLog: [
+    {
+      date: '2026.12.31',
+      ref: '重启回收记录的 Sandbox 身份',
+      url: 'https://github.com/opensandbox-group/OpenSandbox/commit/bc56a301dee861c6a5d6c79d5ab977d26ae56bfd',
+      change: '在同名对象防串代之外，追加复用 Pod 注解中重启记录的归属和重试预算。',
+    },
+  ],
   engineeringChecklist: [
     '让 foo 更新挂起时，检查读取 other 是否仍能命中缓存，随后为 foo 提供含 ready 的新对象。',
     '在 fake GET 返回前登记第二次写，只送一次对应 WATCH，确认第二个 token 仍在。',
     '重复提交旧沙箱同一张释放名单，两轮均检查已交接的 Pod 和待释放 Pod。',
+    '同名对象重建时，分别对缓存、所有权以及资源注解内的操作记录断言身份。',
   ],
 };
 
