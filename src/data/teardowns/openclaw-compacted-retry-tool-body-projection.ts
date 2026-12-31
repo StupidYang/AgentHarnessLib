@@ -17,7 +17,8 @@ const article: SourceTeardown = {
   keyFindings: [
     '保留哪段历史要看整组工具调用是否闭合。即使交换完整，也得看预算能否容纳。',
     '缩短重试请求时，只有能唯一对应、允许重放的旧结果才有机会省去正文。原始消息和目标请求可以同时保留不同内容。',
-    '隐私会话限制结果处理器新建全文副本。工具自己写过文件时，已有路径仍可能显示。'
+    '隐私会话限制结果处理器新建全文副本。工具自己写过文件时，已有路径仍可能显示。',
+    "未读图片来源于工具和用户两侧。存储压力可让步给原图，真实模型预算仍须单独判断。",
   ],
   sourceFiles: [
     {
@@ -121,7 +122,51 @@ const article: SourceTeardown = {
       lines: [286, 295],
       role: '预填成功结果路径，检查隐私会话仍能显示该路径，保存回调零调用',
       commitSha: 'db3d6ac09b3d751bf651bab142b4a1fff58ace75'
-    }
+    },
+    {
+      "id": "unseen-image-suffix",
+      "commitSha": "8707654d4723c91f68ff9e5550e825d3393c36cf",
+      "path": "packages/agent-core/src/harness/compaction/compaction-cut-point.ts",
+      "symbol": "findUnseenImageStart",
+      "lines": [
+        271,
+        289
+      ],
+      "role": "以最近模型可见边界识别未读图片并找齐同一批工具调用"
+    },
+    {
+      "id": "unseen-image-cut",
+      "commitSha": "8707654d4723c91f68ff9e5550e825d3393c36cf",
+      "path": "packages/agent-core/src/harness/compaction/compaction-cut-point.ts",
+      "symbol": "unseenStart",
+      "lines": [
+        397,
+        464
+      ],
+      "role": "保存未读后缀仍需受真实 token 预算约束"
+    },
+    {
+      "id": "unseen-image-budget",
+      "commitSha": "8707654d4723c91f68ff9e5550e825d3393c36cf",
+      "path": "packages/agent-core/src/harness/compaction/compaction-cut-point.test.ts",
+      "symbol": "keeps an older call whose result arrived beside unseen images",
+      "lines": [
+        321,
+        362
+      ],
+      "role": "存储上限、模型预算和迟到结果对照"
+    },
+    {
+      "id": "unseen-image-run",
+      "commitSha": "8707654d4723c91f68ff9e5550e825d3393c36cf",
+      "path": "src/agents/embedded-agent-runner/run/request-boundary-compaction.test.ts",
+      "symbol": "sends unseen images with a later message that has images of its own",
+      "lines": [
+        887,
+        929
+      ],
+      "role": "下一次请求含工具和用户图片"
+    },
   ],
   sections: [
     {
@@ -155,13 +200,26 @@ const article: SourceTeardown = {
         '另一组测试预填成功结果的 `details.spill.path=/exec/output.log`。该路径已经随工具结果交付，隐私模式的裁剪可以复用它来生成全文页脚，保存回调仍然零次。夹具只提供路径元数据并检查显示，没有在测试中创建或读取这个文件。隐私设置在这里限制的是结果处理器新增副本，工具自己的写文件行为与出站正文仍需分别观察。'
       ],
       evidence: ['policy', 'bound-spill', 'cases', 'existing-spill-test']
-    }
+    },
+    {
+      "heading": "下一轮请求还没看过的工具图片要跟着返回批次",
+      "body": [
+        "工具读取的原始页图回来后，用户又补了照片，模型还未读取这段后缀。压缩规划在最近一次模型可见边界之后追踪未读图片，将切点回推到工具调用与结果成组的位置。存储大小触发的回收允许为这段后缀留空间；明确的上下文 token 上限依旧参加切点判断。",
+        "回归对照同样的存储上限下纯文本切点为 3，未读页图仍保留从位置 1 开始的批次；小 token 预算切点仍可落在 3。请求边界另构造工具原始页图与用户新照片，检查两组图都进入准备好的模型消息，也没有声称已完成一次压缩。"
+      ],
+      "evidence": [
+        "unseen-image-suffix",
+        "unseen-image-cut",
+        "unseen-image-budget",
+        "unseen-image-run"
+      ]
+    },
   ],
   verification: {
-    input: '分别构造完整或少一份回执的交错调用、一次发送后两次读取、连续两次重试，以及同一份超长结果在普通和隐私会话中交付的场景。',
-    assertion: '检查切点是否纳入完整组，旧读取正文是否只在模型请求里被替换，重试是否连续两次要求保留本轮。未附路径的长结果在普通和隐私会话的假保存回调次数分别为 1、0。预填成功结果的路径在隐私会话中仍可显示，回调次数仍为 0。',
-    result: '逐个静态核对四个固定提交的实现、假工具记录、重试入参和保存次数断言，未运行上游测试。',
-    limit: '四组用例分别证明各自入口的行为，没有把它们串成一条已运行的链路。没有验证真实模型、磁盘擦除、日志保留策略或外部发送次数。'
+    input: "基准构造完整或少一份回执的交错调用、一次发送后两次读取、连续两次重试，以及普通和隐私会话的超长工具结果。续版在工具结果旁放未见页图，再加一条带图用户消息，收紧存储和模型预算。",
+    assertion: "紧靠切点的调用组按完整回执判断，旧读取正文只在模型请求投影替换，连续两次重试都保留本轮。缺少预存路径的长结果在普通和隐私会话中保存次数分别是 1 和 0，已有外存路径可继续显示且不新增保存。续版保留存储中的未见图调用组，较紧 token 预算改变切点，后续带图请求仍包含两组图。",
+    result: "静态比对各固定版的切点、请求投影、重试参数、工具结果保存次数和图片请求断言。",
+    limit: "各用例分别验证对应入口。未执行上游套件，未验证真实模型的图片限制、磁盘擦除、日志保留或外部发送次数。",
   },
   invariants: [
     '相同 ID 的多个候选不能依据一份元数据随意替换工具正文。',
@@ -172,7 +230,15 @@ const article: SourceTeardown = {
     '缩小回复上限使旧结果可完整放下，检查省略条件随请求有效容量变化。',
     '将两个工具调用交错并撤掉一个结果，复算保留切点是否仍能向前移动。',
     '给同一份超长输出切换会话模式，分别数新增写入和显示的旧路径。'
-  ]
+  ],
+  evolutionLog: [
+    {
+      "date": "2026.12.31",
+      "ref": "8707654d",
+      "url": "https://github.com/openclaw/openclaw/commit/8707654d4723c91f68ff9e5550e825d3393c36cf",
+      "change": "避免存储压力裁掉模型尚未读取的工具图和用户图片，保留独立的模型预算约束。"
+    }
+  ],
 };
 
 export default article;
