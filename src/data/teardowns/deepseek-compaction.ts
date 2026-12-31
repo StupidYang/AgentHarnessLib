@@ -69,6 +69,39 @@ const teardown: SourceTeardown = {
       lines: [3273, 3319],
       role: '比较同路由、换模型与缺少推理档位时适配器实际收到的选项',
     },
+    {
+      id: "temporary-cap",
+      path: "packages/compaction/compaction-basic/src/index.ts",
+      symbol: "maxTokens",
+      lines: [
+        241,
+        300
+      ],
+      role: "临时输出盖帽、超窗和重试",
+      commitSha: "a7d7b38af84fc0de30b4726271adbb3a4e687dd9"
+    },
+    {
+      id: "temporary-cap-test",
+      path: "packages/compaction/compaction-basic/tests/compaction-loop-repro.spec.ts",
+      symbol: "adapter.sentCaps",
+      lines: [
+        794,
+        839
+      ],
+      role: "适配器真实 cap、配置日志和事件顺序",
+      commitSha: "a7d7b38af84fc0de30b4726271adbb3a4e687dd9"
+    },
+    {
+      id: "temporary-cap-fail",
+      path: "packages/compaction/compaction-basic/tests/compaction-loop-repro.spec.ts",
+      symbol: "summaryRequests",
+      lines: [
+        841,
+        852
+      ],
+      role: "摘要失败后仅重发一次且 cap 未恢复",
+      commitSha: "a7d7b38af84fc0de30b4726271adbb3a4e687dd9"
+    }
   ],
   diagramTitle: '两个调用只返回一个结果时不能切开',
   diagramCaption: '假设开始时没有待答工具。此表只推演工具计数，实际还需考虑可压缩范围。',
@@ -120,6 +153,18 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['summary-target', 'effort', 'test-model-default', 'effort-test'],
     },
+    {
+      heading: "临时发送上限触发截断时重新生成本轮",
+      body: [
+        "运行时根据输入空间临时降低出站输出上限，截断时把数值传给压缩插件。旧的配置上限仍留在 request header。存在可压缩区间、尚有重试额度时，命中临时 cap 可以在尝试摘要后重发一次。直接超窗则要看重试用的历史 generation 是否真正推进，即使可选摘要失败，已经持久化的修剪也可能提供推进证据。",
+        "测试里首次发送低 cap，压缩后第二次恢复配置 cap。先有截断尝试，再有压缩和正式回答。摘要失败时两次都用低 cap；即使恢复成功，第二次仍截断也会保留该结果。"
+      ],
+      evidence: [
+        "temporary-cap",
+        "temporary-cap-test",
+        "temporary-cap-fail"
+      ]
+    }
   ],
   invariants: ['对按顺序闭合的工具交互，切点之前不能还有待答调用。'],
   evolutionLog: [
@@ -147,15 +192,24 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/deepseek-ai/deepseek-harness/commit/55a4385e0d159e16a8f49ad71c7b946029ebe1cc',
       change: '追加摘要调用的模型路由与推理参数对照。工具切点仍按原基准说明，两个版本分别取证。',
     },
+    {
+      date: "2026.12.31",
+      ref: "a7d7b38a",
+      url: "https://github.com/deepseek-ai/deepseek-harness/commit/a7d7b38af84fc0de30b4726271adbb3a4e687dd9",
+      change: "一次回复因临时出站上限截断时，可尝试压缩再生成同一轮。"
+    }
   ],
-  engineeringChecklist: ['让助手一次发出两个调用，把目标位置放在两个结果之间。', '检查保留区是否前移，并覆盖前移后没有可压缩内容的情况。', '保留同一段历史，分别改变摘要模型和请求头档位，检查发出的参数是否存在，再检查目标适配器的默认值。'],
+  engineeringChecklist: [
+    '让助手一次发出两个调用，把目标位置放在两个结果之间。', '检查保留区是否前移，并覆盖前移后没有可压缩内容的情况。', '保留同一段历史，分别改变摘要模型和请求头档位，检查发出的参数是否存在，再检查目标适配器的默认值。',
+    "在摘要通过和失败两种场景同时记录配置上限、实际发送上限、尝试数和终态。"
+  ],
   relatedLessonIds: ['context-engineering', 'memory-and-long-running'],
   relatedArticleIds: ['deepseek-harness-compaction', 'openai-responses-compaction', 'google-adk-context-architecture'],
   verification: {
-    input: '连续发出两个调用，把候选切点放在第一份结果之后。另在摘要测试中对比同路由、换路由和请求头没有档位。',
-    assertion: '计数仍为 1，切点继续前移；无可用区间时返回 null。摘要请求仅沿用同路由且仍受支持的推理档位。',
-    result: '静态核对 841f76d3 的切点实现及 55a4385 的摘要构造和三组适配器断言，未运行上游测试。目标移除已有档位时的分支只核对了实现。',
-    limit: '切点计算只核对未答数，结果对应的调用标识需要额外验证。适配器夹具未验证真实模型的缓存命中或摘要质量。',
+    input: "连续发出两个调用，把候选切点放在第一份结果之后。另在摘要测试中对比同路由、换路由和请求头没有档位。 此次还核对适配器的首发回复触发临时 cap，分别让摘要成功或失败。",
+    assertion: "计数仍为 1，切点继续前移；无可用区间时返回 null。摘要请求仅沿用同路由且仍受支持的推理档位。 此次还核对日志 cap 固定，成功裁减使本轮第二次发送恢复配置 cap。摘要失败仍可重发一次，两个实际 cap 保持相同。",
+    result: "静态核对固定版本源码和测试断言，未运行上游测试。",
+    limit: "适配器由夹具捕获，未访问在线模型。",
   },
 };
 
