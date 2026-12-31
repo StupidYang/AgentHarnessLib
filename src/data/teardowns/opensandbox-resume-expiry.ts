@@ -4,7 +4,7 @@ const teardown: SourceTeardown = {
   id: 'opensandbox-resume-expiry',
   repo: 'opensandbox-group/OpenSandbox',
   repoUrl: 'https://github.com/opensandbox-group/OpenSandbox',
-  language: 'Python / Go',
+  language: 'Python · Go · TypeScript',
   subsystem: 'runtime-protocol',
   commitSha: '5c8a526ae1f20cd66e38462187727ef046f4e3d1',
   analyzedDate: '2026.12',
@@ -12,7 +12,7 @@ const teardown: SourceTeardown = {
   title: 'OpenSandbox 的 resume lifetime 和 readiness timeout 是同一种计时吗？',
   subtitle: '分开实例寿命、连接等待与 ingress 唤醒的终止条件',
   difficulty: '入门',
-  readMinutes: 5,
+  readMinutes: 9,
   oneLiner: '恢复请求设置的是远端沙箱还能存活多久。随后连接实例时使用的是另一组就绪选项，本地超时不能证明实例已过期。',
   keyFindings: [
     'Python SDK `manager.py`（`5c8a526a` L275-296）的 `resume_sandbox(sandbox_id, *, timeout: timedelta | None = None)` 明确注释 `timeout` 为“恢复后的沙箱存活寿命（以正整秒发送）”；`test_resume_request.py`（L31-105）对照了未传（省略请求体字段）、自定义正整数秒与非法值（0/负数/非整秒拒绝）的请求序列化边界。',
@@ -21,6 +21,7 @@ const teardown: SourceTeardown = {
     'Ingress 的唤醒尝试有独立寿命和并发名额。永久拒绝结束共享尝试，等待预算不能把这个结果变成可重试。',
   ],
   sourceFiles: [
+    { id: 'pause-status-envtest', commitSha: 'f8f46962c6f0e8c79e28b9c737c1c26ceb8064f9', path: 'kubernetes/internal/controller/batchsandbox_pause_resume_test.go', symbol: 'envtest.Environment', lines: [1787, 1811], role: '暂停状态失败写入回归通过 envtest API server 建立对象' },
     { id: 'wake-release', path: 'components/ingress/pkg/wake/flight.go', commitSha: '2a4ec3bc63df4209b3e93668648d58746a79925c', symbol: 'finish', lines: [97, 153], role: '结束时唤醒等待方、删除登记并归还恢复名额' },
     { id: 'wake-reprobe', path: 'components/ingress/pkg/wake/flight.go', commitSha: '2a4ec3bc63df4209b3e93668648d58746a79925c', symbol: 'establishResume', lines: [170, 241], role: '冲突或空 checkpoint 的不明确成功触发重新探测' },
     { id: 'wake-poll', path: 'components/ingress/pkg/wake/flight.go', commitSha: '2a4ec3bc63df4209b3e93668648d58746a79925c', symbol: 'pollUntilReady', lines: [244, 271], role: '终态与永久拒绝终结已接受的唤醒，短暂错误由退避等待' },
@@ -55,6 +56,16 @@ const teardown: SourceTeardown = {
       lines: [534, 575],
       role: 'Go SDK 对照测试（b07d1aba）：验证带/不带恢复寿命及就绪选项时的请求参数与重连行为。',
     },
+    { id: 'resume-gate', commitSha: '1503b95fdf63abc49f2767231381eb51d768bdaf', path: 'kubernetes/internal/controller/batchsandbox_pause_resume.go', symbol: 'handleResume', lines: [298, 320], role: '已运行或 Pending 时走常规协调，避免重复恢复' },
+    { id: 'resume-live-test', commitSha: '1503b95fdf63abc49f2767231381eb51d768bdaf', path: 'kubernetes/internal/controller/batchsandbox_pause_resume_test.go', symbol: 'TestDispatchPauseResume_PauseFalseOnLiveSandboxDoesNotResume', lines: [352, 393], role: '保留 live phase，未提前确认恢复' },
+    { id: 'enum-test', commitSha: '20236a4ad6b3aba864e2a23a766a3138e532b9e2', path: 'sdks/sandbox/python/tests/test_models_stability.py', symbol: 'test_sandbox_states_include_resuming', lines: [218, 220], role: '仅断言 SDK 枚举存在' },
+    { id: 'pause-status-atomic', commitSha: 'f8f46962c6f0e8c79e28b9c737c1c26ceb8064f9', path: 'kubernetes/internal/controller/batchsandbox_pause_resume.go', symbol: 'setConditionInStatus', lines: [498, 533], role: '把失败标志、新 phase 与观察代写在同一状态更新' },
+    { id: 'pause-status-test', commitSha: 'f8f46962c6f0e8c79e28b9c737c1c26ceb8064f9', path: 'kubernetes/internal/controller/batchsandbox_pause_resume_test.go', symbol: 'TestReconcile_PauseRetryAfterFailedConditionWrite', lines: [1900, 1970], role: '首次写失败保持 Pausing，再次写成功后可生成新快照' },
+    { id: 'js-pause-start', commitSha: '6ad91065db377a7a9494a992bf2b653ddae752cb', path: 'sdks/sandbox/javascript/src/sandbox.ts', symbol: 'async pause', lines: [1104, 1108], role: '生命周期调用前清当前沙箱路由' },
+    { id: 'js-kill-start', commitSha: '6ad91065db377a7a9494a992bf2b653ddae752cb', path: 'sdks/sandbox/javascript/src/sandbox.ts', symbol: 'async kill', lines: [1197, 1201], role: 'DELETE 前清路由' },
+    { id: 'js-lifecycle-ack', commitSha: '6ad91065db377a7a9494a992bf2b653ddae752cb', path: 'sdks/sandbox/javascript/src/adapters/sandboxesAdapter.ts', symbol: 'invalidateEndpointCache', lines: [324, 342], role: '动作响应成功后再清和请求重叠的缓存' },
+    { id: 'js-cache-owner', commitSha: '6ad91065db377a7a9494a992bf2b653ddae752cb', path: 'sdks/sandbox/javascript/src/core/endpointCache.ts', symbol: 'this.inflight.get(key) === promise', lines: [73, 119], role: '旧 promise 的返回仍可交给原调用，但不能再写同名槽位' },
+    { id: 'js-cache-test', commitSha: '6ad91065db377a7a9494a992bf2b653ddae752cb', path: 'sdks/sandbox/javascript/tests/endpoint-cache-lifecycle.test.mjs', symbol: 'fences an endpoint lookup', lines: [80, 188], role: '对照请求中读取和迟到读取，后续 lookup 都走真实模拟响应' },
   ],
   diagramTitle: 'OpenSandbox 恢复沙箱的两种计时：远端存活寿命 vs 本地就绪超时',
   diagramCaption: '两者作用域完全不同：前者发给服务端决定何时过期回收，后者留在客户端决定等多久就绪。',
@@ -105,18 +116,29 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['wake-release', 'wake-reprobe', 'wake-poll', 'wake-reprobe-test'],
     },
+    {
+      heading: 'spec.pause 已是 false，新的 generation 可能只改了寿命',
+      body: [
+        '一次 resume 成功后 spec.pause 会继续为 false。如果随后仅续租，generation 会增长，但 live Pod 没有第二次恢复可做。1503b95 的 dispatcher 在 Succeed 或 Pending 时跳过 resume 入口，由常规 reconcile 确认该代。fake-client 用 generation=5、旧确认代=4 对照两种 phase，断言原 phase 保持且 handled=false。真正暂停时仍走 handleResume。另一个 Python 版本公开 Resuming 枚举，测试只核字符串和枚举集合，Resuming 本身不判定网络端点可用。',
+        '暂停的失败回写也必须保持状态一致。f8f46962 发现快照失败后，计算新 phase、PauseFailed 条件和观察到的 generation，放在同一次 status update。写失败时返回给 controller-runtime，下一轮根据新快照和对象重新判断。测试运行 envtest API server，在客户端拦截第一次状态写入，分别注入 ServiceUnavailable 和 Conflict，读回仍 Pausing，恢复写入后得到 Succeed、同代及 PauseFailed，再模拟用户重新触发暂停并核对新 snapshot UID。',
+      ],
+      evidence: ['resume-gate', 'resume-live-test', 'enum-test', 'pause-status-atomic', 'pause-status-test', 'pause-status-envtest'],
+    },
+    {
+      heading: '端点缓存不能跨过暂停或删除的确认',
+      body: [
+        'JavaScript SDK 6ad91065 先在 pause 或 kill 入口清掉此 sandbox 的端点，然后由 adapter 在远端接受后再失效一次。第一次阻止复用动作开始前的缓存，第二次阻止复用动作进行中查询出的地址。缓存也移除 in-flight 槽，异步读返回时只在自己仍是槽内当前 promise 时写回。',
+        '如果 GET 在动作未完成时开始，晚到后它自己的调用者仍可收到 old:8080，但不能覆盖缓存。用例将 pause 或 kill 放在 GET 发出与回调完成之间，最后再次读取时服务端返回 404。另一个对照在动作中已完成读取后仍看到下次新的 GET。测试证明地址不会留在本地缓存，API 接受并不表明物理沙箱此刻已经关闭。',
+      ],
+      evidence: ['js-pause-start', 'js-kill-start', 'js-lifecycle-ack', 'js-cache-owner', 'js-cache-test'],
+    },
   ],
   verification: {
-    input:
-      'SDK 模拟未传、正整秒与非法值。Ingress 另用 fake lifecycle 由暂停进入恢复冲突或空 checkpoint 已运行，再令探测永久拒绝。',
-    assertion:
-      'SDK 分别观察省略、正整秒编码、非法输入拒绝及 Go 选项独立。Ingress 返回 LifecycleRejected，恢复一次、探测两次并归还名额。',
-    result:
-      '仅静态核对三笔固定提交的实现及回归断言，本轮未运行 Python 或 Go 上游测试。',
-    limit:
-      '未涉及真实集群控制面的过期回收、网关多副本或正在断开连接的真实客户端。',
-    command:
-      '分别在 sdks/sandbox/python 运行 pytest -q tests/test_resume_request.py 与在 sdks/sandbox/go 运行 go test -v -run TestResumeSandbox',
+    input: "SDK 对照省略寿命、正整秒、非法值与本地等待选项。Ingress 模拟恢复冲突或空 checkpoint 后永久探测拒绝。另造 live phase、暂停失败回写冲突和 JS 缓存竞争。",
+    assertion: "寿命可省略，非法值拒绝，本地等待选项独立。Ingress 返回 LifecycleRejected、一次恢复、两次探测并释放名额。live phase 不重复 resume，状态写失败后重新协调可呈现 PauseFailed，暂停或删除期间旧地址不可回填缓存。",
+    result: "静态核对各固定版本源码、fake-client dispatcher、envtest 暂停回写及 SDK 的测试断言，未执行回归。",
+    limit: "Python Resuming 测试只验证枚举。JS 测试验证本地缓存和模拟路由。未验证集群 TTL、多副本网关或物理沙箱清理。",
+    command: "# 两组命令分别对应不同提交，请在各自的检出目录中单独运行。\n# 5c8a526a · 在 sdks/sandbox/python 目录运行\npytest -q tests/test_resume_request.py\n\n# b07d1aba · 在 sdks/sandbox/go 目录运行\ngo test -v -run TestResumeSandbox",
   },
   invariants: [
     '远端沙箱存活寿命（resume lifetime）与客户端就绪等待超时（readiness timeout）属于不同计时域，必须在 API 契约与文档用词上明确区分。',
@@ -153,11 +175,31 @@ sb, err := ResumeSandboxWithTimeout(ctx, cfg, sandboxID, 600, ReadyOptions{
       url: 'https://github.com/opensandbox-group/OpenSandbox/commit/2a4ec3bc63df4209b3e93668648d58746a79925c',
       change: '补入 ingress 唤醒时再次探测的终态分类，区分调用者等待预算和持有恢复名额的后台寿命。',
     },
+    {
+      date: '2026.12.31',
+      ref: '1503b95 / 20236a4',
+      url: 'https://github.com/opensandbox-group/OpenSandbox/commit/1503b95fdf63abc49f2767231381eb51d768bdaf',
+      change: '区分控制器恢复资格与 SDK 对 Resuming 的公开状态。',
+    },
+    {
+      date: '2026.12.31',
+      ref: 'f8f46962',
+      url: 'https://github.com/opensandbox-group/OpenSandbox/commit/f8f46962c6f0e8c79e28b9c737c1c26ceb8064f9',
+      change: '暂停失败原子提交 phase、观察代和失败条件，写入可在下轮重试。',
+    },
+    {
+      date: '2026.12.31',
+      ref: '6ad91065',
+      url: 'https://github.com/opensandbox-group/OpenSandbox/commit/6ad91065db377a7a9494a992bf2b653ddae752cb',
+      change: 'JavaScript 清理生命周期动作前后两段端点缓存，旧响应无权再填槽。',
+    },
   ],
   engineeringChecklist: [
     '设计恢复/续租 API 时，避免只叫 `timeout`——把远端资源寿命命名为 `lifetime` / `ttlSeconds`，把客户端等待命名为 `readyTimeout`。',
     '在客户端发请求前即校验 TTL 必须为正整数秒，避免把 `0` 或小数秒发给服务端造成意外立刻过期。',
     '在 checkpoint 冲突后的第二次探测注入 LifecycleRejected，核对返回错误和名额，对照一次短暂 unavailable。',
+    '在已运行实例保留 pause=false，做一次只改期限的 spec 更新，检查实际 resume 调用数。',
+    '将 GET 卡在 pause/kill 中途和接受之后两处，核对原 GET 与下一次 GET 的返回值。',
   ],
   relatedLessonIds: ['tools-and-mcp', 'background-tasks'],
   relatedArticleIds: ['openai-unrolling-codex'],
