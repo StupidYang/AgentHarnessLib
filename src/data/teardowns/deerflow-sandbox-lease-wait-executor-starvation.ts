@@ -59,6 +59,50 @@ export default {
         280
       ],
       role: '检验同步 holder 推进以及等待者取消和关闭分支'
+    },
+    {
+      id: "separate-cleanup",
+      path: "backend/packages/harness/deerflow/sandbox/lease.py",
+      symbol: "_release_unbound_acquire_async",
+      lines: [
+        418,
+        436
+      ],
+      role: "持 scope 锁时用独立清理池赔偿",
+      commitSha: "9a5c4d554b48a1fa800bbd31d8bc8f34b6464edb"
+    },
+    {
+      id: "acquire-cancel",
+      path: "backend/packages/harness/deerflow/sandbox/lease.py",
+      symbol: "rollback_task",
+      lines: [
+        730,
+        755
+      ],
+      role: "等待 provider 和回滚后才退出",
+      commitSha: "9a5c4d554b48a1fa800bbd31d8bc8f34b6464edb"
+    },
+    {
+      id: "rollback-race",
+      path: "backend/tests/test_sandbox_leases.py",
+      symbol: "test_acquire_rollback_completes_while_a_writer_waits_for_the_same_scope",
+      lines: [
+        1097,
+        1147
+      ],
+      role: "堵住默认池并观察回滚和 writer",
+      commitSha: "9a5c4d554b48a1fa800bbd31d8bc8f34b6464edb"
+    },
+    {
+      id: "cleanup-race",
+      path: "backend/tests/test_sandbox_leases.py",
+      symbol: "test_lease_cleanup_completes_with_write_checks_queued_ahead",
+      lines: [
+        1552,
+        1603
+      ],
+      role: "release 与 cancel 也穿过积压",
+      commitSha: "9a5c4d554b48a1fa800bbd31d8bc8f34b6464edb"
     }
   ],
   sections: [
@@ -83,14 +127,35 @@ export default {
       evidence: [
         "test-progress"
       ]
+    },
+    {
+      heading: "申请回滚也必须绕过等待写的默认池",
+      body: [
+        "异步申请仍持有同线程的串行锁时，可能被取消或拿到无法绑定的实例。默认池里的同步写前检查恰在等该锁，回滚若排在同一个池里，持锁者等回滚，默认池的执行线程却在等同一把锁。未绑定结果由单独清理池返回给 provider，release 和 cancel 同样保留可用调度资源。",
+        "回归用两个默认池线程，一条停在测试用的救援信号上，另一条执行被锁阻塞的写前检查。分别让申请取消后返回一个真实实例，或让 provider 返回不可用 ID。测试要求回滚和 writer 一起完成，子 owner 无生效绑定，provider 收到正确 ID；申请仍报告自身取消或不可用。"
+      ],
+      evidence: [
+        "separate-cleanup",
+        "acquire-cancel",
+        "rollback-race",
+        "cleanup-race"
+      ]
+    }
+  ],
+  evolutionLog: [
+    {
+      date: "2026.12.31",
+      ref: "9a5c4d55",
+      url: "https://github.com/bytedance/deer-flow/commit/9a5c4d554b48a1fa800bbd31d8bc8f34b6464edb",
+      change: "申请取消或失败的回滚走独立执行器，保留同 scope 串行保证。"
     }
   ],
   verification: {
-    input: '用同步 holder 持有 k，在异步侧加入同键 waiter，分别放行 holder、取消 waiter 或关闭 serializer。',
-    assertion: '正常放行唤醒 waiter，取消与关闭分别得到各自的异常，最后 k 没有待处理引用。',
-    result: '静态核对固定提交的实现与测试断言，未运行上游测试。',
-    limit: '核对进程内锁表与假等待，未验证远程沙箱资源释放、执行器均能及时运行或等待公平性。',
-    command: 'uv run pytest tests/test_acquire_serialization.py -k \'waiter or critical_section\''
+    input: "用同步 holder 持有 k，在异步侧加入同键 waiter，分别放行 holder、取消 waiter 或关闭 serializer。 此次还核对默认执行器堵塞，同时让持作用域锁的申请取消或收到不可绑定沙箱。",
+    assertion: "正常放行唤醒 waiter，取消与关闭分别得到各自的异常，最后 k 没有待处理引用。 此次还核对回滚释放正确 ID，writer 继续，失败或取消新 owner 无绑定。",
+    result: "静态核对固定版本实现与回归断言，未运行上游测试。",
+    limit: "用线程池和 provider 测试替身，未验证远程集群。",
+    command: "# dac2506e · 在 backend 目录运行\nuv run pytest tests/test_acquire_serialization.py -k 'waiter or critical_section'"
   },
   invariants: [
     "等待分支不占用任一执行器的工作线程。",
@@ -98,6 +163,7 @@ export default {
   ],
   engineeringChecklist: [
     "用同一个沙箱键记录 holder、waiter、release 三者的事件顺序。",
-    "在登记后触发关闭，确认异常类型和引用计数都正确。"
+    "在登记后触发关闭，确认异常类型和引用计数都正确。",
+    "默认池的前置写检查全部被阻塞时，验证申请、取消和释放的收尾。"
   ]
 } satisfies SourceTeardown;
