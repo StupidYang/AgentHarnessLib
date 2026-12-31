@@ -19,8 +19,86 @@ const teardown: SourceTeardown = {
     '`bind_request()`（`mcp_middleware.py` L226-242）记录本轮可见的 MCP 工具集合到 `DEFERRED_MCP_TURN`，并把这些动态工具从模型请求的 `tools` 数组中抽离，只留稳定的 MCP 调度入口，并通过 `_restore_dispatch_history()` 保持压缩/历史回放后的调度上下文。',
     '`guard_approval()`（L209-224）包装目标工具原有的审批配置（`InterruptOnConfig`）：对合法路由后的目标工具调用，继续执行目标工具自身的 `when(request)` 审批谓词；而未经过稳定入口路由的直接调用会被 `_is_unrouted()` 拦截并在 `awrap_tool_call()` 返回错误提示。',
     '重载 MCP 目录时，测试 `test_reload_keeps_inflight_tools_callable` 与 `test_dispatch_only_exposes_visible_mcp_tools` 验证了入口声明稳定、调度按当前可见目录生效，且在途工具不因重载突然不可调用。',
+    '后续轮次时钟附在开场消息的持久元数据上，构造模型请求时再写入消息副本，避免时间改写共享系统提示。',
   ],
   sourceFiles: [
+    {
+      id: "clock-capture",
+      path: "libs/talon/deepagents_talon/clock.py",
+      symbol: "bind_turn_time",
+      lines: [
+        69,
+        81
+      ],
+      role: "捕获每轮时间并为开场消息提供持久元数据",
+      commitSha: "fef7771d4c022d2aacff577db014c94b75ddedc0"
+    },
+    {
+      id: "clock-opener",
+      path: "libs/talon/deepagents_talon/runtime.py",
+      symbol: "_invoke_until_unblocked",
+      lines: [
+        1768,
+        1798
+      ],
+      role: "真实开场消息带该轮时间，内部消息的路径不同",
+      commitSha: "fef7771d4c022d2aacff577db014c94b75ddedc0"
+    },
+    {
+      id: "clock-summary",
+      path: "libs/talon/deepagents_talon/clock.py",
+      symbol: "_summary_time",
+      lines: [
+        84,
+        105
+      ],
+      role: "恢复持久摘要对应开场消息的时间",
+      commitSha: "fef7771d4c022d2aacff577db014c94b75ddedc0"
+    },
+    {
+      id: "clock-model",
+      path: "libs/talon/deepagents_talon/clock.py",
+      symbol: "_with_turn_time",
+      lines: [
+        107,
+        140
+      ],
+      role: "生成模型消息副本，给文本或多模态内容追加时间",
+      commitSha: "fef7771d4c022d2aacff577db014c94b75ddedc0"
+    },
+    {
+      id: "clock-worker",
+      path: "libs/talon/deepagents_talon/subagents.py",
+      symbol: "_worker_task",
+      lines: [
+        439,
+        444
+      ],
+      role: "worker 开场的消息副本附带该轮时间元数据",
+      commitSha: "fef7771d4c022d2aacff577db014c94b75ddedc0"
+    },
+    {
+      id: "clock-provider",
+      path: "libs/talon/tests/unit_tests/test_model_selection.py",
+      symbol: "test_worker_cache_prefix_and_usage",
+      lines: [
+        889,
+        939
+      ],
+      role: "从本地记录的模型载荷核对时间位置、前缀同一性和 metadata 剥离",
+      commitSha: "fef7771d4c022d2aacff577db014c94b75ddedc0"
+    },
+    {
+      id: "clock-image",
+      path: "libs/talon/tests/unit_tests/test_media_blobs.py",
+      symbol: "test_inbound_image_is_stored_once_as_a_blob",
+      lines: [
+        48,
+        81
+      ],
+      role: "图像模型请求含时间，持久用户纯文本保持原样",
+      commitSha: "fef7771d4c022d2aacff577db014c94b75ddedc0"
+    },
     {
       id: 'talon-guard-approval',
       path: 'libs/talon/deepagents_talon/mcp_middleware.py',
@@ -125,18 +203,30 @@ const teardown: SourceTeardown = {
         content: '本轮未在本地安装 `deepagents_talon` 依赖运行 pytest，也未在线上模型上实测提示词缓存命中率或费用变化；结论基于固定提交 `aff24311` 源码与单测静态核对。',
       },
     },
+    {
+      heading: "工具前缀稳定以后，每轮的时间放在哪里？",
+      body: [
+        "Talon 后续遇到另一种前缀波动。Main、Planner 和 Worker 都要知道本轮开始时间。把时间放进共享系统提示会让变化扩散到后续每个请求。固定版本 `fef7771` 把时间保存在开场用户消息的 `talon_turn_time` 元数据中，发送时移除该内部键，对模型消息副本追加文本。图像等多块消息则在原块之后追加一个文本块。检查点中的用户原文不会被这一步改写。",
+        "Worker 分派 `Check A` 和 `Check B` 时分别准备开场消息。使用模拟 Anthropic、OpenAI、Gemini 序列化的测试检查各开场文本出现时间，内部元数据不出现在载荷。Anthropic 用例还核工具排序一致、同一 worker 回合的首次 payload 与续调用首消息相同。另一个夹具保存图像，模型请求里有图像和时钟，读回的消息文字仍是 `what is this?`。",
+        "重放已有开场消息时沿用其元数据。若第一条是与持久事件对应的压缩摘要，则在事件覆盖的历史中倒序查找时间标记；同一时间若在请求消息里已出现，就不再给摘要重复追加。这里只核对请求前缀和内部字段处理，服务商实际会缓存哪一段仍需独立观测。"
+      ],
+      evidence: [
+        "clock-capture",
+        "clock-opener",
+        "clock-summary",
+        "clock-model",
+        "clock-worker",
+        "clock-provider",
+        "clock-image"
+      ]
+    },
   ],
   verification: {
-    input:
-      '固定提交 `aff24311` 的 `mcp_middleware.py` 与 `test_mcp_adapter.py`：包含目录重载在途调用、可见性隔离及 eager 阈值测试。',
-    assertion:
-      '`bind_request()` 隐藏动态 MCP 工具并保留稳定入口；`guard_approval()` 为合法路由调用保留目标审批谓词；重载目录不破坏在途工具调用。',
-    result:
-      '本轮未在本地安装 `deepagents_talon` 测试环境运行 pytest；结论基于固定提交 `aff24311fe2eaa076bccbc452f3cc6506fb85010` 源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部 5 条引用路径、行号与符号文本。',
-    limit:
-      '未运行本地 pytest，未实测真实 LLM 提供方的 prompt cache 命中率或成本变化。',
-    command:
-      '在 deepagents 仓库安装依赖后运行：pytest -q libs/talon/tests/unit_tests/test_mcp_adapter.py',
+    input: "固定版本目录重载、读写权限与 eager 阈值样本；后续版本录制 Main、Planner、Worker 模型载荷和含图像的用户历史。",
+    assertion: "原有稳定调度遵守实时工具可见性与目标审批。后续版本时钟出现在发送的开场消息，内部元数据不出现在 provider 载荷，历史原文仍保持。",
+    result: "本次仅静态核对新版本源码与测试，未本地执行。",
+    limit: "没有实测提示词缓存命中率、费用或真实提供方中的多模态回放。",
+    command: "在对应上游版本的 Talon 测试环境运行 tests/unit_tests 下的 test_mcp_adapter.py、test_model_selection.py 和 test_media_blobs.py 中的相应用例。"
   },
   invariants: [
     '超过 eager 阈值时，动态 MCP 工具从模型 `tools` 声明中隐去，仅通过稳定入口按当前可见集合路由。',
@@ -171,11 +261,18 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/langchain-ai/deepagents/commit/aff24311fe2eaa076bccbc452f3cc6506fb85010',
       change: '稳定入口也受可见性控制，补入未授权读、隐藏写工具和路由拒绝实现。',
     },
+    {
+      date: "2026.12.29",
+      ref: "fef7771",
+      url: "https://github.com/langchain-ai/deepagents/commit/fef7771d4c022d2aacff577db014c94b75ddedc0",
+      change: "补入每轮时间的写入与模型输入渲染，核内部元数据、工具前缀、图像归档及摘要重放的边界。"
+    },
   ],
   engineeringChecklist: [
     '引入通用 MCP 路由/调度代理工具以稳定提示词前缀时，务必把底层目标工具的审批谓词桥接到路由后的目标调用上。',
     '把“模型可见的入口声明”和“运行时允许调用的当前目录”分开维护，禁止模型绕过入口直调隐藏工具。',
     '目录热重载时保留在途工具句柄，不要在执行中途直接替换销毁正在运行的客户端映射。',
+    '两次派发不同用户输入，对比供应商序列化载荷中的 system、tools、开场消息和工作区存档；在含图片及摘要恢复时各核对一次时钟落点。',
   ],
   relatedLessonIds: ['tools-and-mcp', 'context-engineering'],
   relatedArticleIds: ['anthropic-building-effective-agents'],

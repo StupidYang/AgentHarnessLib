@@ -1,0 +1,142 @@
+import type { SourceTeardown } from '../../types';
+
+const teardown: SourceTeardown = {
+  id: 'loom-writer-lease-cancel-renewal-race',
+  repo: 'ClickHouse/loom',
+  repoUrl: 'https://github.com/ClickHouse/loom',
+  language: 'Python',
+  subsystem: 'runtime-protocol',
+  commitSha: 'fbd64b86d7a63338bbef05922ec9be3b9e9de7c2',
+  analyzedDate: '2026.12',
+  sortOrder: 20261229,
+  title: '租约抢到以后，为什么还要在写批次日志前检查一次？',
+  subtitle: '比较知识任务的行级续约与内容写者的发送边界',
+  difficulty: '专家',
+  readMinutes: 6,
+  oneLiner: '一个 worker 等到了租约，另一个 worker 读完了待写键。两者都仍可能失去执行资格，Loom 对耗时执行、取消等待和真正发出写入分别做检查。',
+  keyFindings: ['知识摄取在 PG job 行用 token 续租，期间不需要重新领取。', '内容写者的续约结果只作用于当轮快照，实际发送批次日志及其重试仍逐次查租约。'],
+  sourceFiles: [
+    {
+      id: 'job',
+      path: 'server/knowledge/store/pg_jobs.py',
+      symbol: 'JobLease',
+      lines: [323, 360],
+      role: '以 job 行、token 和 TTL 接上异步续约',
+      commitSha: '75fdf8b7a2fa09616e8fbc138eee05f159d60bc2',
+    },
+    {
+      id: 'job-test',
+      path: 'tests/integration/test_knowledge_job_leases_pg.py',
+      symbol: 'test_a_run_keeps_its_job_past_the_lease_s_ttl_by_renewing_it_on_the_row',
+      lines: [135, 162],
+      role: '直接断言 PG 行的到期点、token 和二次领取结果',
+      commitSha: '75fdf8b7a2fa09616e8fbc138eee05f159d60bc2',
+    },
+    {
+      id: 'tick',
+      path: 'server/knowledge/app/content_writer.py',
+      symbol: 'renew_once',
+      lines: [289, 313],
+      role: '只检查发起本轮续约时收集的租约',
+    },
+    {
+      id: 'release',
+      path: 'server/knowledge/app/content_writer.py',
+      symbol: '_let_go',
+      lines: [405, 421],
+      role: '可立即释放与等待自然过期的分支',
+    },
+    {
+      id: 'cancel',
+      path: 'server/knowledge/app/content_writer.py',
+      symbol: 'take_for_operation',
+      lines: [525, 570],
+      role: '操作等待被取消时解绑本地续约并处理租约',
+    },
+    {
+      id: 'tick-test',
+      path: 'tests/unit/test_content_writers.py',
+      symbol: 'test_a_lease_taken_while_a_renewal_runs_is_left_to_the_next_tick',
+      lines: [1508, 1540],
+      role: '暂停续约，在返回前换成本轮未发送的租约',
+    },
+    {
+      id: 'cancel-test',
+      path: 'tests/unit/test_content_writers.py',
+      symbol: 'test_an_operation_cancelled_inside_its_take_wait_lets_its_row_go',
+      lines: [2490, 2524],
+      role: '比较无前任、已释放和仍欠等待的取消结果',
+    },
+    {
+      id: 'guard',
+      path: 'server/knowledge/app/content_writer.py',
+      symbol: '_send_log',
+      lines: [654, 675],
+      role: '每次日志发送和重试前重查持有资格',
+      commitSha: 'c71460c3b4400f6465fafc81df7047fe1948ea94',
+    },
+    {
+      id: 'write',
+      path: 'server/knowledge/app/content_writer.py',
+      symbol: '_commit',
+      lines: [1269, 1327],
+      role: '批次日志先确认、再写 shard、记录可能已发送的状态',
+      commitSha: 'c71460c3b4400f6465fafc81df7047fe1948ea94',
+    },
+    {
+      id: 'batch-test',
+      path: 'tests/unit/test_content_writers.py',
+      symbol: 'test_a_lease_gone_stale_by_the_log_write_sends_no_log_and_no_shard_insert',
+      lines: [608, 633],
+      role: '读完键后无写入，续租成功后复用未消耗的批次号',
+      commitSha: 'c71460c3b4400f6465fafc81df7047fe1948ea94',
+    },
+    {
+      id: 'log-retry-test',
+      path: 'tests/unit/test_content_writers.py',
+      symbol: 'test_a_log_attempt_retried_after_the_lease_went_stale_is_not_sent',
+      lines: [636, 653],
+      role: '首次发送后断开并失效，第二次未发送也未写 shard',
+      commitSha: 'c71460c3b4400f6465fafc81df7047fe1948ea94',
+    },
+  ],
+  sections: [
+    {
+      heading: '长任务继续跑，存储里的 token 要能作证',
+      body: [
+        '知识摄取把租约放在 PostgreSQL 的 job 行，领取结果带 token。每次异步续约以同一 token 更新该行，时间用数据库的时钟。把 TTL 设为三秒，等到第一次领取写入的截止点已经过去，再读租约行：`lease_until` 应已向后移动，token 仍是 1，另一个领取者仍拿不到。离开续约上下文后行被清约，下一次领取拿到 2。',
+      ],
+      evidence: ['job', 'job-test'],
+    },
+    {
+      heading: '取消一个还在等的操作，别把后来进来的租约判掉',
+      body: [
+        '内容写者管理的是桶租约。搬迁等操作拿到桶的使用权以后，可能仍须等前任的在途请求结束。若在实际运行前取消，程序先将这个操作从续约集合移除。旧行不存在或已释放时，用本次领取的 nonce 释放所取行。若旧持有者失联，或完成移交时还有等待时间，则保留租约，让它自行到期。',
+        '再给一条正在等待数据库返回的批量续约，趁此时释放一个桶、领取新桶及新操作。返回的空集合只代表那条语句带出的租约。代码以发送前快照作判断，针对桶还核对当前本地对象仍是原来那份；刚领到的留到下一轮。假数据库用例明确断言新桶和新操作未被记成丢失。',
+      ],
+      evidence: ['tick', 'release', 'cancel', 'tick-test', 'cancel-test'],
+    },
+    {
+      heading: '读完 key 只是准备好材料，发日志时重新查',
+      body: [
+        '在另一提交的内容 writer，读完 key 后若距离上次续约已超过持有界限，写批次日志之前就返回 `WriterStarting`。测试观察到了 key 查询，却观察不到日志或 shard INSERT；同一桶在随后续租成功后可写，使用刚才没消耗的批次号。',
+        '若日志第一次已经发出、客户端没收到回执，每一次重试仍须满足租约条件。测试在两次发送之间使续约过期，只记录到第一次发送，没有 shard INSERT。发送路径会提前消耗批次号，因为第一次可能落库。只有日志确认后才进入 shard INSERT。如果随后 head 写入报错，执行器会以 `OutcomeUnknown` 表达那次 head 的落地结果未知。',
+      ],
+      evidence: ['guard', 'write', 'batch-test', 'log-retry-test'],
+    },
+  ],
+  verification: {
+    input: '三秒 PG 摄取租约，另让桶操作等待被取消、让批续约返回前新领桶、最后让桶在 key 读后或日志首次发送后失去续约新鲜度。',
+    assertion: 'job token 不变并持续挡住第二领取者；新桶保留；未发日志不消耗批次，已发后过期不再发第二次。',
+    result: '仅静态核对固定提交的源码与测试断言，未本地执行。核对 PG 行夹具和内容 writer 的调度假对象断言，read-after-key 测试的恢复是同一桶续期，无需假定新 epoch。',
+    limit: '按不同提交与协议分别举证。未实际执行 PG 计时、真实跨库中断或验证恰好一次。',
+  },
+  invariants: ['同批续约的返回值不能判断未加入该批的租约。', '日志确认先于 shard 插入；未发送与发送后未知会留下不同的批次状态。'],
+  engineeringChecklist: [
+    '暂停一次批续约的返回，期间取消本轮旧租约并领取新桶，检查两份对象各自状态。',
+    '让续约在首次日志发送之前和之后分别失效，核对日志发送次数、批次号与后续 shard 调用。',
+    '对运行超过初始 TTL 的摄取读数据库租约行，比较 token、当前截止点和离开上下文后的下次领取。',
+  ],
+};
+
+export default teardown;

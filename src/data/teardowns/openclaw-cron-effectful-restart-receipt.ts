@@ -10,14 +10,15 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261221,
   title: 'OpenClaw 任务超时了，但副作用已经发生，重启还能重跑吗？',
-  subtitle: '把运行清理阻塞在副作用上报之后',
+  subtitle: '从一次性运行回执到失败提醒的队列接管',
   difficulty: '专家',
-  readMinutes: 2,
-  oneLiner: '重启取消到达时，一次性任务可能已经写入。检查清理完成之前的运行记录，才能发现重复派发的时间窗口。',
+  readMinutes: 5,
+  oneLiner: '重启取消到达时，一次性任务可能已经写入。检查清理完成之前的运行记录，才能发现重复派发的时间窗口。任务结束后，通知发送也需要确定由谁重试。',
   keyFindings: [
     '前序提交 `fcb45e38`（`timer-outcome-finalization.ts` L31-75）建立 `waitForExecutionSettlement` 与 `onReceiptSettlement`，确保一次性任务超时/取消后执行回执不会在清理宽限期结束前过早释放。',
     '后续提交 `b23ce7dc`（L86-135）引入 `restartEffect` 与 `hadPotentialSideEffects`：用 `Promise.race([cleanup, restartEffect.then(() => "effect")])` 监听在重启期间早于清理完成的副作用上报，先把副作用回执持久化记录一次，再在宽限期结束后释放回执，防止重启后把已生效的一次性任务再跑一遍。',
-    '需明确边界：该机制依赖执行器主动上报 `restartEffect` / `hadPotentialSideEffects` 信号，绝不声称系统能自动识别任意未经上报的外部写入。',
+    '任务侧的防重跑依靠执行器主动上报 `restartEffect` 或 `hadPotentialSideEffects`。',
+    '通知侧无交付键时，队列接管须抑制直接发送重试。',
   ],
   sourceFiles: [
     {
@@ -43,6 +44,30 @@ const teardown: SourceTeardown = {
       lines: [158, 215],
       role: '对照重启清理完成前上报写副作用立即记账，以及超时运行已上报变更在宽限期后释放回执。',
     },
+    {
+      id: 'direct-retry',
+      commitSha: '5c4564466f9d91a6a979215310ab044921de3eb7',
+      path: 'src/cron/delivery.ts',
+      symbol: 'shouldRetryError',
+      lines: [201, 215],
+      role: '前台重试受已迈入接收方与队列已接管两种状态约束',
+    },
+    {
+      id: 'queue-owned',
+      commitSha: '5c4564466f9d91a6a979215310ab044921de3eb7',
+      path: 'src/cron/delivery.ts',
+      symbol: 'recoveryPending',
+      lines: [301, 328],
+      role: '无完成标识时检查交付队列是否接管失败发送',
+    },
+    {
+      id: 'delivery-cases',
+      commitSha: '5c4564466f9d91a6a979215310ab044921de3eb7',
+      path: 'src/cron/delivery.ambiguous-final.test.ts',
+      symbol: 'recover',
+      lines: [182, 235],
+      role: '模拟不明回执、队列接管和明确未发出的失败通知',
+    },
   ],
   sections: [
     {
@@ -58,16 +83,24 @@ const teardown: SourceTeardown = {
         'test-openclaw-cron-settlement',
       ],
     },
+    {
+      heading: '任务本身结清后，通知还要判断谁能再试',
+      body: [
+        '原回执决定是否重跑已产生副作用的一次性任务。发送任务结果或失败提醒时，通知适配器还有自己的失败和重试。通知层缺少 completion 派生的交付键时，若持久发送返回带有队列接管标记的失败，`recoveryPending` 阻止直接调用重试，前台报告 `unknown`。这个 unknown 代表当前直接调用没法宣布最终交付，恢复队列已取得后续尝试权。',
+        '夹具让无交付键的失败提醒首次连接遭拒，直接发送抛出 ECONNREFUSED。推进假时钟后恢复队列处理一条记录，共两次发送尝试，外部可见内容一条，队列清空。带完成回执的任务结果则有两组对照：如果能确认前三次都没发出，允许第四次成功；如果已写出一部分再丢失回执，只尝试一次，队列保留 `unknown_after_send`。',
+      ],
+      evidence: ['direct-retry', 'queue-owned', 'delivery-cases'],
+    },
   ],
   verification: {
-    input: '固定提交 `fcb45e38` 与 `b23ce7dc` 的 `timer-outcome-finalization.ts` 及 `timer.settlement-cap.test.ts`：一次性任务取消/超时并伴随早于清理完成的重启副作用回执。',
-    assertion: '执行回执保持至结算；重启期间上报的写入在 runner 清理完成前即持久记录一次，防止重启后误重跑。',
-    result: '本轮未在本地安装 OpenClaw 依赖运行 Vitest；结论基于 `fcb45e38` 与 `b23ce7dc` 两笔固定提交源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部引用路径、行号与符号文本。',
-    limit: '未运行本地测试，且不声称能自动识别未经执行器上报的任意外部副作用。',
+    input: '固定提交 `fcb45e38` 与 `b23ce7dc` 的 `timer-outcome-finalization.ts` 及 `timer.settlement-cap.test.ts`：一次性任务取消/超时并伴随早于清理完成的重启副作用回执。通知夹具另模拟连接拒绝和写后断开。',
+    assertion: '执行回执保持至结算；重启期间上报的写入在 runner 清理完成前即持久记录一次，防止重启后误重跑。队列接管个案两次尝试只出现一条可见消息。',
+    result: '静态核对 fcb45e38、b23ce7dc 与 5c45644 的源码和测试断言，未在本地运行 Vitest。',
+    limit: '静态结果依赖运行器上报和假渠道。未测真实渠道恰好一次。',
     command: '在 openclaw 仓库根目录安装依赖后运行：pnpm vitest run src/cron/service/timer.settlement-cap.test.ts',
   },
   invariants: [
-    '一次性定时任务取消或超时后，执行回执必须保留至结算宽限期结束或副作用已持久记录。',
+    '在重启副作用提前上报的用例中，任务终态先持久化，执行回执仍保留至运行清理结束。',
     '仅对运行时显式上报的副作用提供防重跑记账，不承诺识别任意未上报外部写入。',
   ],
   evolutionLog: [
@@ -83,8 +116,10 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/openclaw/openclaw/commit/fcb45e389e47365c266652b0376ecf3433f23c34',
       change: '把效果上报、运行清理和回执移除拆成可观察顺序。',
     },
+    { date: '2026.12.29', ref: '5c45644 · T-607', url: 'https://github.com/openclaw/openclaw/commit/5c4564466f9d91a6a979215310ab044921de3eb7', change: '补全无交付键的失败提醒在直接发送与持久队列之间的重试边界。' },
   ],
   engineeringChecklist: [
+    '分开测连接被拒和写后断开，比较直接尝试数、队列状态与外部可见消息。',
     '在可取消任务的终态结算路径里，对“清理完成”和“已上报外部副作用”做竞速监听，避免重启窗口漏记已发生写入。',
     '明确标注防重跑依赖显式副作用回执，对不可观测外部写仍需下游业务幂等键兜底。',
   ],

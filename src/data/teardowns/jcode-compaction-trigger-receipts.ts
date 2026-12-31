@@ -10,11 +10,11 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261218,
   title: 'jcode 什么时候主动压缩，什么时候该记录服务端拒绝？',
-  subtitle: '从检查点触发原因追到历史回放中的提示',
+  subtitle: '从检查点触发原因追到终端通知与手机历史里补回的用户输入',
   difficulty: '进阶',
-  readMinutes: 3,
+  readMinutes: 5,
   oneLiner: '历史过长时可以主动生成本地检查点。只有服务端确实拒绝输入时才应写入溢出原因；回放时如果数量损坏，也不能编造删除条数。',
-  keyFindings: ['预防性压缩不会伪造服务端拒绝原因。', '托管回合可能已经做过工具工作，拒收时只准备后续上下文。', '回放遇到坏计数时，界面保留通用通知。'],
+  keyFindings: ['预防性压缩不会伪造服务端拒绝原因。', '托管回合可能已经做过工具工作，拒收时只准备后续上下文。', '回放遇到坏计数时，界面保留通用通知。', '手机端补回缺失的用户输入前，先从最新一轮反向核对记录。'],
   sourceFiles: [
     {
       id: 'jcode-compaction-reasons',
@@ -45,6 +45,70 @@ const teardown: SourceTeardown = {
       lines: [83, 121],
       role: '验证已保存会话中的坏压缩计数回放时降级为通用压缩提示，不显示猜测数字。',
       commitSha: '1eb3c1aba8560b03271ea8117e386274e6430641',
+    },
+    {
+      id: 'prompt',
+      path: 'crates/jcode-serverless/src/gateway/mobile/history.rs',
+      symbol: 'visible_prompt',
+      lines: [16, 21],
+      role: '提供去掉内部摘要的可见提示',
+      commitSha: '7238d953760b2f5c6c195739d58004eb0b5884d4'
+    },
+    {
+      id: 'align',
+      path: 'crates/jcode-serverless/src/gateway/mobile/history.rs',
+      symbol: 'compacted_prefix',
+      lines: [153, 178],
+      role: '倒序对齐完整尾部和正在进行输入，定位最早残缺回合',
+      commitSha: '7238d953760b2f5c6c195739d58004eb0b5884d4'
+    },
+    {
+      id: 'join',
+      path: 'crates/jcode-serverless/src/gateway/mobile/history.rs',
+      symbol: 'display_rows',
+      lines: [180, 213],
+      role: '只有需兼容或压缩时尝试拼接，失败时返回尾部',
+      commitSha: '7238d953760b2f5c6c195739d58004eb0b5884d4'
+    },
+    {
+      id: 'anchors',
+      path: 'crates/jcode-serverless/src/gateway/mobile/history.rs',
+      symbol: 'event_with_live',
+      lines: [259, 313],
+      role: '可见窗口截断后给图片分配用户序号或工具锚',
+      commitSha: '7238d953760b2f5c6c195739d58004eb0b5884d4'
+    },
+    {
+      id: 'midturn',
+      path: 'crates/jcode-serverless/src/gateway/mobile/tests.rs',
+      symbol: 'compacted_mid_turn_restores_the_prompt_before_its_tools_even_after_a_follow_up',
+      lines: [139, 177],
+      role: '验证有无完成跟进时补回早先问答和半轮用户输入，内部提醒不进入返回历史',
+      commitSha: '7238d953760b2f5c6c195739d58004eb0b5884d4'
+    },
+    {
+      id: 'peek-limit',
+      path: 'crates/jcode-serverless/src/gateway/mobile/tests.rs',
+      symbol: 'peek_session',
+      lines: [178, 187],
+      role: '单独核对完成跟进后的三行窗口和任一轮不匹配时的退回结果',
+      commitSha: '7238d953760b2f5c6c195739d58004eb0b5884d4'
+    },
+    {
+      id: 'active-followup-image',
+      path: 'crates/jcode-serverless/src/gateway/mobile/tests.rs',
+      symbol: 'ordinal',
+      lines: [189, 212],
+      role: '去掉跟进回复并加入图片，再对完整 get_history 验证图片挂在第 3 个用户输入',
+      commitSha: '7238d953760b2f5c6c195739d58004eb0b5884d4'
+    },
+    {
+      id: 'duplicates',
+      path: 'crates/jcode-serverless/src/gateway/mobile/tests.rs',
+      symbol: 'compacted_repeated_prompts_match_from_the_newest_turn',
+      lines: [216, 232],
+      role: '两组完全同文回合仍各留下问答一对',
+      commitSha: '7238d953760b2f5c6c195739d58004eb0b5884d4'
     },
   ],
   diagramTitle: 'jcode Serverless 中继本地检查点：按 LocalCompactionReason 分流',
@@ -95,13 +159,27 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['case-84-0', 'case-84-1'],
     },
+    {
+      heading: '手机历史从一条工具回执开始，能补出原来的问题吗？',
+      body: [
+        '换到 `7238d95` 的手机端显示逻辑。已存两轮问答，第一轮是 `first → earlier`，第二轮是 `run → finished`。压缩后的可见尾部却从工具回执 `receipt` 开始，后面是 `progress` 和 `finished`。要把 run 补在工具前面，必须先确认这段尾部确实属于第二轮。',
+        '程序从最后一轮向前比。完整轮核对用户输入和结尾回答，最早留下的半轮允许缺少输入，但回答仍要对得上。成功时按顺序补回早先问答和缺失的可见输入，内部提醒留在显示之外。把存档回答改成 `unrelated`，即使后续新增的 `next → reply` 完全一致，也只返回原来的可见尾部。',
+        '两次问答都叫 `again → done` 时，反向核对先对上最新一轮，较早的一对仍能补回。已有完整跟进 `next → reply` 时，`peek_session(limit=3)` 只断言返回三行，首行为 `finished`。',
+        '同一夹具随后去掉 `reply`，在仍处于活动状态的跟进输入 `next` 上附图。这次调用默认窗口的 `get_history`，断言在途输入仍在，附图的用户序号为 2，对应补齐历史后的第三个用户输入。实现先截取显示窗口，再给图片分配用户序号或工具锚点。三行预览的断言没有覆盖带图时的短窗口锚点。',
+      ],
+      evidence: ['prompt', 'align', 'join', 'anchors', 'midturn', 'peek-limit', 'active-followup-image', 'duplicates'],
+      callout: {
+        type: 'warning',
+        title: '界面多了一句话，不代表模型多读了一句话',
+        content: '这里补的是展示行。它不能证明模型上下文已经还原，也没有授权中继重新执行产生回执的工具。',
+      },
+    },
   ],
   verification: {
-    input: '主动阈值、真实溢出与手动检查点，另让回放记录中的数量不可解析。',
-    assertion: '只为真实溢出写入拒绝说明，不额外执行回合；损坏数量显示通用压缩提示。',
-    result: '本机未安装 Rust 工具链，未执行 `cargo test`；结论基于固定提交 `01dc55870e26524660e12536fa079512287811c9` 源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部 2 条引用路径、行号与符号文本。 另核对 1eb3c1ab。坏计数只保留压缩提示，不猜测删除条数。',
-    limit: '未运行本地 `cargo test`，未连接真实 Serverless 网关验证网络抖动或非标准供应商超限错误文本。',
-    command: '在 jcode 仓库安装 Rust 工具链后运行：cargo test -p jcode-app-core serverless_relay',
+    input: '主动阈值、真实溢出与手动检查点，另让回放记录中的数量不可解析。手机端再给出从工具回执开始的半轮，对比回答匹配、冲突和同文重复。',
+    assertion: '只为真实溢出写入拒绝说明，不额外执行回合；损坏数量显示通用压缩提示。手机历史能对齐才补问题，回答不符时保留原尾部，同文两轮仍显示四行。完成跟进时三行预览从 finished 开始；活动跟进的图片在默认历史窗口中挂到用户序号 2。',
+    result: '按三个固定版本分别核对检查点分流、终端损坏计数和手机历史拼接的实现与测试断言，未执行 Rust 测试。',
+    limit: '未运行本地 `cargo test`，未连接真实 Serverless 网关验证网络抖动或非标准供应商超限错误文本。手机用例只检查返回的历史和图片锚点，未检验真实客户端渲染或短窗口与活动图片的组合。',
   },
   invariants: [
     '只有命中真实上下文超限错误时才允许打上 `ContextOverflow` 溢出解释，手动或阈值检查点不得混用供应商拒收措辞。',
@@ -123,7 +201,7 @@ self.checkpoint_relay(reason);
 if Self::is_context_limit_error(message) {
     self.checkpoint_relay(LocalCompactionReason::ContextOverflow);
 }`,
-      caption: '摘自 `agent/compaction.rs` 核心分流逻辑。',
+      caption: '按检查点分流条件整理的示意代码，略去上下文与错误检查。',
     },
   ],
   evolutionLog: [
@@ -145,12 +223,19 @@ if Self::is_context_limit_error(message) {
       url: 'https://github.com/1jehuang/jcode/commit/01dc55870e26524660e12536fa079512287811c9',
       change: '主动压缩与服务拒绝分别记录，回放层不能从坏计数推测删了多少条。',
     },
+    {
+      date: '2026.12.29',
+      ref: '7238d95',
+      url: 'https://github.com/1jehuang/jcode/commit/7238d953760b2f5c6c195739d58004eb0b5884d4',
+      change: '补入手机历史从半轮开始的回放对照。用不匹配的回答、重复问答和带图跟进界定可以还原的展示内容。',
+    },
   ],
   engineeringChecklist: [
     '给上下文压缩引入强类型枚举原因（手动 / 阈值 / 真实溢出），不要让所有路径共用一句含糊的报错文案。',
     '不要把客户端生成的压缩摘要提示文本当成供应商返回的结构化错误回执。',
     '在可能已执行工具的中继架构下，遇到上下文超限只做检查点准备下一次续跑，绝不盲目重放失败回合。',
     '损坏压缩记录里的数量字段，检查回放仍有提示且没有编造条数。',
+    '保持最新追问不变，只改存档中更早的最终回答，检查不会给工具回执补上猜测的问题。',
   ],
   relatedLessonIds: ['context-engineering', 'agent-loop-protocol'],
   relatedArticleIds: ['anthropic-context-engineering'],

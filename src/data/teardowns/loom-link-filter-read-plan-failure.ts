@@ -1,0 +1,155 @@
+import type { SourceTeardown } from '../../types';
+
+const teardown: SourceTeardown = {
+  id: 'loom-link-filter-read-plan-failure',
+  repo: 'ClickHouse/loom',
+  repoUrl: 'https://github.com/ClickHouse/loom',
+  language: 'Python',
+  subsystem: 'retrieval',
+  commitSha: '939a708d9966e5f92bcf175624d4935cf896f370',
+  analyzedDate: '2026.12',
+  sortOrder: 20261229,
+  title: '链接证据读失败，Loom 还能说这份文档没有修复链接吗？',
+  subtitle: '把链接判定的失败和剩余等待时间传给镜像搜索与计数',
+  difficulty: '进阶',
+  readMinutes: 5,
+  oneLiner: '检索“还没有修复链接的发布记录”时，两份镜像文档都通过了可见性检查。随后读取链接证据失败。若系统继续用原副本并把空排除集合当作成功，已经有修复链接的文档也会被当成待处理。',
+  keyFindings: [
+    '负向链接过滤先按来源筛出候选，镜像已有的可见性证明不能替代链接证据。',
+    '链接读取失败传播到镜像搜索与独立计数；原生 namespace 的结果可继续。',
+    '跨阶段沿用权限复核已花的等待时间，不把每一阶段当作新请求。',
+  ],
+  sourceFiles: [
+    {
+      id: 'compile',
+      path: 'server/knowledge/app/link_filters.py',
+      symbol: 'compile_link_filters',
+      lines: [94, 142],
+      role: '编译链接筛选项并带回支撑筛选的读取计划',
+    },
+    {
+      id: 'source',
+      path: 'server/knowledge/app/link_filters.py',
+      symbol: '_candidates',
+      lines: [239, 273],
+      role: '在原生和镜像候选内都保留来源、日期及标签范围',
+    },
+    {
+      id: 'exclude',
+      path: 'server/knowledge/app/link_filters.py',
+      symbol: '_not_linked',
+      lines: [276, 313],
+      role: '查找当前可读候选中持有匹配链接的排除项',
+    },
+    {
+      id: 'mirror',
+      path: 'server/knowledge/app/link_filters.py',
+      symbol: '_shown_copies',
+      lines: [385, 426],
+      role: '镜像分页复核失败时丢弃先前页累计候选',
+    },
+    {
+      id: 'source-test',
+      path: 'tests/unit/test_link_filters.py',
+      symbol: 'test_a_source_filter_that_keeps_no_mirrored_source_reads_no_mirror',
+      lines: [924, 944],
+      role: '对照来源过滤前后的各路候选读和来源标记',
+    },
+    {
+      id: 'partial-test',
+      path: 'tests/unit/test_link_filters.py',
+      symbol: 'test_a_check_that_fails_ends_the_mirror_read_and_holds_no_copy',
+      lines: [818, 870],
+      role: '对照先验不可读及读一半失败时的镜像候选',
+    },
+    {
+      id: 'search',
+      path: 'server/knowledge/app/knowledge_search.py',
+      symbol: 'follow_link_plans',
+      lines: [1467, 1495],
+      role: '搜索读取进入共同上下文并继续上游计划',
+    },
+    {
+      id: 'count',
+      path: 'server/knowledge/app/knowledge_search.py',
+      symbol: 'counted_alone',
+      lines: [1557, 1562],
+      role: '独立 facet 计数也使用同一上下文',
+    },
+    {
+      id: 'follow',
+      path: 'server/knowledge/app/source_access.py',
+      symbol: 'follow',
+      lines: [451, 466],
+      role: '继承镜像失败状态和已用上游等待时间',
+    },
+    {
+      id: 'confirm',
+      path: 'server/knowledge/app/source_access.py',
+      symbol: 'confirm',
+      lines: [714, 753],
+      role: '拒绝失败计划供给镜像并把已花时间传入许可复核期限',
+    },
+    {
+      id: 'deadline',
+      path: 'server/knowledge/app/permission_recheck.py',
+      symbol: 'deadline',
+      lines: [124, 134],
+      role: '计算来源复核余量并服从外层搜索切断时点',
+    },
+    {
+      id: 'failed-test',
+      path: 'tests/unit/test_link_filters.py',
+      symbol: 'test_a_search_run_is_failed_where_the_plan_of_its_link_filter_failed_or_is_unread',
+      lines: [1027, 1059],
+      role: '四种过滤失败在搜索和仅计数中的计划状态断言',
+    },
+    {
+      id: 'time-test',
+      path: 'tests/unit/test_link_filters.py',
+      symbol: 'test_a_search_run_waits_what_its_link_filters_left',
+      lines: [1062, 1120],
+      role: '双计划等待求和、同计划再入及无镜像反例',
+    },
+  ],
+  sections: [
+    {
+      heading: '先确定谁有资格被拿去做链接排除',
+      body: [
+        '设搜索范围同时包含团队公开的事故记录和受来源授权约束的同步副本。请求要求排除带特定 `fixes` 关系的记录。`not_linked` 先找到确实持有匹配可见链接的候选，给下游一份排除清单。可读的镜像来源还必须与请求挑选的来源交集一致。测试只指定 tracker 时只查询公开空间；改为指定镜像来源，才启动对应镜像读，并检查它沿用指定的 `source-id`。',
+        '因此即便公开空间和镜像都存着同名文档，它们分别按自己的地址与可见性判定。镜像行读取成功只说明这份副本获准进入候选，关系是否存在还要再读链接证据。',
+      ],
+      evidence: ['compile', 'source', 'exclude', 'source-test'],
+    },
+    {
+      heading: '权限已确认的副本仍需要完整的链接证据',
+      body: [
+        '把故障放到第二次镜像权限检查，第一批已认可某份副本，第二批却失败。`_shown_copies` 在读取计划变成 `failed` 或 `unread` 后丢掉此前累计的镜像候选。更难的时序发生在镜像读完成之后：夹具确认两份副本均已可读，随后链接读取期间的检查失败。直接拿不完整排除项继续检索，会把没查清的链接当成缺失。',
+        '编译出的链接筛选项同时带回读取计划。排名搜索与单独读取分类计数的 `counted_alone` 都从 `_reading` 接入上游计划。只要本次读取涉及镜像，而任一关联链接计划处于 `failed` 或 `unread`，当前计划就标为 `failed`，镜像确认返回空列表。回归把故障分别放在读开始前、镜像检查和链接检查，断言搜索与独立计数都收到失败标记。仅查询原生命名空间时，链接计划失败不会改写其失败标记。',
+      ],
+      evidence: ['mirror', 'partial-test', 'search', 'count', 'follow', 'confirm', 'failed-test'],
+    },
+    {
+      heading: '第二阶段只用第一次等待剩下的时间',
+      body: [
+        '如果链接查询已经为来源权限复核等了两秒，后续检索就从两秒已花时间起步。假设配置上限为五秒，此时复核最多再等三秒，同时受当前查询阶段截止时间和预留尾段约束。正向 `linked_to` 的测试把目标放在本次搜索扇出范围之外、但仍可按地址读取的命名空间。两个计划各等两秒，接手时累计四秒。其中一个后来失败，再进搜索时失败标记成立，等待累计仍是四秒。',
+        '重复进入同一个搜索计划时，先前等待和该计划当前累计取较大者。测试把链接阶段留在两秒，第一次检索把自己的累计推到 3.5 秒，第二次进入仍以 3.5 秒为起点。这个上限针对实时来源权限复核的等待，不代表整次搜索耗时。',
+      ],
+      evidence: ['follow', 'confirm', 'deadline', 'time-test'],
+    },
+  ],
+  verification: {
+    input: '对同一 `not_linked` 搜索分别选公开来源和镜像来源；令镜像权限检查成功后在读链接时失败，另把同一条件传给独立计数。再用 2 秒复核与 3.5 秒的重入夹具核对时间。',
+    assertion: '来源筛选控制是否发起镜像候选读取。镜像筛选依据不完整时，搜索和独立计数的计划都标为失败。不读镜像的计划不因该故障改写失败标记。重入仍保留较大的已用等待时间。',
+    result: '仅静态核对固定提交的源码与测试断言，未本地执行。上游夹具对来源查询序列、镜像确认结果、搜索和计数计划失败状态以及等待累计做出断言，未直接量测 end-to-end 响应时间。',
+    limit: '仅固定提交中的假数据库/来源与计划状态断言，未运行上游测试、真实外部权限复核或吞吐测量。',
+  },
+  invariants: ['可见的副本只有在相应链接计划仍有效时才可参加需要该证据的搜索与计数。', '镜像计划的失败不会把原生文档计划无条件改成失败。', '复核余量按前序等待计算，同一计划复用不重复加算已继承的等待。'],
+  engineeringChecklist: [
+    '对同一份镜像文档，分别让读取成功但确无匹配关系，以及确认可见后才无法读取链接，比较搜索与 facet 计划。',
+    '将来源条件从镜像改成原生 tracker，再注入相同故障，确认未启动镜像读。',
+    '记录复核时钟在编译、第一次搜索及重入的累计，核对后续发出的 deadline。',
+  ],
+};
+
+export default teardown;

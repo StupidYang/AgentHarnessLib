@@ -1,0 +1,140 @@
+import type { SourceTeardown } from '../../types';
+
+const article: SourceTeardown = {
+  id: 'opensandbox-subject-worker-fence-restart',
+  repo: 'opensandbox-group/OpenSandbox',
+  repoUrl: 'https://github.com/opensandbox-group/OpenSandbox',
+  language: 'Go',
+  subsystem: 'sandbox',
+  commitSha: '9099b7e66e44964f7099f3eca2cde7fa8911182d',
+  analyzedDate: '2026.12',
+  sortOrder: 20261229,
+  title: '网关接收端重启后，哪些安装请求还能拿到有限插槽？',
+  subtitle: '分开保留期望快照与重放命令，确认等待者只看自己的绑定代次',
+  difficulty: '进阶',
+  readMinutes: 9,
+  oneLiner: '网关接收端只有一个 subject 插槽。它重启时，有一个沙箱此前已安装有效策略，另一个登记仍在等待。恢复者如果照旧队列顺序重发，等待中的登记可能先占满插槽，已经服务的沙箱反而回不来。',
+  keyFindings: [
+    '接收端换代时，取消旧执行、丢弃旧命令队列，从绑定和快照重建期望队列。',
+    '容量不足时，可立刻安装的快照优先，然后才是暂时不能安装的保留快照和裸注册。',
+    '同 fence 重登记不清成新绑定，允许队列在容量释放后恢复。fence 变化时，旧等待者醒来并重新校验，不能确认新绑定。',
+  ],
+  sourceFiles: [
+    {
+      id: 'rebuild',
+      path: 'components/egress/internal/fastsandbox/subject_worker.go',
+      symbol: 'publishSubjectProcess',
+      lines: [240, 299],
+      role: '丢弃旧 epoch 队列，从当前绑定和快照提取可重放工作',
+    },
+    {
+      id: 'replay-capacity',
+      path: 'components/egress/internal/fastsandbox/subject_worker_test.go',
+      symbol: 'TestFastSandboxSubjectReplayAtCapacity',
+      lines: [1612, 1651],
+      role: '备份一个可服务快照与溢出登记，接收端重建后验收占槽',
+    },
+    {
+      id: 'replay-authority',
+      path: 'components/egress/internal/fastsandbox/subject_worker_test.go',
+      symbol: 'TestFastSandboxSubjectReplayAtCapacityWithRetainedSnapshot',
+      lines: [1653, 1686],
+      role: '保留快照但失去权威的对象让位给当前可安装对象',
+    },
+    {
+      id: 'bind-fence',
+      path: 'components/egress/internal/fastsandbox/subject_worker.go',
+      symbol: 'recordSubjectIntentLocked',
+      lines: [292, 342],
+      role: '同 fence 与新 fence 的清理范围不同',
+      commitSha: '4ae3244bc22beb1f25ccc4889e2dce15036b225b',
+    },
+    {
+      id: 'drain-epoch',
+      path: 'components/egress/internal/fastsandbox/subject_worker.go',
+      symbol: 'subjectIntentCurrentLocked',
+      lines: [655, 731],
+      role: '队列消费校验绑定与接收者 epoch',
+      commitSha: '4ae3244bc22beb1f25ccc4889e2dce15036b225b',
+    },
+    {
+      id: 'pending-reconcile',
+      path: 'components/egress/internal/fastsandbox/subject_worker.go',
+      symbol: 'epoch.client.Reconcile',
+      lines: [752, 837],
+      role: '未确认时保存冻结命令，成功新登记才使安装器复活',
+      commitSha: '4ae3244bc22beb1f25ccc4889e2dce15036b225b',
+    },
+    {
+      id: 'capacity-recovery',
+      path: 'components/egress/internal/fastsandbox/subject_worker_test.go',
+      symbol: 'TestFastSandboxSubjectSnapshotQueuedCapacityRecovery',
+      lines: [1609, 1641],
+      role: '占槽、两次同 fence 登记和中间释放的交错',
+      commitSha: '4ae3244bc22beb1f25ccc4889e2dce15036b225b',
+    },
+    {
+      id: 'ready-wait',
+      path: 'components/egress/internal/fastsandbox/subject_worker.go',
+      symbol: 'awaitSubjectReadyACK',
+      lines: [197, 226],
+      role: '同一等待只能由相符的 fence 和快照 ACK 收敛',
+      commitSha: '13a514c8c7f3829125b0bce56169da18113b0f25',
+    },
+    {
+      id: 'fenced-wait-test',
+      path: 'components/egress/internal/fastsandbox/subject_ready_wait_test.go',
+      symbol: 'TestFastSandboxReadyWaitRebindReturns409',
+      lines: [136, 176],
+      role: '旧等待 409，对照安装失败后返回 503 并维持 Denying',
+      commitSha: '13a514c8c7f3829125b0bce56169da18113b0f25',
+    },
+  ],
+  sections: [
+    {
+      heading: '重放当前期望，旧序列跟着接收端结束',
+      body: [
+        '以 9099b7e 为例，控制面挂接新接收端时取消旧接收代次，清除原来的 ACK、安装失败标记与排队命令。它保留当前 fence 和已保存快照，对仍绑定的 subject 重新排 Register。只有快照存在且 Vault 状态仍然可信，才同时排 Install。',
+        '当 subject 比接收端插槽多，排序优先选择现在就能安装的快照，再选择虽然保留快照但目前无权威状态的项，最后比较其余登记和名称。回归先让一个 subject 可用，再添加排序靠前的 overflow。换为新的一槽接收端后，已安装项重新变为 ready，overflow 仍阻塞。移除前者再 bind，后者才获得 readiness。',
+      ],
+      evidence: [
+        'rebuild',
+        'replay-capacity',
+        'replay-authority',
+      ],
+    },
+    {
+      heading: '同 fence 队列承接重试，新 fence 将等待拉回身份检查',
+      body: [
+        '另一个固定版 4ae3244 在登记时对照当前绑定的 fence。新 fence 清理旧目标的待安装、快照、确认等状态，并唤醒等待者。同 fence 不经过这段旧绑定清理，新的 Register 仍获一个登记序号。队列消费者依据当前 fence 与接收端 epoch 决定意图是否有效。遇到已发送但还 pending 的命令，会先按原冻结命令 Reconcile，避免未确认序列时用新命令覆盖。',
+        '当先前的 Register 因容量确认失败，可以记失败并退役该安装器。以后同目标的新 Register 确认成功才重建安装器。单插槽测试先让别的 subject 占槽，再交错发同 fence 两次绑定，中间释放插槽。断言出现容量耗尽诊断，但最后一份快照仍被安装，对应 subject 回到 ready。错误诊断和之后是否恢复可以同时成立。',
+        '13a514c 的 readiness 等待在唤醒后重查 fixed fence、待装状态、失败标志和 ACK。用例挂起旧绑定，换新的 runtime 实例和 attachment 后，旧等待请求收到 409 fence mismatch，registry 持有新 fence。快照或安装确认失败的对照返回 503 且状态保持 Denying。',
+      ],
+      evidence: [
+        'bind-fence',
+        'drain-epoch',
+        'pending-reconcile',
+        'capacity-recovery',
+        'ready-wait',
+        'fenced-wait-test',
+      ],
+    },
+  ],
+  verification: {
+    input: '单槽接收端换代，比较已可安装快照和缺权威或无快照登记。另交错同 fence 更新与插槽释放，并让 readiness 等待遇到新 fence。',
+    assertion: '新接收端优先恢复可安装项。同 fence 能在插槽释放后安装最新版，旧 fence 等待得 409；安装失败对照得 503。',
+    result: '仅静态核对三个提交的 Go 实现与对应回归断言，未执行上游测试。',
+    limit: '固定接收端夹具验证单个 Go worker 管理的顺序，不验证实际网关流量、多副本或网络中断时所有数据面行为。',
+  },
+  invariants: [
+    '可以跨接收端换代重建的是绑定和快照期望，旧发送序列属于旧接收端。',
+    'readiness 等待被唤醒后仍要核对请求自己的 fence。',
+  ],
+  engineeringChecklist: [
+    '把缺权威快照的 subject 排在名称排序前面并限制为单槽，观察优先恢复谁。',
+    '在两次同 fence Register 中间释放占槽 subject，同时验证容量错误和最终 ready。',
+    '等待旧 fence 时发起 rebind，核对 409 响应及 registry 中仍保留新 fence。',
+  ],
+};
+
+export default article;

@@ -1,0 +1,143 @@
+import type { SourceTeardown } from '../../types';
+
+const teardown: SourceTeardown = {
+  id: 'loom-bitemporal-historical-amendment',
+  repo: 'ClickHouse/loom',
+  repoUrl: 'https://github.com/ClickHouse/loom',
+  language: 'Python',
+  subsystem: 'memory',
+  commitSha: '174d6f18a097b2f7246789bc7f682b5dd2351b7e',
+  analyzedDate: '2026.12',
+  sortOrder: 20261229,
+  title: '修订过去的值以后，怎样找回当时看到的版本？',
+  subtitle: 'Loom 的业务区间、查阅坐标和到期判断',
+  difficulty: '专家',
+  readMinutes: 6,
+  oneLiner: '今天发现 15 天前的值应该是 B。同一天，修订前的审阅曾看到 A。Loom 允许这两个答案同时成立，并保持当前值还是 A。',
+  keyFindings: ['历史修订同时追加校正行和更高版本的 head 副本。', '普通 typed record 的截止点是排他的，保留窗口另按实际可服务的 head 判定。'],
+  sourceFiles: [
+    {
+      id: 'bounds',
+      path: 'server/memory/app/amend.py',
+      symbol: '_span',
+      lines: [71, 108],
+      role: '校验过去的业务区间和现有 head 的可改资格',
+    },
+    {
+      id: 'copy',
+      path: 'server/memory/app/amend.py',
+      symbol: '_head_copy',
+      lines: [111, 165],
+      role: '分别构造历史校正行和更高版本的原文副本',
+    },
+    {
+      id: 'write',
+      path: 'server/memory/app/amend.py',
+      symbol: 'handle_memory_amend',
+      lines: [191, 243],
+      role: '按现有 head 条件写入两行',
+    },
+    {
+      id: 'oracle',
+      path: 'tests/integration/test_memory_amend.py',
+      symbol: 'test_oracle_through_public_ops',
+      lines: [195, 256],
+      role: '同一业务时刻的三种查阅答案与当前 head/索引对照',
+    },
+    {
+      id: 'current',
+      path: 'server/memory/app/records.py',
+      symbol: '_current',
+      lines: [1329, 1337],
+      role: '判断到期普通 record 是否可给新写入继承',
+      commitSha: '96582efdd5ff4511f0b312663b80c3996afe0a66',
+    },
+    {
+      id: 'ttl',
+      path: 'server/memory/app/records.py',
+      symbol: '_record_row',
+      lines: [1353, 1389],
+      role: '将相对 TTL 换成写入时刻加时长的截止点',
+      commitSha: '96582efdd5ff4511f0b312663b80c3996afe0a66',
+    },
+    {
+      id: 'ttl-test',
+      path: 'tests/unit/test_record_ttl.py',
+      symbol: 'test_the_record_written_ends_ttl_seconds_after_the_write',
+      lines: [56, 96],
+      role: '断言期限取值和输入互斥',
+      commitSha: '96582efdd5ff4511f0b312663b80c3996afe0a66',
+    },
+    {
+      id: 'kind',
+      path: 'server/memory/app/records.py',
+      symbol: '_refuse_kind_fields',
+      lines: [778, 791],
+      role: '专用 kind 禁止给 TTL',
+      commitSha: '96582efdd5ff4511f0b312663b80c3996afe0a66',
+    },
+    {
+      id: 'world-test',
+      path: 'tests/unit/test_record_ttl.py',
+      symbol: 'test_on_clickhouse_a_read_about_a_world_time_inside_a_records_interval_serves_it',
+      lines: [229, 295],
+      role: '对照普通与专用 kind 当前、按记录时点和按事件时点的读法',
+      commitSha: '96582efdd5ff4511f0b312663b80c3996afe0a66',
+    },
+    {
+      id: 'window',
+      path: 'server/memory/app/changes.py',
+      symbol: '_served',
+      lines: [214, 241],
+      role: '用与按键读取一致的可见 head 筛选历史变动',
+      commitSha: 'db4d5eb4e7f2185c1fe6dee5077a88cec7af123f',
+    },
+    {
+      id: 'window-test',
+      path: 'tests/unit/test_past_time_label_sql.py',
+      symbol: 'test_a_retention_window_judges_the_head_a_read_by_key_serves',
+      lines: [308, 352],
+      role: '对照主空间和 shadow 的遮蔽及到期',
+      commitSha: 'db4d5eb4e7f2185c1fe6dee5077a88cec7af123f',
+    },
+  ],
+  sections: [
+    {
+      heading: '选定一个业务日，再拨动查阅时钟',
+      body: [
+        '原值 A 从 30 天前生效，今天修订 `[20 天前, 10 天前)` 为 B。查的是同一个 15 天前，按任何写入前的查阅坐标返回 `no_recorded_assertion`，按 A 写好但 B 尚未入库的坐标返回 A，按最新已知信息返回 B。业务日移到 25 天前或 5 天前，最新已知信息仍给 A。',
+        '写入先定位唯一的当前行，校验归属、是否可改、是否过期和写入前置条件，再验证修订区间。修订行与旧文副本以不同版本一次提交，提交时要求 head 与刚读取的版本相同。副本版本更高且值仍为 A。若修订终点晚于 A 原业务起点，副本从修订终点生效。如果原 A 从 5 天前才生效，这次修订不会移动起点。',
+      ],
+      evidence: ['bounds', 'copy', 'write', 'oracle'],
+    },
+    {
+      heading: '到期的结构化记录，仍可回答区间内的问题',
+      body: [
+        '另一固定版本的 `memory.record.write` 可直接给 `valid_to`，也可给相对 TTL，二者互斥。例中写于 12:00 且 `ttl_seconds=90`，截止点为 12:01:30。普通记录的当前读在截止点及之后将其排除，新写入也不把它当当前值做折叠或版本匹配，底层仍沿用取代关系。',
+        '上游历史查询夹具将记录限定在 1 月 10—20 日。即使 2 月时它已结束，按 1 月 15 日取值仍可见，正好查 1 月 20 日不可见。`hypothesis` 这类专用 kind 按其自身规则保留当前可见性，写入不接受 `ttl_seconds`。',
+      ],
+      evidence: ['current', 'ttl', 'ttl-test', 'kind', 'world-test'],
+    },
+    {
+      heading: '历史选择还受实际可读的 head 约束',
+      body: [
+        '另一个固定版的变动查询先确定同一请求范围内按键能选到哪个 head，再做保留判断。设主空间有较新 C，影子空间有较旧 B。若 C 仍为活跃 head 但已过期，键会被排除，即使 B 尚未过期。若 C 已被标记删除，选中的 head 才变为 B，改查 B 的到期。ClickHouse 本地夹具分别对照变动列表与计数。',
+      ],
+      evidence: ['window', 'window-test'],
+    },
+  ],
+  verification: {
+    input: '先写 A 并在过去子区间补写 B，分别跑三种查阅坐标；另固定结构化记录的起止点和普通/专用 kind，最后比较主与 shadow 两份 head。',
+    assertion: '旧审阅与最新重建分别给 A 和 B；普通 record 在有效期结束秒不再可见；变动列表及计数服从实际 head 的保留结论。',
+    result: '仅静态核对固定提交的源码与测试断言，未本地执行。核对了 amend 公共接口的 oracle、record 的查询断言和 history 窗口的列表/计数断言。',
+    limit: '独立提交举证，未运行 ClickHouse 或 PostgreSQL、并行修订与真实权限场景。',
+  },
+  invariants: ['相同业务日可以按两个不同查阅时刻得到不同的记录版本。', 'record 的 TTL 表达业务有效区间终点；历史变动的保留检查取实际可服务的 head。'],
+  engineeringChecklist: [
+    '为同一业务日使用写入前、修订前和修订后三个查阅坐标，同时核对当前值与 `head_version`。',
+    '在 `valid_to` 前一秒和恰好该秒读普通 record，再用专用 kind 对照。',
+    '给多个 namespace 层中的同键设置不同到期点，分别记录变动列表和分类计数。',
+  ],
+};
+
+export default teardown;
