@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: '两个首个 Jupyter 请求并发时，OpenSandbox 最终保留哪个会话？',
   subtitle: '把外部会话创建和默认身份发布拆成两步',
-  difficulty: '进阶',
+  domain: '沙箱与运行环境',
+  mechanisms: ['并发控制', '补偿清理'],
+  scenarios: ['环境启动或退出', '并发写入冲突'],
+  difficulty: '专家',
   readMinutes: 7,
   oneLiner: 'Python 的默认执行上下文为空，两条请求都读到缺失。两次慢速 Jupyter 请求可以并行创建两个 session，控制器需要只发布一个默认身份，并处理另一份已经在远端创建的资源。',
   keyFindings: [

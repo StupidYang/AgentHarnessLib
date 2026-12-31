@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261218,
   title: 'OpenSandbox 的 resume lifetime 和 readiness timeout 是同一种计时吗？',
   subtitle: '分开实例寿命、连接等待与 ingress 唤醒的终止条件',
-  difficulty: '入门',
+  domain: '沙箱与运行环境',
+  mechanisms: ['超时控制', '状态机', '缓存复用'],
+  scenarios: ['环境启动或退出', '排查运行异常'],
+  difficulty: '专家',
   readMinutes: 9,
   oneLiner: '恢复请求设置的是远端沙箱还能存活多久。随后连接实例时使用的是另一组就绪选项，本地超时不能证明实例已过期。',
   keyFindings: [

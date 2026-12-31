@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261231,
   title: 'OpenClaw 调度卡住时，哪些请求该等，哪些可以先跑？',
   subtitle: '用共享 worker 池临时扩容和会话配置锁有界等待作对照',
-  difficulty: '进阶',
+  domain: '任务调度',
+  mechanisms: ['队列调度', '超时控制', '预算分配'],
+  scenarios: ['任务排队与阻塞'],
+  difficulty: '专家',
   readMinutes: 3,
   oneLiner: '一个长期占位的任务后面排了两项工作。立即增开 worker 会让普通高峰也抬高内存；一直等待则把一项停滞变成整池阻塞。',
   keyFindings: [

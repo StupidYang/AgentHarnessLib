@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: 'Pydantic AI 取消 BoxLite 启动后，删不掉的箱子怎么收尾？',
   subtitle: '创建与启动的取消边界，以及拒绝删除时的有界重试',
-  difficulty: '进阶',
+  domain: '沙箱与运行环境',
+  mechanisms: ['资源回收', '取消传播', '重试与退避'],
+  scenarios: ['环境启动或退出', '用户中途打断'],
+  difficulty: '专家',
   readMinutes: 3,
   oneLiner: '调用者取消等待时，SDK 的启动操作可能还在退出。立刻删箱子得到 InvalidStateError。如果把该异常当成已经删掉，下一轮就可能留下一个没有跟踪的箱子。',
   keyFindings: [

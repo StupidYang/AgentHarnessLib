@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261231,
   title: 'OpenClaw 让中途断掉的 web_fetch 可以重新读取',
   subtitle: '把已收到的内容交给当前调用，按响应来源决定是否进入缓存',
-  difficulty: '进阶',
+  domain: '工具调用',
+  mechanisms: ['缓存复用', '结果校验'],
+  scenarios: ['流式输出不完整', '工具不可用'],
+  difficulty: '入门',
   readMinutes: 3,
   oneLiner: 'web_fetch 读到 CSV 一半时连接中断。当前工具调用还能返回已有的行，但下一次不能从缓存读到同一份半截内容。',
   keyFindings: [

@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261215,
   title: 'OpenHands 写完轨迹却没收到回执，重试会多记一条吗？',
   subtitle: "从 SQLite 顺序号到 Server 的重送，分别看落盘与是否再次启动。",
-  difficulty: '进阶',
+  domain: '可观测性',
+  mechanisms: ['轨迹记录', '幂等与去重', '重试与退避'],
+  scenarios: ['工具回执丢失', '历史重复或丢失'],
+  difficulty: '专家',
   readMinutes: 7,
   oneLiner: '假设第一条工具结果已经写进 SQLite。就在写入函数返回前，调用方收到一次 I/O 错误。再写一次，可能多记一条。跳过它，又可能漏掉一条。要解决这个问题，先得让同一条事件在重试时仍能被认出来。',
   keyFindings: [

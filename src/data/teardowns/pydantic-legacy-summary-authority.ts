@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: "Pydantic AI 如何恢复旧摘要的模型来源",
   subtitle: "从系统提示迁移到压缩记录，再看动态委派中的消息来源",
-  difficulty: "进阶",
+  domain: '上下文工程',
+  mechanisms: ['摘要压缩', '身份绑定', '上下文注入'],
+  scenarios: ['历史重复或丢失', '限制操作权限'],
+  difficulty: "入门",
   readMinutes: 6,
   oneLiner: "读取旧历史时把模型生成的摘要归回压缩记录。另一处委派修补则把父模型生成的任务标记为父代理消息。",
   keyFindings: [

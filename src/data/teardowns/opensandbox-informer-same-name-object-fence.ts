@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: '同名沙箱已经换了一代，迟到的删除消息还能改什么？',
   subtitle: '用对象 UID、写入起点和资源当前归属约束迟到操作',
-  difficulty: '进阶',
+  domain: '沙箱与运行环境',
+  mechanisms: ['身份绑定', '版本校验', '并发控制'],
+  scenarios: ['并发写入冲突', '环境启动或退出'],
+  difficulty: '专家',
   readMinutes: 8,
   oneLiner: '一个名为 foo 的 workload 被删除后立刻按原名重建。旧删除事件迟到时，缓存里已经有新对象，稍早发出的实时读取也可能刚回来。此时用名称定位对象是合理的，决定该删除哪条缓存或该确认哪次写入还需要额外证据。',
   keyFindings: [

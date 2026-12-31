@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: '禁用免费模型后，原供应商没有候选时怎么选？',
   subtitle: 'OpenCode 用过滤后的目录解析默认模型与显式模型 ID',
-  difficulty: '进阶',
+  domain: '模型路由',
+  mechanisms: ['模型回退', '结果校验'],
+  scenarios: ['模型选择与切换', '控制调用成本'],
+  difficulty: '入门',
   readMinutes: 3,
   oneLiner: '已保存的默认模型免费，禁用免费模型后先回落到付费项。再移除原供应商的其他候选，并在目录配置里把免费项改回 enabled，默认仍会转向另一个供应商。',
   keyFindings: [

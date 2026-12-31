@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: 'AgentMemory 清理器没跑，迟到的审批还能解锁动作吗？',
   subtitle: '解决请求自身判定截止时间，并支持补写同一条过期审计',
-  difficulty: '进阶',
+  domain: '权限与审批',
+  mechanisms: ['人工审批', '锁与租约', '补偿清理'],
+  scenarios: ['审批后继续执行', '排查运行异常'],
+  difficulty: '专家',
   readMinutes: 4,
   oneLiner: '创建一个 60 秒审批，关联动作被阻塞。计时到了但清理器没扫描，审批请求此时到达。只看 pending 字段会错误放行动作。',
   keyFindings: [

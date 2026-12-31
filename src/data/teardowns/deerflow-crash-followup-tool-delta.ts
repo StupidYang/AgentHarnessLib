@@ -11,7 +11,10 @@ export default {
   sortOrder: 20261229,
   title: '工具中途断了，用户后来按的是追加、重投，还是重生成？',
   subtitle: '三种输入意图对应三条不同的历史保护边界',
-  difficulty: '进阶',
+  domain: '会话与持久化',
+  mechanisms: ['检查点', '事务与回滚', '幂等与去重'],
+  scenarios: ['工具回执丢失', '运行中断后继续'],
+  difficulty: '专家',
   readMinutes: 6,
   oneLiner: '工具 A 的收据和图片已经写入，工具 B 在 checkpoint 完整提交前中断。此时用户可能追加一句“现在进度怎样”，客户端也可能重发旧请求，或者回到旧回复按重生成。三种动作对历史有不同含义，DeerFlow 分别决定携带、复用或阻止回退。',
   keyFindings: [

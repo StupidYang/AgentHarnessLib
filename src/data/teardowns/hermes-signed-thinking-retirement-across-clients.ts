@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: "压缩改写请求前缀后，如何停止重放旧推理块",
   subtitle: "可见历史继续保留，后续请求按会话同步退役记录",
-  difficulty: "进阶",
+  domain: '上下文工程',
+  mechanisms: ['摘要压缩', '事件重放', '缓存复用'],
+  scenarios: ['上下文超长', '历史重复或丢失'],
+  difficulty: "专家",
   readMinutes: 6,
   oneLiner: "客户端 A 发过一轮请求，客户端 B 用同一会话完成压缩。若 A 只从自己的缓存组装下一轮，它可能继续发送旧前缀所对应的签名推理块。",
   keyFindings: [

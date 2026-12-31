@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261218,
   title: 'OpenHands 内层已经报告失败，外层还要再发一条错误吗？',
   subtitle: '从初始化失败前后的事件计数追踪通知来源',
-  difficulty: '进阶',
+  domain: '可观测性',
+  mechanisms: ['幂等与去重', '轨迹记录'],
+  scenarios: ['排查运行异常'],
+  difficulty: '入门',
   readMinutes: 2,
   oneLiner: '先发布错误再抛出异常，与只抛异常需要不同处理。检查运行前后的事件计数能避免重复通知。',
   keyFindings: [

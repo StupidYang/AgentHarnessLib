@@ -4,8 +4,7 @@ import { ALL_ARTICLES } from '../data/articles';
 import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
 import { HANDS_ON_LABS } from '../data/labs';
 import { ARTICLE_PUBLISHER_NAMES } from '../data/meta';
-import { ALL_TEARDOWNS } from '../data/teardowns';
-import { SUBSYSTEM_LABELS } from '../data/teardowns/meta';
+import { ALL_TEARDOWNS, TEARDOWN_INDEX } from '../data/teardowns';
 import type { PageRoute } from '../types';
 
 interface Props {
@@ -28,12 +27,11 @@ export const SearchModal: React.FC<Props> = ({ open, onClose, onNavigate }) => {
 
   const results = useMemo(() => {
     const term = q.trim().toLowerCase();
-    const teardowns = ALL_TEARDOWNS.filter((t) => {
-      if (!term) return true;
-      return `${t.repo} ${t.subsystem} ${SUBSYSTEM_LABELS[t.subsystem]} ${t.title} ${t.oneLiner} ${t.sourceFiles.map((f) => [f.path, f.symbol].join(' ')).join(' ')}`
-        .toLowerCase()
-        .includes(term);
-    }).slice(0, 6);
+    const terms = term.split(/\s+/);
+    const teardowns = TEARDOWN_INDEX
+      .filter(({ search }) => terms.every(word => search.includes(word)))
+      .slice(0, 6)
+      .map(({ article }) => article);
 
     const lessons = FUNDAMENTAL_LESSONS.filter((l) => {
       if (!term) return true;

@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: "Agents SDK 何时必须放弃旧的压缩响应 ID",
   subtitle: "追加、替换回滚以及快照过期改变可用的输入范围",
-  difficulty: "进阶",
+  domain: '上下文工程',
+  mechanisms: ['摘要压缩', '事务与回滚', '版本校验'],
+  scenarios: ['上下文超长', '并发写入冲突'],
+  difficulty: "专家",
   readMinutes: 6,
   oneLiner: "存储追加已经生效但返回了错误时，旧响应 ID 无法代表写入后的会话。",
   keyFindings: [

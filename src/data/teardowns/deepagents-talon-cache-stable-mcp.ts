@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261216,
   title: 'DeepAgents Talon 工具目录变化时，如何保留稳定入口又不丢工具审批？',
   subtitle: "对照 Talon 自有路由与 LangChain 调度，追踪工具可见性、参数校验和目标审批。",
+  domain: 'MCP与外部协议',
+  mechanisms: ['工具发现', '人工审批', '缓存复用'],
+  scenarios: ['限制操作权限', '控制调用成本'],
   difficulty: '进阶',
   readMinutes: 6,
   oneLiner:

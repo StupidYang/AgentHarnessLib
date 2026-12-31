@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261216,
   title: 'Google ADK 工作流单轮节点先收到思考片段，为什么不能马上写空答案？',
   subtitle: '拆解 `_llm_agent_wrapper.py` 的 `process_llm_agent_output`：过滤纯思考/空事件、放行可见媒体，并用 `model_copy` 防浅拷贝串改。',
+  domain: '执行循环',
+  mechanisms: ['结果校验', '状态机'],
+  scenarios: ['流式输出不完整', '判断任务是否完成'],
   difficulty: '进阶',
   readMinutes: 7,
   oneLiner:

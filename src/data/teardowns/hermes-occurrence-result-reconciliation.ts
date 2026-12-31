@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: "两个工具调用共用一个 ID，哪个已经有回执？",
   subtitle: "先按调用顺序与持久身份对账，再决定是否可以重试",
-  difficulty: "进阶",
+  domain: '工具调用',
+  mechanisms: ['调用配对', '幂等与去重', '结果校验'],
+  scenarios: ['工具回执丢失', '运行中断后继续'],
+  difficulty: "专家",
   readMinutes: 8,
   oneLiner: "同一轮有两个写入调用，供应商都叫它们 `call_x`，其中一条返回了结果。Hermes 需要找出结果对应的是哪一次，还要为另一条可能已执行的调用保留不确定性。",
   keyFindings: [

@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261216,
   title: 'OpenSandbox 文件监听流自己结束时，谁保证最后一个回调不再碰请求对象？',
   subtitle: '拆解 execd `streamWatch()` 的生命周期收束：`context.AfterFunc` 同步等待 + `pingWg.Wait()` 防止 Gin 复用上下文引发数据竞争。',
-  difficulty: '进阶',
+  domain: '沙箱与运行环境',
+  mechanisms: ['资源回收', '并发控制', '超时控制'],
+  scenarios: ['环境启动或退出', '流式输出不完整'],
+  difficulty: '专家',
   readMinutes: 7,
   oneLiner:
     'Gin 在 HTTP handler 返回后会立刻把 `*gin.Context` 放回对象池复用。如果文件监听流结束时，后台心跳 goroutine 或 `context.AfterFunc` 设置写超时的回调还在异步访问 `c.ctx.Writer`，就会把下一次无关请求写坏。OpenSandbox 用 `stopWrites()` + `<-deadlineSet` 与 `pingWg.Wait()` 在 handler 返回前彻底收束所有并发回调。',

@@ -11,7 +11,10 @@ export default {
   sortOrder: 20261229,
   title: '等待沙箱锁时，谁还跑得动释放工作？',
   subtitle: '用事件循环上的等待信号替换占用线程的锁等待',
-  difficulty: '进阶',
+  domain: '沙箱与运行环境',
+  mechanisms: ['锁与租约', '补偿清理', '并发控制'],
+  scenarios: ['任务排队与阻塞', '并发写入冲突'],
+  difficulty: '专家',
   readMinutes: 4,
   oneLiner: '一个同步线程持有沙箱键，异步请求要接手同一个键。如果把每个阻塞的 acquire 交给线程池，释放资源或推进另一个请求的工作也可能抢不到线程。DeerFlow 给不需要线程执行的等待路径单独注册唤醒信号。',
   keyFindings: [

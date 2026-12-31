@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { DIFFICULTIES, DOMAINS, MECHANISMS, SCENARIOS } from '../src/data/teardownTaxonomy.ts';
 
 const root = process.cwd();
 // Normalize CRLF so the checks behave the same on Windows checkouts (core.autocrlf=true) and on CI.
@@ -259,6 +260,18 @@ if (fs.existsSync(teardownsDir)) {
       fail(file + ': repoUrl must match repo');
     }
     if (!validSubsystems.has(article.subsystem)) fail(file + ': invalid subsystem');
+    if (!DOMAINS.includes(article.domain)) fail(file + ': invalid domain');
+    if (!DIFFICULTIES.includes(article.difficulty)) fail(file + ': invalid difficulty');
+    for (const [field, vocabulary, max] of [
+      ['mechanisms', MECHANISMS, 3],
+      ['scenarios', SCENARIOS, 2],
+    ]) {
+      const tags = article[field];
+      if (!Array.isArray(tags) || tags.length < 1 || tags.length > max ||
+          new Set(tags).size !== tags.length || [...tags].some(tag => !vocabulary.includes(tag))) {
+        fail(`${file}: ${field} requires 1–${max} distinct values from teardownTaxonomy.ts`);
+      }
+    }
     if (!article.sourceFiles?.length) fail(file + ': missing sources');
     const keys = new Set();
     for (const source of article.sourceFiles ?? []) {

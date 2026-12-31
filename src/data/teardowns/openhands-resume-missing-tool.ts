@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261217,
   title: 'OpenHands 历史系统提示引用了已删除的工具类，旧会话还能恢复吗？',
   subtitle: '拆解 `SystemPromptEvent` 的包装校验器：如何在不篡改磁盘日志的前提下跳过失效工具定义，又不把错误扩展到任意损坏事件。',
-  difficulty: '进阶',
+  domain: '会话与持久化',
+  mechanisms: ['参数校验', '断点恢复'],
+  scenarios: ['运行中断后继续', '工具不可用'],
+  difficulty: '入门',
   readMinutes: 6,
   oneLiner:
     '旧版 Agent 升级后删掉了一个自定义工具类 `QaGoneTool`，但上周持久化的会话首条 `SystemPromptEvent` 里还记录着它的 `kind`。如果 Pydantic 反序列化整个 `tools` 列表时直接报 `ValidationError`，整段会话因为读不出系统提示而无法恢复。',

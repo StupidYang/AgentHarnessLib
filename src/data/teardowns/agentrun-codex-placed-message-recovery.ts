@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: "Codex 历史有同样一句话，AgentRun 还能判断欠发吗？",
   subtitle: "先对 client ID，再对照无名 rollout 行相对 placement 的位置",
-  difficulty: "进阶",
+  domain: '会话与持久化',
+  mechanisms: ['事件重放', '幂等与去重', '身份绑定'],
+  scenarios: ['历史重复或丢失', '运行中断后继续'],
+  difficulty: "专家",
   readMinutes: 6,
   oneLiner: "用户两轮都写 `go on`。第二轮已在宿主日志标作放置后崩溃，Codex 历史里只看到一句没写 ID 的 `go on`。直接按文字去重，会把本来尚未发的第二轮吞掉。AgentRun 用本地 placement 与 rollout 行的相对位置限制这种推断。",
   keyFindings: [

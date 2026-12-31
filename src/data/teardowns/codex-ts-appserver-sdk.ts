@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: "Codex TypeScript SDK 转接到 App Server，一轮结束后留下什么？",
   subtitle: "事件顺序、宿主工具 RPC 身份、跨轮进程与恢复授权",
-  difficulty: "进阶",
+  domain: 'MCP与外部协议',
+  mechanisms: ['协议适配', '调用配对', '身份绑定'],
+  scenarios: ['工具回执丢失', '运行中断后继续'],
+  difficulty: "专家",
   readMinutes: 10,
   oneLiner: "第一轮的 Code Mode 把宿主查出的值存进单元状态，下一轮要读出它。SDK 需要先把协议消息翻译为公开事件，把反向工具请求交给当轮回调，再决定 App Server 进程可否留给下一轮。",
   keyFindings: [

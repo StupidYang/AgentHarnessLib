@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -22,8 +22,11 @@ import {
 import { CodeBlock, InlineText } from '../components/RichText';
 import { getArticleById } from '../data/articles';
 import { FUNDAMENTAL_LESSONS } from '../data/fundamentals';
-import { ALL_TEARDOWNS, getTeardownById } from '../data/teardowns';
-import { SUBSYSTEM_BADGE_CLASS, SUBSYSTEM_LABELS } from '../data/teardowns/meta';
+import { ALL_TEARDOWNS, getTeardownById, TEARDOWN_INDEX, TEARDOWN_OPTIONS } from '../data/teardowns';
+import { TeardownFacets } from '../components/TeardownFacets';
+import { FACET_LABELS, type Facet, type TeardownFilters } from '../data/teardownTaxonomy';
+import { FACETS, filterTeardowns, toggleFacet } from '../teardownFilters';
+import { SUBSYSTEM_LABELS } from '../data/teardowns/meta';
 import type { PageRoute, SourceTeardown, TeardownSubsystem } from '../types';
 
 function sourceUrl(article: SourceTeardown, file: SourceTeardown['sourceFiles'][number]) {
@@ -35,7 +38,9 @@ function sourceUrl(article: SourceTeardown, file: SourceTeardown['sourceFiles'][
 interface Props {
   teardownId?: string;
   subsystem?: TeardownSubsystem | 'all';
-  repo?: string | 'all';
+  filters?: TeardownFilters;
+  query?: string;
+  sortBy?: 'latest' | 'refs';
   onNavigate: (route: PageRoute, filterOnly?: boolean) => void;
   completedIds: Set<string>;
   onToggleComplete: (key: string) => void;
@@ -153,86 +158,56 @@ const StoryCardBody: React.FC<{ text: string; preferList?: boolean }> = ({ text,
 export const TeardownsPage: React.FC<Props> = ({
   teardownId,
   subsystem = 'all',
-  repo = 'all',
+  filters = {},
+  query = '',
+  sortBy = 'latest',
   onNavigate,
   completedIds,
   onToggleComplete,
 }) => {
-  const [query, setQuery] = useState('');
   const [repoQuery, setRepoQuery] = useState('');
-  const [sortBy, setSortBy] = useState<'latest' | 'refs'>('latest');
-  const filterKey = `${repo}|${subsystem}|${query}|${sortBy}`;
-  const [pagination, setPagination] = useState<{ key: string; count: number }>({ key: filterKey, count: 24 });
-  const visibleCount = pagination.key === filterKey ? pagination.count : 24;
-
-  const repos = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const t of ALL_TEARDOWNS) {
-      counts.set(t.repo, (counts.get(t.repo) ?? 0) + 1);
+  const [reposOpen, setReposOpen] = useState(false);
+  const filterPanel = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousId = useRef(teardownId);
+  useEffect(() => {
+    if (previousId.current !== teardownId) {
+      heading.current?.focus({ preventScroll: true });
+      previousId.current = teardownId;
     }
-    return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  }, []);
-
-  const visibleRepos = useMemo(() => {
-    const q = repoQuery.trim().toLowerCase();
-    if (!q) return repos;
-    return repos.filter(([name]) => name.toLowerCase().includes(q));
-  }, [repos, repoQuery]);
-
+  }, [teardownId]);
+  const listRoute = { page: 'teardowns', subsystem, filters, query, sortBy } as const;
+  // 返回列表时 URL 可能重排筛选维度，空数组和省略该维度等价。
+  const filterKey = JSON.stringify([subsystem, query, sortBy, ...FACETS.map(key => filters[key] ?? [])]);
+  const [pagination, setPagination] = useState({ key: filterKey, count: 24 });
+  if (pagination.key !== filterKey) setPagination({ key: filterKey, count: 24 });
+  const visibleCount = pagination.count;
   const selected = teardownId ? getTeardownById(teardownId) : undefined;
-
-  const queryMatches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return ALL_TEARDOWNS;
-    return ALL_TEARDOWNS.filter((t) => {
-      const hay = `${t.repo} ${t.language} ${SUBSYSTEM_LABELS[t.subsystem]} ${t.title} ${t.subtitle} ${t.oneLiner} ${t.sourceFiles.map((f) => `${f.path} ${f.symbol ?? ''}`).join(' ')} ${t.keyFindings.join(' ')}`.toLowerCase();
-      return hay.includes(q);
-    });
-  }, [query]);
-
-  const subsystemCounts = useMemo(() => {
-    const counts = new Map<TeardownSubsystem, number>();
-    for (const t of queryMatches) {
-      if (repo !== 'all' && t.repo !== repo) continue;
-      counts.set(t.subsystem, (counts.get(t.subsystem) ?? 0) + 1);
-    }
-    return counts;
-  }, [queryMatches, repo]);
-
-  const totalForCurrentRepo = useMemo(() => {
-    let total = 0;
-    for (const c of subsystemCounts.values()) total += c;
-    return total;
-  }, [subsystemCounts]);
-
-  const filtered = useMemo(() => {
-    const list = queryMatches.filter((t) => {
-      if (subsystem !== 'all' && t.subsystem !== subsystem) return false;
-      if (repo !== 'all' && t.repo !== repo) return false;
-      return true;
-    });
-    if (sortBy === 'refs') {
-      return [...list].sort((a, b) => b.sourceFiles.length - a.sourceFiles.length || b.sortOrder - a.sortOrder);
-    }
-    return list;
-  }, [queryMatches, subsystem, repo, sortBy]);
-
-  const hasActiveFilters = repo !== 'all' || subsystem !== 'all' || query.trim().length > 0;
-
-  const handleSelectRepo = (nextRepo: string | 'all') => {
-    if (nextRepo !== 'all' && subsystem !== 'all') {
-      const hasMatch = queryMatches.some((t) => t.repo === nextRepo && t.subsystem === subsystem);
-      if (!hasMatch) {
-        onNavigate({ page: 'teardowns', subsystem: 'all', repo: nextRepo }, true);
-        return;
-      }
-    }
-    onNavigate({ page: 'teardowns', subsystem, repo: nextRepo }, true);
+  const repos = TEARDOWN_OPTIONS.repo;
+  const visibleRepos = repos.filter(name => name.toLowerCase().includes(repoQuery.trim().toLowerCase()));
+  const { counts, results } = useMemo(
+    () => filterTeardowns(TEARDOWN_INDEX, filters, query, subsystem, completedIds),
+    [filters, query, subsystem, completedIds],
+  );
+  const filtered = sortBy === 'refs'
+    ? [...results].sort((a, b) => b.sourceFiles.length - a.sourceFiles.length || b.sortOrder - a.sortOrder)
+    : results;
+  const repoCounts = counts.get('repo')!;
+  const active = FACETS.flatMap(key => (filters[key] ?? []).map(value => ({ key, value })));
+  const hasActiveFilters = active.length > 0 || subsystem !== 'all' || query.length > 0;
+  const setFilters = (next: TeardownFilters) => onNavigate({ ...listRoute, filters: next }, true);
+  const toggle = (key: Facet, value: string) => setFilters(toggleFacet(filters, key, value));
+  const filterFromCard = (key: Facet, value: string) => {
+    toggle(key, value);
+    filterPanel.current?.focus({ preventScroll: true });
+    filterPanel.current?.scrollIntoView({ block: 'start' });
   };
-
+  const clear = (key: Facet) => setFilters({ ...filters, [key]: [] });
   const handleResetFilters = () => {
-    setQuery('');
-    onNavigate({ page: 'teardowns', subsystem: 'all', repo: 'all' }, true);
+    filterPanel.current?.focus();
+    setRepoQuery('');
+    setReposOpen(false);
+    onNavigate({ page: 'teardowns', sortBy }, true);
   };
 
   if (selected) {
@@ -249,9 +224,9 @@ export const TeardownsPage: React.FC<Props> = ({
           <button
             className="btn-secondary"
             style={{ padding: '7px 13px', fontSize: 13.5 }}
-            onClick={() => onNavigate({ page: 'teardowns', subsystem, repo })}
+            onClick={() => onNavigate(listRoute)}
           >
-            <ArrowLeft size={15} /> 返回全部 {ALL_TEARDOWNS.length} 篇源码拆解
+            <ArrowLeft size={15} /> 返回拆解列表（{filtered.length} 篇）
           </button>
 
           <button
@@ -271,8 +246,8 @@ export const TeardownsPage: React.FC<Props> = ({
         <article className="card prose teardown-article">
           <header className="teardown-header">
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
-              <span className={`badge ${SUBSYSTEM_BADGE_CLASS[selected.subsystem]}`}>
-                {SUBSYSTEM_LABELS[selected.subsystem]}
+              <span className="badge badge-core">
+                {selected.domain}
               </span>
               <span className="badge badge-neutral" style={{ fontFamily: 'var(--font-mono)' }}>
                 {selected.repo}
@@ -282,7 +257,12 @@ export const TeardownsPage: React.FC<Props> = ({
               <span className="badge badge-neutral">核对：{selected.analyzedDate}</span>
             </div>
 
-            <h1 className="teardown-title"><InlineText text={selected.title} /></h1>
+            <div className="teardown-tags">
+              {[...selected.mechanisms, ...selected.scenarios].map(tag => (
+                <span key={tag}>{tag}</span>
+              ))}
+            </div>
+            <h1 className="teardown-title" tabIndex={-1} ref={heading}><InlineText text={selected.title} /></h1>
             <p className="teardown-subtitle"><InlineText text={selected.subtitle} /></p>
 
             <div className="article-links" style={{ marginTop: 0 }}>
@@ -770,19 +750,23 @@ export const TeardownsPage: React.FC<Props> = ({
     <div>
       <div className="section-head" style={{ marginTop: 0 }}>
         <div>
-          <h2>一线开源项目源码拆解（共 {ALL_TEARDOWNS.length} 篇）</h2>
+          <h2 tabIndex={-1} ref={heading}>开源项目源码拆解（{ALL_TEARDOWNS.length} 篇）</h2>
           {teardownId && !selected && (
             <p role="status">这篇文章已撤下或链接有误。你可以在下方按仓库或主题查找其他拆解。</p>
           )}
           <p>
-            按问题、仓库或子系统筛选。通过固定版本的文件和测试核对实现，演进记录保留不同时间的行为差异。
+            同栏匹配任意一项，跨栏同时满足。点击文章标签也可筛选。
           </p>
         </div>
       </div>
 
       <div className="teardowns-layout">
         {/* Left Sticky Repo Sidebar */}
-        <aside className="repo-sidebar" aria-label="按仓库筛选">
+        <aside className={`repo-sidebar${reposOpen ? ' is-expanded' : ''}`} aria-label="按仓库筛选">
+          <button className="repo-toggle" aria-expanded={reposOpen} onClick={() => setReposOpen(!reposOpen)}>
+            <span>仓库目录 · {repos.length}{filters.repo?.length ? `（已选 ${filters.repo.length}）` : ''}</span>
+            <span>{reposOpen ? '收起' : '展开'}</span>
+          </button>
           <div className="repo-sidebar-head">
             <span>仓库目录</span>
             <span style={{ fontFamily: 'var(--font-mono)' }}>{repos.length}</span>
@@ -796,23 +780,23 @@ export const TeardownsPage: React.FC<Props> = ({
           />
           <div className="repo-nav-list">
             <button
-              className={`repo-nav-item is-all ${repo === 'all' ? 'active' : ''}`}
-              aria-pressed={repo === 'all'}
-              onClick={() => handleSelectRepo('all')}
+              className={`repo-nav-item is-all ${!filters.repo?.length ? 'active' : ''}`}
+              aria-pressed={!filters.repo?.length}
+              onClick={() => clear('repo')}
             >
               <span className="repo-nav-name">全部仓库</span>
-              <span className="repo-nav-count">{ALL_TEARDOWNS.length}</span>
+              <span className="repo-nav-count">{[...repoCounts.values()].reduce((sum, n) => sum + n, 0)}</span>
             </button>
-            {visibleRepos.map(([repoName, count]) => (
+            {visibleRepos.map(repoName => (
               <button
                 key={repoName}
-                className={`repo-nav-item ${repo === repoName ? 'active' : ''}`}
-                aria-pressed={repo === repoName}
+                className={`repo-nav-item ${filters.repo?.includes(repoName) ? 'active' : ''}`}
+                aria-pressed={filters.repo?.includes(repoName) ?? false}
                 title={repoName}
-                onClick={() => handleSelectRepo(repoName)}
+                onClick={() => toggle('repo', repoName)}
               >
                 <span className="repo-nav-name">{repoName}</span>
-                <span className="repo-nav-count">{count}</span>
+                <span className="repo-nav-count">{repoCounts.get(repoName) ?? 0}</span>
               </button>
             ))}
           </div>
@@ -820,7 +804,7 @@ export const TeardownsPage: React.FC<Props> = ({
 
         {/* Right Main Explorer */}
         <div className="teardowns-main">
-          <div className="filter-panel" style={{ padding: '14px 16px', gap: 12 }}>
+          <div className="filter-panel" ref={filterPanel} tabIndex={-1} role="region" aria-label="筛选源码拆解">
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               <div className="search-wrap">
                 <Search
@@ -836,14 +820,14 @@ export const TeardownsPage: React.FC<Props> = ({
                   className="search-input"
                   style={{ width: '100%' }}
                   aria-label="搜索源码拆解"
-                  placeholder="搜索机制、文件名或符号（如 compact.rs、handoff、sqlite）..."
+                  placeholder="搜索文章、标签、文件名或符号"
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => onNavigate({ ...listRoute, query: e.target.value }, true)}
                 />
                 {query && (
                   <button
                     className="search-clear-btn"
-                    onClick={() => setQuery('')}
+                    onClick={() => onNavigate({ ...listRoute, query: '' }, true)}
                     aria-label="清除搜索词"
                     title="清除搜索词"
                   >
@@ -854,47 +838,42 @@ export const TeardownsPage: React.FC<Props> = ({
               <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
                 <button
                   className={`chip ${sortBy === 'latest' ? 'active' : ''}`}
-                  onClick={() => setSortBy('latest')}
+                  aria-pressed={sortBy === 'latest'}
+                  onClick={() => onNavigate({ ...listRoute, sortBy: 'latest' }, true)}
                 >
                   最新优先
                 </button>
                 <button
                   className={`chip ${sortBy === 'refs' ? 'active' : ''}`}
-                  onClick={() => setSortBy('refs')}
+                  aria-pressed={sortBy === 'refs'}
+                  onClick={() => onNavigate({ ...listRoute, sortBy: 'refs' }, true)}
                 >
                   引用最多
                 </button>
               </div>
             </div>
+            <TeardownFacets filters={filters} counts={counts} onToggle={toggle} onClear={clear} />
 
-            <div className="filter-chips">
-              <button
-                className={`chip ${subsystem === 'all' ? 'active' : ''}`}
-                aria-pressed={subsystem === 'all'}
-                onClick={() => onNavigate({ page: 'teardowns', subsystem: 'all', repo }, true)}
-              >
-                全部子系统 <span className="chip-count">{totalForCurrentRepo}</span>
-              </button>
-              {(Object.keys(SUBSYSTEM_LABELS) as TeardownSubsystem[]).map((sub) => {
-                const count = subsystemCounts.get(sub) ?? 0;
-                return (
-                  <button
-                    key={sub}
-                    className={`chip ${subsystem === sub ? 'active' : ''} ${count === 0 && subsystem !== sub ? 'is-empty' : ''}`}
-                    aria-pressed={subsystem === sub}
-                    onClick={() => onNavigate({ page: 'teardowns', subsystem: sub, repo }, true)}
-                  >
-                    {SUBSYSTEM_LABELS[sub]} <span className="chip-count">{count}</span>
+            <div className="filter-summary">
+              <div className="active-facets">
+                <span role="status">显示 <strong>{filtered.length}</strong> / {ALL_TEARDOWNS.length} 篇</span>
+                {subsystem !== 'all' && (
+                  <button className="chip" onClick={() => {
+                    filterPanel.current?.focus();
+                    onNavigate({ ...listRoute, subsystem: 'all' }, true);
+                  }}>
+                    {SUBSYSTEM_LABELS[subsystem]} <X size={12} />
                   </button>
-                );
-              })}
-            </div>
-
-            <div className="filter-summary" style={{ paddingTop: 10 }}>
-              <div>
-                显示 <strong>{filtered.length}</strong> / {ALL_TEARDOWNS.length} 篇
-                {repo !== 'all' && <> · <code>{repo}</code></>}
-                {subsystem !== 'all' && <> · <strong>{SUBSYSTEM_LABELS[subsystem]}</strong></>}
+                )}
+                {active.map(({ key, value }) => (
+                  <button key={key + value} className="chip" onClick={() => {
+                    filterPanel.current?.focus();
+                    toggle(key, value);
+                  }}
+                    aria-label={`移除${FACET_LABELS[key]}筛选 ${value}`}>
+                    {value} <X size={12} />
+                  </button>
+                ))}
               </div>
               {hasActiveFilters && (
                 <button
@@ -912,24 +891,12 @@ export const TeardownsPage: React.FC<Props> = ({
           {filtered.length === 0 ? (
             <div className="card empty-state">
               <div>
-                当前筛选下暂无源码拆解
-                {repo !== 'all' && subsystem !== 'all' && (
-                  <>（<code>{repo}</code> 暂无「{SUBSYSTEM_LABELS[subsystem]}」类拆解）</>
-                )}
-                。
+                当前筛选下暂无源码拆解。
               </div>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
                 {hasActiveFilters && (
                   <button className="btn-primary" onClick={handleResetFilters}>
                     <RotateCcw size={14} /> 清空全部筛选
-                  </button>
-                )}
-                {repo !== 'all' && subsystem !== 'all' && (
-                  <button
-                    className="btn-secondary"
-                    onClick={() => onNavigate({ page: 'teardowns', subsystem: 'all', repo }, true)}
-                  >
-                    查看 {repo} 全部子系统 ({totalForCurrentRepo})
                   </button>
                 )}
               </div>
@@ -943,12 +910,13 @@ export const TeardownsPage: React.FC<Props> = ({
                     <div
                       key={item.id}
                       className="card card-interactive teardown-card"
-                      onClick={() => onNavigate({ page: 'teardowns', teardownId: item.id, subsystem, repo })}
                     >
                       <div className="card-meta-row">
-                        <span className={`badge ${SUBSYSTEM_BADGE_CLASS[item.subsystem]}`}>
-                          {SUBSYSTEM_LABELS[item.subsystem]}
-                        </span>
+                        <button className="badge badge-core"
+                          aria-pressed={filters.domain?.includes(item.domain) ?? false}
+                          onClick={() => filterFromCard('domain', item.domain)}>
+                          {item.domain}
+                        </button>
                         <span className="card-meta-mono">
                           {item.repo} · @{item.commitSha.slice(0, 7)}
                         </span>
@@ -960,17 +928,32 @@ export const TeardownsPage: React.FC<Props> = ({
                             fontWeight: done ? 600 : 400,
                           }}
                         >
-                          {done ? '✓ 已研读' : `${item.language} · ${item.readMinutes} min`}
+                          {done && '✓ 已研读 · '}{item.difficulty}
                         </span>
                       </div>
 
-                      <h3 className="teardown-card-title"><InlineText text={item.title} /></h3>
+                      <h3 className="teardown-card-title">
+                        <button onClick={() => onNavigate({ ...listRoute, teardownId: item.id })}>
+                          <InlineText text={item.title} />
+                        </button>
+                      </h3>
                       <p className="teardown-card-desc">
                         <InlineText text={item.oneLiner} />
                       </p>
 
+                      <div className="teardown-tags">
+                        {item.mechanisms.map(value => (
+                          <button key={value} aria-pressed={filters.mechanism?.includes(value) ?? false}
+                            onClick={() => filterFromCard('mechanism', value)}>{value}</button>
+                        ))}
+                        {item.scenarios.map(value => (
+                          <button key={value} className="scenario" aria-pressed={filters.scenario?.includes(value) ?? false}
+                            onClick={() => filterFromCard('scenario', value)}>{value}</button>
+                        ))}
+                      </div>
                       <div className="teardown-card-footer">
-                        <span>{item.sourceFiles.length} 条源码引用</span>
+                        <span>{item.language} · {item.readMinutes} 分钟</span>
+                        <span>· {item.sourceFiles.length} 条源码引用</span>
                         {item.evolutionLog && item.evolutionLog.length > 1 && (
                           <span>· {item.evolutionLog.length} 次演进</span>
                         )}

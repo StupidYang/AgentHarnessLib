@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261218,
   title: 'Codex TUI 裸 `/goal` 为什么不等于 `/goal 加目标`？',
   subtitle: '拆解 v0.178.0 TUI 的 `slash_input.rs`、`slash_dispatch.rs` 与 `launch_overrides.rs`：分清 Persistent 可用与不可用两套路径下，裸命令选模式、带参当普通 prompt 与旧 Goals 草稿的边界。',
+  domain: '执行循环',
+  mechanisms: ['参数校验', '状态机'],
+  scenarios: ['排查运行异常', '运行中断后继续'],
   difficulty: '进阶',
   readMinutes: 8,
   oneLiner:

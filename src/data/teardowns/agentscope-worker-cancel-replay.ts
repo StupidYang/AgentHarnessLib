@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261218,
   title: 'AgentScope 工具还没进 Toolkit 就取消，恢复时要不要补跑？',
   subtitle: '进入工具前、输出中途和结果返回后的三种取消',
-  difficulty: '进阶',
+  domain: '工具调用',
+  mechanisms: ['取消传播', '调用配对', '事件重放'],
+  scenarios: ['用户中途打断', '运行中断后继续'],
+  difficulty: '入门',
   readMinutes: 2,
   oneLiner: '恢复时把已经取消的工具再次执行，可能造成额外写入。要先看历史中有没有结果，缺失时再补中断状态。',
   keyFindings: [

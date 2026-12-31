@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261221,
   title: 'DeerFlow 定时器领到了任务但还没启动，停机交还哪一批？',
   subtitle: '跟踪一次批量领取后突然发生的停机',
-  difficulty: '进阶',
+  domain: '任务调度',
+  mechanisms: ['锁与租约', '取消传播', '幂等与去重'],
+  scenarios: ['并发写入冲突', '运行中断后继续'],
+  difficulty: '专家',
   readMinutes: 3,
   oneLiner: '一次领取 A、B、C，派出 A 后收到停机信号。游标要准确指出还有哪些租约需要交回，尤其是取消恰好打断派发时。',
   keyFindings: [

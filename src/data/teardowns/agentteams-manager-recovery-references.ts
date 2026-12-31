@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261219,
   title: 'AgentTeams Manager 私聊中断后，恢复引用什么时候才清掉？',
   subtitle: '拆解 `agentteams_receipts.py`：为什么中断重开必须保住持久化恢复引用，直到明确停止或同房间认证终态回执落地才清除。',
-  difficulty: '进阶',
+  domain: '会话与持久化',
+  mechanisms: ['检查点', '断点恢复', '身份绑定'],
+  scenarios: ['运行中断后继续', '消息投递失败'],
+  difficulty: '专家',
   readMinutes: 6,
   oneLiner:
     'Manager 在 Matrix 私聊回合中途被中断并重新打开时，持久化的恢复引用（`start_direct` / `pending_direct`）不会因进程重启而丢失；只有收到明确的停止信号，或落盘了同房间认证的终态完成回执（`finish_direct`），才会清掉该引用。需严格区分本地持久化回执与“Matrix 已送达或用户已读”。',

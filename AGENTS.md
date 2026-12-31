@@ -17,7 +17,8 @@ src/
   styles/theme.css              # 浅色/深色主题 CSS 变量与全局样式
   data/
     meta.ts                     # 三家对比、文献来源与主题标签
-    teardowns/                  # 源码文章自动发现，meta.ts 保存分类
+    teardowns/                  # 源码文章自动发现，meta.ts 保存首页和雷达使用的子系统
+    teardownTaxonomy.ts         # 源码拆解的领域、机制、场景和难度词表
     radar.ts / radarSnapshot.json # 雷达展示类型与生成数据
     fundamentals.ts             # Nano Harness 基础教程（Step 00–11）
     labs.ts                     # 从 0 到 1 手写 Nano Harness 实战（s01–s08）
@@ -113,6 +114,8 @@ git push origin main
 ---
 
 ## 四、源码拆解与前沿雷达
+
+新稿和演进稿都要按[写稿规范](docs/prompts/teardown-writer.md)复核分类。阅读全文、源码证据、反例和验证记录后，保留用于首页与雷达的 `subsystem`，另填一个 `domain`、1–3 个 `mechanisms` 和 1–2 个 `scenarios`，按读懂反例所需的知识重评 `difficulty`。取值见 [teardownTaxonomy.ts](src/data/teardownTaxonomy.ts)。交稿时确认用文章标签能从列表找到该稿。
 
 1. 日报 AI 只维护 `watch/repos.json`、生成的两份快照和任务看板。写稿 AI 只改认领的文章。看板由巡检或集成者按实际进度更新，避免并发覆盖。现有主题不够时另提维护变更，不在文章分支修改页面、类型、元数据或图表注册表。
 2. 先核对 [当前任务](docs/TEARDOWN-TASK-BOARD.md)、PR 和基线。一单一条 `teardown/<小写任务号>` 独立分支，同文件串行。新稿只新增 `src/data/teardowns/<id>.ts` 并默认导出，演进或纠错只改对应文件。保留旧 id、基准版本和演进历史。

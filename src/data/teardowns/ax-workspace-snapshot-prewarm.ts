@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: '八个任务同时预热同一工作区，Google AX 怎样只跑一次 setup？',
   subtitle: '按模板与工作区身份判定复用，在锁内复查快照',
-  difficulty: '进阶',
+  domain: '沙箱与运行环境',
+  mechanisms: ['锁与租约', '并发控制', '补偿清理'],
+  scenarios: ['环境启动或退出', '并发写入冲突'],
+  difficulty: '专家',
   readMinutes: 7,
   oneLiner: '同个工作区默认配置已有快照，八个新任务同时指定另一个镜像。旧快照虽然存在，却属于旧模板。接下来八个请求必须用同一个新 Tag 收敛，任何中断留下的未完成 Tag 都不能成为命中。',
   keyFindings: [

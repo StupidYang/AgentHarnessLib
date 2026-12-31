@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: "Agents SDK 怎样在当前运行接住新的用户输入",
   subtitle: "steering、追问和真正派发的时序",
-  difficulty: "进阶",
+  domain: '执行循环',
+  mechanisms: ['队列调度', '取消传播', '幂等与去重'],
+  scenarios: ['用户中途打断', '运行中断后继续'],
+  difficulty: "专家",
   readMinutes: 6,
   oneLiner: "客户端显式交给 `RunInputQueue` 的新输入会根据当前模型请求进度选择改派发或留到下一轮。",
   keyFindings: [

@@ -11,7 +11,10 @@ export default {
   sortOrder: 20261231,
   title: "事实删掉后，DeerFlow 为什么还能搜到旧内容？",
   subtitle: "索引发布校验自己的快照，读取竞争时回退到事实文件",
-  difficulty: "进阶",
+  domain: '记忆系统',
+  mechanisms: ['索引构建', '版本校验', '并发控制'],
+  scenarios: ['记忆过期或串用', '检索结果不准'],
+  difficulty: "专家",
   readMinutes: 5,
   oneLiner: "两个 memory pod 共享事实文件，各自维护检索索引。一个 pod 删除或更新事实，另一个 pod 的索引任务还握着旧快照；要保证晚到的发布最终不会让旧内容重新可检索。",
   keyFindings: [

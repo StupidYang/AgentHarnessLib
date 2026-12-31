@@ -1,3 +1,5 @@
+import type { DIFFICULTIES, DOMAINS, MECHANISMS, SCENARIOS, TeardownFilters } from './data/teardownTaxonomy';
+
 export type Vendor = 'openai' | 'anthropic' | 'google';
 export type ArticlePublisher = Vendor | 'deepseek' | 'meituan' | 'ant' | 'didi' | 'langchain';
 
@@ -12,7 +14,7 @@ export type TopicTag =
   | 'multi-agent'
   | 'auto-evolution';
 
-export type Difficulty = '入门' | '进阶' | '专家';
+export type Difficulty = typeof DIFFICULTIES[number];
 
 export type DiagramId =
   | 'harness-anatomy'
@@ -193,6 +195,9 @@ export interface SourceTeardown {
   repoUrl: string; // e.g. 'https://github.com/openai/codex'
   language: string; // e.g. 'Rust' | 'TypeScript' | 'Python'
   subsystem: TeardownSubsystem;
+  domain: typeof DOMAINS[number];
+  mechanisms: (typeof MECHANISMS[number])[];
+  scenarios: (typeof SCENARIOS[number])[];
   commitSha: string; // Full Git object ID (SHA-1 or SHA-256)
   analyzedDate: string; // e.g. '2026.12'
   sortOrder: number; // YYYYMM or YYYYMMDD for chronological sorting
@@ -265,7 +270,14 @@ export interface SourceTeardown {
 
 export type PageRoute =
   | { page: 'home' }
-  | { page: 'teardowns'; teardownId?: string; subsystem?: TeardownSubsystem | 'all'; repo?: string | 'all' }
+  | {
+      page: 'teardowns';
+      teardownId?: string;
+      subsystem?: TeardownSubsystem | 'all';
+      filters?: TeardownFilters;
+      query?: string;
+      sortBy?: 'latest' | 'refs';
+    }
   | { page: 'radar' }
   | { page: 'fundamentals'; lessonId?: string }
   | { page: 'labs'; labId?: string }

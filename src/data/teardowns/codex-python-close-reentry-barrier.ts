@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: "关闭、重启、恢复：Codex Python SDK 如何守住原进程边界？",
   subtitle: "从本地子进程清理屏障到旧请求隔离和延迟加载",
-  difficulty: "进阶",
+  domain: '沙箱与运行环境',
+  mechanisms: ['并发控制', '资源回收', '重试与退避'],
+  scenarios: ['环境启动或退出', '运行中断后继续'],
+  difficulty: "专家",
   readMinutes: 11,
   oneLiner: "本地 App Server 的关闭工作被卡住，调用者取消了 `close()`，另一个协程立刻重进 `AsyncCodex`。新一轮初始化需要等旧工作释放。旧请求即使还有回包或重试额度，也不能借新进程发送。",
   keyFindings: [

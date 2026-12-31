@@ -9,6 +9,9 @@ const teardown: SourceTeardown = {
   commitSha: '025df3b368f8717b8b445b41232c3403b4045e8a',
   analyzedDate: '2026.12',
   sortOrder: 20261231,
+  domain: '会话与持久化',
+  mechanisms: ['断点恢复', '历史裁剪', '上下文注入'],
+  scenarios: ['运行中断后继续', '历史重复或丢失'],
   difficulty: '进阶',
   readMinutes: 5,
   sourceFiles: [

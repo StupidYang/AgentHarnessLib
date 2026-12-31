@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261217,
   title: 'Inspect AI 逐任务自动导出和事后转换，覆盖的是同一批评测吗？',
   subtitle: '拆解 `convert_task_log` 自动导出与离线 ATIF 转换的分母差异、失败隔离与子代理轨迹引用边界。',
+  domain: '评测与训练',
+  mechanisms: ['轨迹记录', '取消传播', '协议适配'],
+  scenarios: ['评测结果失真'],
   difficulty: '进阶',
   readMinutes: 8,
   oneLiner:

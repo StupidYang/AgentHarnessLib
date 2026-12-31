@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261231,
   title: 'AgentScope 关闭团队回复时，为什么要等已经启动的成员清理完？',
   subtitle: '关闭输出，也要结算正在跑的委派和还没出队的任务。',
-  difficulty: '进阶',
+  domain: '多智能体协作',
+  mechanisms: ['取消传播', '资源回收', '队列调度'],
+  scenarios: ['用户中途打断', '子任务协作异常'],
+  difficulty: '专家',
   readMinutes: 4,
   oneLiner: '组长连续分派两件工作给同一成员。第一件刚进入工具，客户端关闭团队输出。团队需要清理第一件，同时不能把排在后面的第二件也启动。',
   keyFindings: [

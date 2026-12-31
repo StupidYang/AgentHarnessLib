@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: "Agents SDK 怎样保住上一次可恢复的沙箱快照",
   subtitle: "恢复失败、流读取取消、临时输入重新应用",
-  difficulty: "进阶",
+  domain: '沙箱与运行环境',
+  mechanisms: ['检查点', '断点恢复', '资源回收'],
+  scenarios: ['运行中断后继续', '审批后继续执行'],
+  difficulty: "专家",
   readMinutes: 6,
   oneLiner: "已有快照下载失败时，清理不应让空的工作区覆盖上一次有效快照。",
   keyFindings: [

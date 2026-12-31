@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: 'PAX 选择恢复或分叉时，刚结束的 shell 输出归谁？',
   subtitle: '先保存原会话的已结束输出，再决定目标会话带走哪段历史',
-  difficulty: '进阶',
+  domain: '会话与持久化',
+  mechanisms: ['身份绑定', '任务交接', '幂等与去重'],
+  scenarios: ['并发写入冲突', '历史重复或丢失'],
+  difficulty: '专家',
   readMinutes: 3,
   oneLiner: '在会话 A 启动一条后台命令，再打开会话菜单。命令在菜单里刚结束，此时选 B、当前点分叉、早期分叉，会得到三种不同的历史。',
   keyFindings: [

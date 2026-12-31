@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: '流停在 await 时，Octop 怎样响应取消，又不让清理器抢走检查点？',
   subtitle: '并行等待读取和取消信号，图层等到最后写入才释放活动保护',
-  difficulty: '进阶',
+  domain: '会话与持久化',
+  mechanisms: ['取消传播', '锁与租约', '检查点'],
+  scenarios: ['用户中途打断', '流式输出不完整'],
+  difficulty: '专家',
   readMinutes: 7,
   oneLiner: '响应已经吐出 first，之后的生成器停在一次网络或工具 await。用户此时点停止，下一片可能永远不到。另一方面，最后的检查点写入还有可能正在后台退出。停止向用户交付流和允许回收线程状态需要不同的确认。',
   keyFindings: [

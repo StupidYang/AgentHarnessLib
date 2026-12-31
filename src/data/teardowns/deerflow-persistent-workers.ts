@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261215,
   title: 'Deer-Flow 的后台任务已完成，父会话就一定看到了吗？',
   subtitle: '分别追踪后台任务的完成通知、父会话启动和用户编辑 @ 引用后的身份校验。',
-  difficulty: '进阶',
+  domain: '多智能体协作',
+  mechanisms: ['任务交接', '身份绑定', '事务与回滚'],
+  scenarios: ['子任务协作异常', '运行中断后继续'],
+  difficulty: '专家',
   readMinutes: 8,
   oneLiner: '你派了两个同名的“研究”任务，关掉页面再回来，看到第一个任务已经完成。主对话却没有下一条回复。此时要先确认通知走到了哪一步。要是你又删掉了一个同名引用，还得确认留下的是哪一个任务。',
   keyFindings: [

@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: '网关接收端重启后，哪些安装请求还能拿到有限插槽？',
   subtitle: '分开保留期望快照与重放命令，确认等待者只看自己的绑定代次',
-  difficulty: '进阶',
+  domain: '沙箱与运行环境',
+  mechanisms: ['队列调度', '版本校验', '事件重放'],
+  scenarios: ['环境启动或退出', '运行中断后继续'],
+  difficulty: '专家',
   readMinutes: 9,
   oneLiner: '网关接收端只有一个 subject 插槽。它重启时，有一个沙箱此前已安装有效策略，另一个登记仍在等待。恢复者如果照旧队列顺序重发，等待中的登记可能先占满插槽，已经服务的沙箱反而回不来。',
   keyFindings: [

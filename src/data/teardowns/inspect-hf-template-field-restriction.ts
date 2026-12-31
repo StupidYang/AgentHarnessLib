@@ -9,6 +9,9 @@ const teardown: SourceTeardown = {
   commitSha: '597602302af21b76370440681fcc37feaaf705ec',
   analyzedDate: '2026.12',
   sortOrder: 20261229,
+  domain: '评测与训练',
+  mechanisms: ['参数校验', '结果校验'],
+  scenarios: ['评测结果失真'],
   difficulty: '进阶',
   readMinutes: 5,
   sourceFiles: [

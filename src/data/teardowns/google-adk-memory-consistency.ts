@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261215,
   title: 'Google ADK 回滚记忆时，为什么要保留一条没有正文的事件？',
   subtitle: '沿一次撤销追踪内存索引与 LangGraph 输入，再看 Vertex RAG 和 Firestore 各自要解决的检索问题。',
-  difficulty: '进阶',
+  domain: '记忆系统',
+  mechanisms: ['记忆更新', '事务与回滚', '幂等与去重'],
+  scenarios: ['记忆过期或串用', '历史重复或丢失'],
+  difficulty: '专家',
   readMinutes: 7,
   oneLiner: '用户先说“周一去上海”，又改成“周二去杭州”。随后撤销了第二轮。若记忆库只存能被搜索到的句子，连撤销指令和第二轮的起点都过滤掉，旧答案就可能继续被搜到。',
   keyFindings: [

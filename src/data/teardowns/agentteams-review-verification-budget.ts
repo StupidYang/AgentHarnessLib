@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261231,
   title: 'AgentTeams 换了 Worker 进程，复核还有多少次机会？',
   subtitle: '不确定的外部操作需要原操作的预算，无法靠重启刷新次数。',
-  difficulty: '进阶',
+  domain: '多智能体协作',
+  mechanisms: ['重试与退避', '版本校验', '预算分配'],
+  scenarios: ['工具回执丢失', '子任务协作异常'],
+  difficulty: '专家',
   readMinutes: 4,
   oneLiner: '工具动作可能已经发生，Worker 却没有留下一份足够确认的回执。团队试着对账三次，卡在第四次。换一个容器继续核验，也要接着原操作剩下的预算。',
   keyFindings: [

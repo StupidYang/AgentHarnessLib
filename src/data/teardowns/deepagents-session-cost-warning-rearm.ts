@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261222,
   title: 'DeepAgents 如何让同一会话在预算提高后再次告警？',
   subtitle: '从 5 美元调到 20 美元，再降到 10 美元，跟踪每次费用更新后的弹窗和记忆值。',
-  difficulty: '进阶',
+  domain: '成本与预算',
+  mechanisms: ['预算分配', '用量统计', '幂等与去重'],
+  scenarios: ['控制调用成本'],
+  difficulty: '入门',
   readMinutes: 3,
   oneLiner: '一个布尔值只能回答“弹过吗”。DeepAgents 记住已提醒过的最高额度，既允许用户提高预算，又能避免调低预算时重复打扰。',
   keyFindings: [

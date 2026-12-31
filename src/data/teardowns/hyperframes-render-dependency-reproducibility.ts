@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261217,
   title: 'HyperFrames 指定版本和浮动依赖，断网渲染时的解析契约为什么不一样？',
   subtitle: '拆解 `bundledScripts.ts` 的双层脚本解析：精确命中、断网替身与 SRI 完整性校验的硬拒绝边界。',
+  domain: '沙箱与运行环境',
+  mechanisms: ['版本校验', '结果校验'],
+  scenarios: ['环境启动或退出'],
   difficulty: '进阶',
   readMinutes: 6,
   oneLiner:

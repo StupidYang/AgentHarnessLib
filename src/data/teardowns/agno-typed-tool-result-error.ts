@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261231,
   title: 'Agno 工具返回“等会再试”，为什么第三次才命中缓存？',
   subtitle: '区分工具返回的业务失败与运行时抛异常。',
-  difficulty: '进阶',
+  domain: '工具调用',
+  mechanisms: ['缓存复用', '结果校验'],
+  scenarios: ['工具参数或结果异常', '控制调用成本'],
+  difficulty: '入门',
   readMinutes: 4,
   oneLiner: '同参调用同一个工具三次。第一次正常返回带 is_error 的结果，第二次真正成功，第三次收到相同成功内容。工具函数只执行了两次。',
   keyFindings: [

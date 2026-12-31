@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261221,
   title: 'OpenClaw 同一附件重新下载换了路径，凭什么能认成同一条？',
   subtitle: '比较同一文件换位置和同一位置换文件',
-  difficulty: '进阶',
+  domain: '会话与持久化',
+  mechanisms: ['幂等与去重', '身份绑定', '断点恢复'],
+  scenarios: ['消息投递失败', '历史重复或丢失'],
+  difficulty: '专家',
   readMinutes: 2,
   oneLiner: '重新下载附件会改变临时路径。识别重投时还要检查字节、顺序与说明，确认身份后才更新文件位置。',
   keyFindings: [

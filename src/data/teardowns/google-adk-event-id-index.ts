@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261217,
   title: 'Google ADK 会话事件多了之后，去重是不是每次都要重扫整段历史？',
   subtitle: '拆解 `InMemorySessionService` 的 `IN_MEMORY_SESSION_SERVICE_EVENT_ID_INDEX` 缓存索引：O(1) 新事件短路、开关切换失效与原地篡改盲区。',
+  domain: '会话与持久化',
+  mechanisms: ['索引构建', '缓存复用', '幂等与去重'],
+  scenarios: ['历史重复或丢失'],
   difficulty: '进阶',
   readMinutes: 6,
   oneLiner:

@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: "Pydantic AI 怎样给文件工具返回可直接重试的路径",
   subtitle: "模型相对工作目录，事件可相对 workspace 根",
-  difficulty: "进阶",
+  domain: '工具调用',
+  mechanisms: ['参数校验', '结果校验'],
+  scenarios: ['工具参数或结果异常'],
+  difficulty: "入门",
   readMinutes: 6,
   oneLiner: "当工作目录是 `project`、允许范围包含相邻目录时，缺父目录的写操作应提示 `../new`，让下一次调用确定同一个目标。",
   keyFindings: [

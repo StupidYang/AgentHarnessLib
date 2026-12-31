@@ -11,7 +11,10 @@ export default {
   sortOrder: 20261229,
   title: 'MCP 有一台服务恢复很慢，健康工具如何继续可用？',
   subtitle: '局部目录发现保持健康目录，连接创建被关闭时履行等待协议',
-  difficulty: '进阶',
+  domain: 'MCP与外部协议',
+  mechanisms: ['重试与退避', '并发控制', '资源回收'],
+  scenarios: ['工具不可用', '环境启动或退出'],
+  difficulty: '专家',
   readMinutes: 4,
   oneLiner: '共享 MCP 工具 A 可以调用，选中的 B 第一次发现失败。后续调用只重试 B，同期只用 A 的 Agent 继续使用原会话。若连接池自身被重置，等待同一条新连接的调用者也需要收到明确结果。',
   keyFindings: [

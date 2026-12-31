@@ -18,7 +18,8 @@ import { FUNDAMENTAL_LESSONS } from './data/fundamentals';
 import { ARTICLE_PUBLISHER_NAMES, TOPIC_LABELS } from './data/meta';
 import { HANDS_ON_LABS } from './data/labs';
 import radarSnapshot from './data/radarSnapshot.json';
-import { ALL_TEARDOWNS } from './data/teardowns';
+import { ALL_TEARDOWNS, TEARDOWN_OPTIONS } from './data/teardowns';
+import { appendFilters, parseFilters } from './teardownFilters';
 import { SUBSYSTEM_LABELS } from './data/teardowns/meta';
 import { ComparePage } from './pages/ComparePage';
 import { FundamentalsPage } from './pages/FundamentalsPage';
@@ -42,12 +43,13 @@ function parseHash(): PageRoute {
   if (seg1 === 'teardowns') {
     const params = new URLSearchParams(query);
     const subsystem = params.get('subsystem');
-    const repo = params.get('repo');
     return {
       page: 'teardowns',
       teardownId: seg2,
       subsystem: subsystem && Object.hasOwn(SUBSYSTEM_LABELS, subsystem) ? (subsystem as TeardownSubsystem) : undefined,
-      repo: repo || undefined,
+      filters: parseFilters(params, TEARDOWN_OPTIONS),
+      query: params.get('q') ?? '',
+      sortBy: params.get('sort') === 'refs' ? 'refs' : 'latest',
     };
   }
   if (seg1 === 'radar') return { page: 'radar' };
@@ -76,7 +78,9 @@ function routeToHash(route: PageRoute): string {
     case 'teardowns': {
       const params = new URLSearchParams();
       if (route.subsystem && route.subsystem !== 'all') params.set('subsystem', route.subsystem);
-      if (route.repo && route.repo !== 'all') params.set('repo', route.repo);
+      appendFilters(params, route.filters);
+      if (route.query) params.set('q', route.query);
+      if (route.sortBy === 'refs') params.set('sort', 'refs');
       const path = route.teardownId ? `#/teardowns/${route.teardownId}` : '#/teardowns';
       return params.size ? `${path}?${params}` : path;
     }
@@ -321,7 +325,9 @@ export const App: React.FC = () => {
           <TeardownsPage
             teardownId={route.teardownId}
             subsystem={route.subsystem || 'all'}
-            repo={route.repo || 'all'}
+            filters={route.filters}
+            query={route.query}
+            sortBy={route.sortBy}
             onNavigate={navigate}
             completedIds={completedIds}
             onToggleComplete={toggleComplete}

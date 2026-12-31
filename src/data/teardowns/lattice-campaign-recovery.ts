@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261215,
   title: 'Lattice 恢复到一半失败了，第二次能补齐吗？',
   subtitle: '把单元文件和发现记录拆开看，复现一个目录已经存在、第二批数据却没传完的场景。',
-  difficulty: '进阶',
+  domain: '会话与持久化',
+  mechanisms: ['断点恢复', '事件重放', '幂等与去重'],
+  scenarios: ['运行中断后继续', '历史重复或丢失'],
+  difficulty: '专家',
   readMinutes: 7,
   oneLiner: '一批任务在临时云环境里运行。执行节点回收后，控制机还保留着前面单元的产物。新 Hub 需要这些文件才能继续后面的任务。第一次上传成功，第二次失败，此时再点一次恢复，会从哪里开始？',
   keyFindings: [

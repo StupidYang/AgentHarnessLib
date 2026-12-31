@@ -288,7 +288,7 @@ export const RadarPage: React.FC<Props> = ({ onNavigate }) => {
                           <button
                             className="chip-toggle-btn"
                             style={{ alignSelf: 'flex-start' }}
-                            onClick={() => onNavigate({ page: 'teardowns', repo: matchedTeardowns[0].repo })}
+                            onClick={() => onNavigate({ page: 'teardowns', filters: { repo: [matchedTeardowns[0].repo] } })}
                           >
                             查看全部 {matchedTeardowns.length} 篇拆解 →
                           </button>

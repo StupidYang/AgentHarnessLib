@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261217,
   title: 'Google ADK 结构化答复里真有 result 字段，恢复工作流会把它错当信封剥掉吗？',
   subtitle: '拆解 `_rehydration_utils.py` 对 `FunctionResponse` 单键 `{"result": ...}` 的拆包歧义与按 Schema 回退修复。',
+  domain: 'MCP与外部协议',
+  mechanisms: ['协议适配', '参数校验', '断点恢复'],
+  scenarios: ['审批后继续执行', '运行中断后继续'],
   difficulty: '进阶',
   readMinutes: 6,
   oneLiner:

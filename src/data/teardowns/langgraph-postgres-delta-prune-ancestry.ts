@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261231,
   title: "只留最新 checkpoint，为什么 DeltaChannel 可能读不回来？",
   subtitle: "按重建路径保留各通道的种子和增量，裁剪与分段读并发时检查结果。",
-  difficulty: "进阶",
+  domain: '会话与持久化',
+  mechanisms: ['检查点', '并发控制', '补偿清理'],
+  scenarios: ['并发写入冲突', '历史重复或丢失'],
+  difficulty: "专家",
   readMinutes: 7,
   oneLiner: "普通 checkpoint 有完整值，可以只留最新版本。DeltaChannel 的 head 有时只指向旧种子与其后的几条写入。直接删除全部老行，会留下一个表面存在却无法还原状态的 head。",
   keyFindings: [

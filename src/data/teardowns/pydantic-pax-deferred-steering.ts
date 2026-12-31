@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: "PAX 怎么恢复审批暂停时收到的输入",
   subtitle: "暂存 steering、会话取消归属与同伴队列时序",
-  difficulty: "进阶",
+  domain: '会话与持久化',
+  mechanisms: ['检查点', '取消传播', '版本校验'],
+  scenarios: ['审批后继续执行', '用户中途打断'],
+  difficulty: "专家",
   readMinutes: 6,
   oneLiner: "工具请求暂停等待审批时，紧跟的 steering 应当能从持久化会话中恢复一次。",
   keyFindings: [

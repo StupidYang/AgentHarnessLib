@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: "模型恢复时，界面该撤掉哪段流式文字？",
   subtitle: "Durable Harness Pi 聊天流按生成尝试回卷，保留已完成文字和工具事件",
-  difficulty: "进阶",
+  domain: '可观测性',
+  mechanisms: ['流式合并', '事件重放', '幂等与去重'],
+  scenarios: ['流式输出不完整', '运行中断后继续'],
+  difficulty: "专家",
   readMinutes: 7,
   oneLiner: "一轮聊天先显示 `Looking.`，中间执行 `lookup`，随后出现半句 `Same prefix`。进程重启从同一个生成任务重来。存储保留了中断和新回答两条记录，界面却只该撤掉工具返回后的半句。",
   keyFindings: [

@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261231,
   title: 'Agno 的审批先到，怎么续跑并执行批准后的参数？',
   subtitle: '排队凭证的可领取状态与工具获批输入分别落账。',
-  difficulty: '进阶',
+  domain: '权限与审批',
+  mechanisms: ['人工审批', '状态机', '参数校验'],
+  scenarios: ['审批后继续执行'],
+  difficulty: '专家',
   readMinutes: 4,
   oneLiner: '公司任务停下来等待确认。审批人在 Worker 尚未把凭证改成暂停时就批准了。之后要能唤醒原任务；如果审批人改了正文或清空抄送，续跑还要用获批版本。',
   keyFindings: [

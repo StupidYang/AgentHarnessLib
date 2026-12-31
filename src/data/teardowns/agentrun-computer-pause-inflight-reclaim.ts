@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261231,
   title: "AgentRun 的沙箱还在暂停中，用户又发消息了怎么办？",
   subtitle: "先保护待接回的机器，再判断由哪个运行器处理、是否需要新机器",
-  difficulty: "进阶",
+  domain: '沙箱与运行环境',
+  mechanisms: ['版本校验', '锁与租约', '补偿清理'],
+  scenarios: ['运行中断后继续', '环境启动或退出'],
+  difficulty: "专家",
   readMinutes: 5,
   oneLiner: "用户刚暂停任务就回来发消息，云端还没停好机器，清理进程也在扫描过期记录。新接手的运行器先延长保留期，再等待旧沙箱可用，超时才另起一个。",
   keyFindings: [

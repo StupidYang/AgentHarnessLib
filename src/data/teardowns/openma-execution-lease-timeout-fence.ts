@@ -9,7 +9,10 @@ const teardown: SourceTeardown = {
   commitSha: "c917eae4477f9b1025ad1bacdbd1c32e5e62b8ce",
   analyzedDate: "2026.12",
   sortOrder: 20261229,
-  difficulty: "进阶",
+  domain: '任务调度',
+  mechanisms: ['锁与租约', '超时控制', '取消传播'],
+  scenarios: ['运行中断后继续', '排查运行异常'],
+  difficulty: "专家",
   readMinutes: 5,
   sourceFiles: [
     {

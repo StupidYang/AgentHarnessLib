@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: 'OpenClaw 把工具长日志缩短后，原文还在哪里？',
   subtitle: '分开检查历史切点、重试请求、工具回执和磁盘副本',
-  difficulty: '进阶',
+  domain: '上下文工程',
+  mechanisms: ['历史裁剪', '调用配对', '预算分配'],
+  scenarios: ['上下文超长', '历史重复或丢失'],
+  difficulty: '专家',
   readMinutes: 6,
   oneLiner: '先发一条报告，再读两次日志。下一次模型请求装不下全部历史。此时最怕两件事，一是把“已经发过报告”一起删掉，二是以为界面上看不见的日志就没有留下副本。',
   keyFindings: [

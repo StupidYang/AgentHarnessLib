@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261219,
   title: 'OpenViking 全量恢复返回 202 后，写到一半中断怎么办？',
   subtitle: '对照正常完成和写入中断后同一任务的再次消费',
-  difficulty: '进阶',
+  domain: '会话与持久化',
+  mechanisms: ['检查点', '幂等与去重', '状态机'],
+  scenarios: ['运行中断后继续', '判断任务是否完成'],
+  difficulty: '专家',
   readMinutes: 3,
   oneLiner: '一次恢复请求获得了任务 ID，进程在写入阶段退出。队列再次投递同一个任务，能否据此认为系统会从断点接着写？',
   keyFindings: [

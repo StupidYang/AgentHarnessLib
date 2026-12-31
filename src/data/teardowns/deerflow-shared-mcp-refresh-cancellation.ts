@@ -11,7 +11,10 @@ export default {
   sortOrder: 20261229,
   title: '一轮 MCP 工具被取消，正在轮换的共享凭据怎样落库？',
   subtitle: '把本轮工具的取消与已经发出的 OAuth 刷新分离',
-  difficulty: '进阶',
+  domain: 'MCP与外部协议',
+  mechanisms: ['锁与租约', '取消传播', '版本校验'],
+  scenarios: ['用户中途打断', '工具不可用'],
+  difficulty: '专家',
   readMinutes: 4,
   oneLiner: '副本 A 刷新凭据时，服务刚消费旧凭据，用户正好取消工具调用。若 A 立即退出，副本 B 仍可能读到旧值。DeerFlow 等换取、保存和续租收尾后才重新抛出取消。',
   keyFindings: [

@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: "房间里的 Agent 离线后，哪些消息该等，哪些回合该结束？",
   subtitle: "用派发前拒绝、已开始记录和新的用户意图区分恢复路径",
-  difficulty: "进阶",
+  domain: '多智能体协作',
+  mechanisms: ['断点恢复', '重试与退避', '取消传播'],
+  scenarios: ['子任务协作异常', '消息投递失败'],
+  difficulty: "专家",
   readMinutes: 6,
   oneLiner: "同一名房间成员有可能在收到任务前离线，也可能已经开始执行才重启。Hermes 对前者保留后续处理机会，对后者收尾中断，避免再次执行可能已有副作用的工作。恢复时还要重新确认用户没有发 Stop 或在同一线程改了任务。",
   keyFindings: [

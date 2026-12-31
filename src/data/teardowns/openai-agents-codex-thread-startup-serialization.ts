@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: "Agents SDK 怎样判断实验性 Codex 线程可复用",
   subtitle: "首轮未拿到线程 ID 时拒绝并发续用，另看进程停止后的读管道",
-  difficulty: "进阶",
+  domain: '会话与持久化',
+  mechanisms: ['并发控制', '身份绑定', '资源回收'],
+  scenarios: ['并发写入冲突', '环境启动或退出'],
+  difficulty: "专家",
   readMinutes: 6,
   oneLiner: "同一个实验性 Codex 工具的两个调用并发到达。第一个已经建立 Thread 对象，但 CLI 还没发来 thread.started；第二个不能继续使用一个尚未确定的线程。",
   keyFindings: [

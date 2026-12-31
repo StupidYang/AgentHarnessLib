@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261217,
   title: 'DeepAgents 用不同模型跑同一套评测，上下文与输出额度从哪里取才不混口径？',
   subtitle: '拆解 `.github/scripts/evals/model_limits.py`：统一读取 profile 与覆盖表、压制“满窗输出上限”，以及配置解析与真实限额的边界。',
-  difficulty: '进阶',
+  domain: '评测与训练',
+  mechanisms: ['预算分配', '参数校验'],
+  scenarios: ['评测结果失真', '上下文超长'],
+  difficulty: '入门',
   readMinutes: 6,
   oneLiner:
     '同一套 Harbor 基准要横向对比 Codex、Claude Code、Pi、Copilot 驱动不同模型。若各 CLI 认不出新模型就各自回退到 128K–258K 提前压缩，或照搬某些目录里“最大输出 = 最大窗口”的数值把输入空间挤没，跑出来的评测分数根本不在同一个口径上。',

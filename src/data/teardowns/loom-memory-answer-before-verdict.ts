@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: '写记忆已经返回，什么能读，什么只能等？',
   subtitle: '分清当前行、检索结果和真正可重放的回执',
-  difficulty: '进阶',
+  domain: '记忆系统',
+  mechanisms: ['记忆更新', '幂等与去重', '身份绑定'],
+  scenarios: ['记忆过期或串用', '限制操作权限'],
+  difficulty: '专家',
   readMinutes: 5,
   oneLiner: '调用者收到了 `memory.set` 的 pending 响应，下一步可能要按键回读、做向量检索，或者在服务切到 PostgreSQL 后用同一幂等键重试。这三次读核对的是不同对象。',
   keyFindings: [

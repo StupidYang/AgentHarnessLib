@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261231,
   title: "AgentRun 重启后又压缩历史，怎样保住还没拿到结果的工具调用？",
   subtitle: "Claude 的系统提示快照、未决工具恢复说明与 ACP 的整条消息",
-  difficulty: "进阶",
+  domain: '上下文工程',
+  mechanisms: ['摘要压缩', '断点恢复', '幂等与去重'],
+  scenarios: ['工具回执丢失', '运行中断后继续'],
+  difficulty: "专家",
   readMinutes: 5,
   oneLiner: "测试里的 `pay` 工具收到调用后进程退出，执行记录没留下结果。接手进程压缩了一次历史，又在 `book` 工具执行时中断。下一次模型请求需要同时看到两笔未决调用，还得避免把同一笔算两次。",
   keyFindings: [

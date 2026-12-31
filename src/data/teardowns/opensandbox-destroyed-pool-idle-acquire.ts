@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: '空闲沙箱已从池中取出，为什么还不能立即交给调用方？',
   subtitle: '在健康探测与续租之后再确认共享命名空间',
-  difficulty: '进阶',
+  domain: '沙箱与运行环境',
+  mechanisms: ['锁与租约', '版本校验', '资源回收'],
+  scenarios: ['环境启动或退出', '并发写入冲突'],
+  difficulty: '专家',
   readMinutes: 7,
   oneLiner: '请求从空闲列表领走一个沙箱，开始做健康探测。另一个 pool manager 在这时销毁池，批量清理看不见已经出队的实例。即使这个实例很健康，调用方也需要池仍然承认本次领取。',
   keyFindings: [

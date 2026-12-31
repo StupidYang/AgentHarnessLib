@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: '关闭一个 ACP 会话，在哪些情况下可以注销共享 MCP？',
   subtitle: '最后一位持有者、目录归一化和增删串行化',
-  difficulty: '进阶',
+  domain: 'MCP与外部协议',
+  mechanisms: ['锁与租约', '资源回收', '补偿清理'],
+  scenarios: ['并发写入冲突', '环境启动或退出'],
+  difficulty: '专家',
   readMinutes: 7,
   oneLiner: '会话 A 在 /workspace 注册 tools 与 docs，会话 B 在 /workspace/ 也注册 tools，另一个目录也有 docs。关 A 时要删当前目录的 docs，tools 应留到 B 也关闭。若注销请求还没返回时新的会话进来，添加和删除还得共用同一把锁。',
   keyFindings: [

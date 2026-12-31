@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261217,
   title: 'Cognee 图谱还没建好，为什么不能把整个召回都报空或抛 404？',
   subtitle: '拆解 topoteretes/cognee v1.6.14：多源召回里空图谱降级、系统提示延迟挂载与真实报错的分界线。',
+  domain: '检索与RAG',
+  mechanisms: ['状态机', '结果校验', '上下文注入'],
+  scenarios: ['检索结果不准', '工具不可用'],
   difficulty: '进阶',
   readMinutes: 7,
   oneLiner:

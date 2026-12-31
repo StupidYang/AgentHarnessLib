@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261222,
   title: 'OpenAI Agents SDK 流式输入写入没有确定回执，还能直接恢复吗？',
   subtitle: '区分流式初始写入未确认与服务端已接纳的工具批次缺少输出',
+  domain: '会话与持久化',
+  mechanisms: ['检查点', '断点恢复', '结果校验'],
+  scenarios: ['运行中断后继续', '工具回执丢失'],
   difficulty: '专家',
   readMinutes: 6,
   oneLiner:

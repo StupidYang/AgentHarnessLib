@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: '语音会话委派压缩后，AgentScope 怎样找回原来的对话？',
   subtitle: '同一个回复在模型窗口只有尾部，在 WebRTC 历史里仍然完整。',
-  difficulty: '进阶',
+  domain: '会话与持久化',
+  mechanisms: ['历史裁剪', '检查点', '任务交接'],
+  scenarios: ['历史重复或丢失', '子任务协作异常'],
+  difficulty: '专家',
   readMinutes: 4,
   oneLiner: '语音 Agent 把一项工作交给文本 Agent。子任务压缩掉大块工具输出时，父 Agent 仍在接收用户的语音转写。持久化必须同时保住新增转写和已经离开推理窗口的历史，才不会让重连看到一段缺头的对话。',
   keyFindings: [

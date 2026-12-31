@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261231,
   title: "重启后补对话时，哪些工具回执和输入应该重新送？",
   subtitle: "Durable Harness 的 Codex rollout、Claude transcript 与 Pi 的输入领取边界。",
-  difficulty: "进阶",
+  domain: '会话与持久化',
+  mechanisms: ['断点恢复', '事件重放', '幂等与去重'],
+  scenarios: ['运行中断后继续', '工具回执丢失'],
+  difficulty: "专家",
   readMinutes: 9,
   oneLiner: "命令已经向工作目录追加一行，进程却在提交结果前退出。重开需要重建模型对话，先给缺回执的调用补一条能确定的结果，再决定有哪些用户消息可能未达。运行适配器之间的历史格式不同，恢复条件也不同。",
   keyFindings: [

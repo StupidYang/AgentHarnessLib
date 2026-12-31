@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261217,
   title: 'OpenClaw 为 Voyage 索引设了非默认向量维度，查询、批处理和缓存键是不是也跟着变？',
   subtitle: '拆解 `extensions/voyage/memory-embedding-adapter.ts` 如何把 `dimensions` 同步透传到实时查询、文档建索、异步批处理与缓存键。',
+  domain: '检索与RAG',
+  mechanisms: ['索引构建', '缓存复用', '协议适配'],
+  scenarios: ['检索结果不准'],
   difficulty: '进阶',
   readMinutes: 6,
   oneLiner:

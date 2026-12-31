@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: "创建 run 尚未回包时按 Ctrl-C，谁来取消稍后出现的运行？",
   subtitle: "AgentRun CLI 先接管启动期信号，收到自己的新 run ID 才请求撤销",
-  difficulty: "进阶",
+  domain: '任务调度',
+  mechanisms: ['取消传播', '身份绑定', '补偿清理'],
+  scenarios: ['用户中途打断', '环境启动或退出'],
+  difficulty: "专家",
   readMinutes: 5,
   oneLiner: "终端开始创建一个 run，服务端已经受理，回复却在路上。若 Ctrl-C 立刻关掉 CLI，本地退出了，远端运行可能继续。AgentRun 将取消责任放进创建阶段，在有限时间内等到可用的结果。",
   keyFindings: [

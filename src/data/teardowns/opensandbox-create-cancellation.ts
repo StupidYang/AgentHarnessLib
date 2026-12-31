@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261215,
   title: 'OpenSandbox 用户取消创建环境时，远端可能刚创建成功，先等还是先清理？',
   subtitle: '拆解 `KubernetesSandboxService` 的 `_finish_kubernetes_write`：取消先屏蔽并等在途写结清，再走受保护回滚。',
-  difficulty: '进阶',
+  domain: '沙箱与运行环境',
+  mechanisms: ['取消传播', '事务与回滚', '资源回收'],
+  scenarios: ['用户中途打断', '环境启动或退出'],
+  difficulty: '专家',
   readMinutes: 7,
   oneLiner:
     '客户端在沙箱创建中途断连或取消，Python 协程收到 `CancelledError`，但提交到线程池的 Kubernetes 写请求仍在路上。如果不等写入落地就立刻 `delete_workload`，删除可能扑空（404）随后留下孤儿 Pod/PVC。OpenSandbox 用 `CancelScope(shield=True)` 先把在途写入等完，再执行受保护的回滚删除。',

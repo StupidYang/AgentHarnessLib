@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: "部署停机截断工具后，下一代 Runner 可以告诉模型什么？",
   subtitle: "区分工具结果、后台命令告警、被停回答和已审批调用的用户回执",
-  difficulty: "进阶",
+  domain: '工具调用',
+  mechanisms: ['取消传播', '结果校验', '断点恢复'],
+  scenarios: ['工具回执丢失', '环境启动或退出'],
+  difficulty: "专家",
   readMinutes: 9,
   oneLiner: "服务部署叫停正在运行的 Pi 工具，进程尚能写日志。这是最容易把中断异常写成工具最终结果的时刻。AgentRun 要根据实际完成状态和工具种类，决定此时写出哪一份回执。",
   keyFindings: [

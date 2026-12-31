@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261218,
   title: 'Inspect AI OpenRouter 返回 HTTP 200，就一定不是可重试失败吗？',
   subtitle: '同一个成功响应头下，分别注入 429、服务端错误与 400',
-  difficulty: '进阶',
+  domain: '模型路由',
+  mechanisms: ['协议适配', '重试与退避'],
+  scenarios: ['模型请求失败'],
+  difficulty: '入门',
   readMinutes: 2,
   oneLiner: '聚合网关的选择项里也会带错误。重试前要读内层原因，否则可能把错误文本送去评分，或反复重发无效请求。',
   keyFindings: [

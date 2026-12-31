@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: "Pydantic AI 怎样给子代理扣除仍在执行的父任务预算",
   subtitle: "账面用量、在途预留和远端剩余额度",
-  difficulty: "进阶",
+  domain: '成本与预算',
+  mechanisms: ['预算分配', '并发控制', '用量统计'],
+  scenarios: ['控制调用成本', '子任务协作异常'],
+  difficulty: "专家",
   readMinutes: 6,
   oneLiner: "工具调用还没写回父用量，父调用仍得占一个名额。",
   keyFindings: [

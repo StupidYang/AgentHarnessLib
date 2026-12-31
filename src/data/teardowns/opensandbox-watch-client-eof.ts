@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261217,
   title: 'OpenSandbox Go SDK 的 WatchFiles 返回 nil，能证明监听完整结束吗？',
   subtitle: '拆解 Go 客户端流式文件监听的 EOF 语义：为什么已合并代码没有中断哨兵，以及调用方该如何对照四类结束条件。',
+  domain: 'MCP与外部协议',
+  mechanisms: ['协议适配', '终止条件', '结果校验'],
+  scenarios: ['流式输出不完整'],
   difficulty: '进阶',
   readMinutes: 7,
   oneLiner:

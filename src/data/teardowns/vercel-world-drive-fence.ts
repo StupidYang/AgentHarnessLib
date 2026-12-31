@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261231,
   title: "两个 Durable Harness 驱动都看到了旧进度，哪个还能写？",
   subtitle: "按决策所见的 World 计数授予写入权，再由 epoch 过滤迟到日志。",
-  difficulty: "进阶",
+  domain: '会话与持久化',
+  mechanisms: ['版本校验', '事件重放', '并发控制'],
+  scenarios: ['并发写入冲突', '运行中断后继续'],
+  difficulty: "专家",
   readMinutes: 7,
   oneLiner: "两个执行者从同一个事件位置接管会话。它们都能开工，但只有第一个被 World 接受的内部写入才拿到本次驱动令牌。后续即使有人写进日志，读者还要判断事件属于哪一代。",
   keyFindings: [

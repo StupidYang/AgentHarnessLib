@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261215,
   title: 'DeepAgents MCP 服务恢复却少了一个历史工具，旧会话还能接着聊吗？',
   subtitle: '拆解 `mcp_tool_changes.py`：用占位声明保住历史引用合法性，再按模型能力决定是否插入对话中 `tool_removal` / `tool_addition`。',
+  domain: 'MCP与外部协议',
+  mechanisms: ['工具发现', '协议适配', '上下文注入'],
+  scenarios: ['工具不可用'],
   difficulty: '进阶',
   readMinutes: 7,
   oneLiner:
