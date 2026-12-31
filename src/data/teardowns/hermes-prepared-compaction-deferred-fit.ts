@@ -12,12 +12,13 @@ const article: SourceTeardown = {
   title: "后台摘要还没生成，当前模型请求要等吗？",
   subtitle: "给前台请求做最后一次实参核算，先尝试可恢复的历史减重",
   difficulty: "进阶",
-  readMinutes: 6,
+  readMinutes: 9,
   oneLiner: "会话已经越过开始准备摘要的阈值，但还放得下这一轮请求。Hermes 可以先发给模型，并保留发出前的检查。另一个场景里，若历史只是某几条工具正文过大，可以先归档并用引用减重。",
   keyFindings: [
     "延后压缩的前提是同一会话的相同摘要候选正在运行，且整次请求仍能放下。",
     "同一次重试应保持最终组包检查，即使后台摘要已经结束。",
-    "投影只在保守核算后的请求确实恢复到阈值以内时提交。"
+    "投影只在保守核算后的请求确实恢复到阈值以内时提交。",
+    "碰到同一会话的另一压缩提交者时，恢复当前回合仍要保留它可用的最后一次调用。"
   ],
   sourceFiles: [
     {
@@ -203,6 +204,83 @@ const article: SourceTeardown = {
         182
       ],
       role: "分开比较回合开始尚未盖章的上下文与供应商差额"
+    },
+    {
+      id: "wait-budget",
+      commitSha: "024220577a0e142d1a331ab034206bd0079b5736",
+      path: "agent/compaction/turn/deferral.py",
+      symbol: "_take_back_iteration",
+      lines: [
+        35,
+        87
+      ],
+      role: "等待会撤回占用并响应 Stop"
+    },
+    {
+      id: "wait-tail-test",
+      commitSha: "024220577a0e142d1a331ab034206bd0079b5736",
+      path: "tests/agent/test_deferred_request_fit.py",
+      symbol: "test_a_wait_on_the_last_allowed_call_still_gets_the_answer",
+      lines: [
+        189,
+        230
+      ],
+      role: "最后一次额度或宽限仍收到答复"
+    },
+    {
+      id: "wait-stop-test",
+      commitSha: "024220577a0e142d1a331ab034206bd0079b5736",
+      path: "tests/agent/test_deferred_request_fit.py",
+      symbol: "test_stop_ends_the_wait_for_the_holder",
+      lines: [
+        168,
+        184
+      ],
+      role: "等待中 Stop 结束"
+    },
+    {
+      id: "hygiene-wait",
+      commitSha: "335f85613b4c3a6d087979e9e0e78ff45e4436fa",
+      path: "agent/compaction/turn/deferral.py",
+      symbol: "resume_after_compaction",
+      lines: [
+        35,
+        81
+      ],
+      role: "等待结束恢复当前预检"
+    },
+    {
+      id: "hygiene-same-turn",
+      commitSha: "335f85613b4c3a6d087979e9e0e78ff45e4436fa",
+      path: "tests/gateway/test_turn_overtaken_by_hygiene_commit.py",
+      symbol: "test_a_turn_released_by_hygiene_goes_on_with_the_chat_it_shortened",
+      lines: [
+        88,
+        168
+      ],
+      role: "当前对话继续及压缩无解的反例"
+    },
+    {
+      id: "persistent-project",
+      commitSha: "ea870dc8aabe6b33ad7a6839ef0a222a51ed4ba2",
+      path: "agent/codex_persistent_turn.py",
+      symbol: "project_codex_persistent_turn",
+      lines: [
+        538,
+        586
+      ],
+      role: "潜在重送请求与只读投影"
+    },
+    {
+      id: "persistent-project-test",
+      commitSha: "ea870dc8aabe6b33ad7a6839ef0a222a51ed4ba2",
+      path: "tests/agent/test_codex_persistent_turn.py",
+      symbol: "test_projection_is_what_the_next_request_sends_and_changes_nothing",
+      lines: [
+        142,
+        170
+      ],
+      role: "对比状态、存储和实际请求"
     }
   ],
   sections: [
@@ -265,11 +343,63 @@ const article: SourceTeardown = {
         "streak",
         "fallback"
       ]
+    },
+    {
+      heading: "等待另一写入者时，下一次模型调用留给当前回合",
+      body: [
+        "`02422057` 遇到可续接的压缩延期时轮询另一个提交者，并发心跳。等持有者结束，或 Stop 到来由下一迭代收尾时，恢复这次未得到回答的迭代占用，包括最后一次宽限。到达等待上限或读取压缩锁失败时，沿用延迟结果。",
+        "测试只留一次额度，在发出前、预检或收到超窗错误后触发竞争，解除后仍能收到最终回答。断言的 `api_calls == 1` 是恢复后的计数。预检和溢出夹具仍可能先调用假提供方并收到拒绝。Stop 的独立用例则断言没有发出模型请求。"
+      ],
+      evidence: [
+        "wait-budget",
+        "wait-tail-test",
+        "wait-stop-test"
+      ]
+    },
+    {
+      heading: "继续使用压缩后提交的同一会话",
+      body: [
+        "`335f8561` 的 Gateway 夹具让整理进程在在线回合超窗时提交摘要。最终请求带摘要，工具调用和回包仍成对，用户消息及整轮工具历史仅保存一次。永远无解的输入继续触发会话重置。"
+      ],
+      evidence: [
+        "hygiene-wait",
+        "hygiene-same-turn"
+      ]
+    },
+    {
+      heading: "完整重送也要进入请求预算",
+      body: [
+        "`ea870dc8` 的 persistent-turn 投影列出潜在请求，覆盖历史账本重校验失败和缓存过期可能重送的完整指令。尚未拿到目录时，新增部分未知。测试对比投影前后内存与存储状态，也对比已知目录下的实际组包。"
+      ],
+      evidence: [
+        "persistent-project",
+        "persistent-project-test"
+      ]
+    }
+  ],
+  evolutionLog: [
+    {
+      date: "2026.12",
+      ref: "02422057",
+      url: "https://github.com/NousResearch/hermes-agent/commit/024220577a0e142d1a331ab034206bd0079b5736",
+      change: "压缩等待撤回本轮没有响应的调用占用。"
+    },
+    {
+      date: "2026.12",
+      ref: "335f8561",
+      url: "https://github.com/NousResearch/hermes-agent/commit/335f85613b4c3a6d087979e9e0e78ff45e4436fa",
+      change: "在线回合沿后台整理提交后的同一会话继续。"
+    },
+    {
+      date: "2026.12",
+      ref: "ea870dc8",
+      url: "https://github.com/NousResearch/hermes-agent/commit/ea870dc8aabe6b33ad7a6839ef0a222a51ed4ba2",
+      change: "从持久运行账本投影可能重送的整份请求。"
     }
   ],
   verification: {
-    input: "运行中的准备摘要、能放下和重试后放不下的模型窗口、可归档正文、供应商估算差及两次 ceiling cancel。",
-    assertion: "超窗的第二次组包不调用 provider；投影能放下时零摘要且可找回正文；两次 ceiling 情形仅后一次提交确定性回退。",
+    input: "运行中的准备摘要、能放下和重试后放不下的模型窗口、可归档正文、供应商估算差及两次 ceiling cancel。 追加最后一次模型调用、在线回合被整理提交抢先和持久运行的候选重送请求。",
+    assertion: "超窗的第二次组包不调用 provider；投影能放下时零摘要且可找回正文；两次 ceiling 情形仅后一次提交确定性回退。 保有可用额度和工具配对，投影不改内存或持久账本。",
     result: "仅静态核对固定版本源码与上游测试断言，未本地执行上游测试。",
     limit: "对照跨提交而非单一调用顺序。未运行上游测试，也未调用真实 provider 或验证摘要语义质量。可重放 checkpoint 以替身模拟，回合开始与工具后夹具来自不同提交。"
   },
@@ -281,7 +411,8 @@ const article: SourceTeardown = {
   engineeringChecklist: [
     "在第二次请求中放大输出预算，直接核对 provider 的进入次数。",
     "压缩前缀后用上一实测量和请求临时字段复算预算，避免丢掉正文之外的压力。",
-    "让归档写失败，逐条比较摘要入口接收的工具原文和本地残留文件。"
+    "让归档写失败，逐条比较摘要入口接收的工具原文和本地残留文件。",
+    "在只剩一次正常额度或宽限时触发等待，核对恢复后模型是否收到请求。"
   ]
 };
 
