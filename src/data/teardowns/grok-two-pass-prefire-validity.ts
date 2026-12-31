@@ -1,0 +1,150 @@
+import type { SourceTeardown } from '../../types';
+
+const teardown: SourceTeardown = {
+  id: 'grok-two-pass-prefire-validity',
+  repo: 'xai-org/grok-build',
+  repoUrl: 'https://github.com/xai-org/grok-build',
+  language: 'Rust',
+  subsystem: 'compaction',
+  commitSha: '2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8',
+  analyzedDate: '2026.12',
+  sortOrder: 20261231,
+  title: '预跑压缩摘要何时还能用，压完怎样继续当前任务',
+  subtitle: 'Grok Build 的前缀校验、输入预算与活动目标补种',
+  difficulty: '进阶',
+  readMinutes: 4,
+  oneLiner: '预计算摘要可节省压缩等待时间，重写会话或要继续长任务时，Harness 还需要验证历史版本和活动目标。',
+  keyFindings: ['后台首段摘要只有在模型和当前前缀仍匹配时才进入第二次采样。', '工具定义与摘要指令各要从窗口扣除，输入装不下时先整形。', '活动 goal 为摘要输入和恢复阶段各提供继续执行的依据。'],
+  sourceFiles: [
+    {
+      id: 'pass2',
+      path: 'crates/codegen/xai-grok-shell/src/session/compaction.rs',
+      symbol: 'try_two_pass_pass2_apply',
+      lines: [313, 373],
+      role: '等待预跑并验证缓存',
+    },
+    {
+      id: 'finger',
+      path: 'crates/codegen/xai-grok-shell/src/session/compaction.rs',
+      symbol: 'fingerprint_prefix',
+      lines: [69, 89],
+      role: '比较前缀角色和正文',
+    },
+    {
+      id: 'changed',
+      path: 'crates/codegen/xai-grok-shell/src/session/compaction_two_pass_prefire_helper_tests.rs',
+      symbol: 'fingerprint_changes_when_prefix_content_changes',
+      lines: [5, 39],
+      role: '修改及长度测试',
+    },
+    {
+      id: 'budget',
+      path: 'crates/codegen/xai-grok-shell/src/session/compaction.rs',
+      symbol: 'start_verbatim_compact_turns',
+      lines: [409, 456],
+      role: '根据预算选择提交级别',
+    },
+    {
+      id: 'fit',
+      path: 'crates/codegen/xai-grok-shell/src/session/compaction_verbatim_input_tests.rs',
+      symbol: 'start_verbatim_fits_when_estimate_exceeds_budget',
+      lines: [9, 43],
+      role: '可容纳和必须裁剪两种输入',
+    },
+    {
+      id: 'goal',
+      path: 'crates/codegen/xai-grok-shell/src/session/acp_session_impl/goal.rs',
+      symbol: 'reseed_active_goal_after_compaction',
+      lines: [1062, 1162],
+      role: '指定活动目标和恢复指令',
+    },
+    {
+      id: 'goaltest',
+      path: 'crates/codegen/xai-grok-shell/src/session/acp_session_tests/goal/goal_compaction_reseed_tests.rs',
+      symbol: 'last_user_query_seeds_from_active_goal_not_stale_pre_goal_prompt',
+      lines: [15, 94],
+      role: '旧的人类任务与活动目标对照',
+    },
+    {
+      id: 'prefire-await',
+      path: 'crates/codegen/xai-grok-shell/src/session/compaction_config.rs',
+      symbol: 'take_handle_awaits_in_flight_pass1_then_cache_is_available',
+      lines: [230, 264],
+      role: '实际 await 后读取 NOTE1，handle 只消费一次',
+      commitSha: 'a4221165824e5b1f5c4c10b7459f65e78dd6448d',
+    },
+    {
+      id: 'cancel-scope',
+      path: 'crates/codegen/xai-grok-shell/src/session/compaction_config.rs',
+      symbol: 'CompactCancelGate',
+      lines: [57, 115],
+      role: '并发压缩共享取消状态',
+      commitSha: 'a4221165824e5b1f5c4c10b7459f65e78dd6448d',
+    },
+    {
+      id: 'cancel-tests',
+      path: 'crates/codegen/xai-grok-shell/src/session/compaction_config.rs',
+      symbol: 'request_cancel_is_noop_when_idle',
+      lines: [273, 324],
+      role: '空闲、重叠、晚加入和下一次独立进入',
+      commitSha: 'a4221165824e5b1f5c4c10b7459f65e78dd6448d',
+    },
+    {
+      id: 'compact-cancelled',
+      path: 'crates/codegen/xai-grok-shell/src/session/compaction.rs',
+      symbol: 'emit_compact_cancelled',
+      lines: [1193, 1210],
+      role: '正常压缩区分主动停止和采样拒绝',
+    },
+    {
+      id: 'goal-paused',
+      path: 'crates/codegen/xai-grok-shell/src/session/acp_session_tests/goal/goal_compaction_reseed_tests.rs',
+      symbol: 'compact_reseed_skips_turn_end_drain_and_round_count',
+      lines: [225, 336],
+      role: '暂停时不恢复执行，并验证活跃目标的回合计数',
+    },
+  ],
+  sections: [
+    {
+      heading: '拿到后台摘要后，再决定是否使用',
+      body: [
+        'Grok Build 后台先把某个前缀生成 `NOTE1`。真正需要压缩时先取出预跑结果，按照它的长度切分实时历史，比较模型和按角色、内容计算的前缀指纹。用户编辑了前面的一条消息时，这个缓存失去可用性，走普通压缩入口。新追加的尾部可以在第二次采样时进入。',
+        '缓存来自尚未完成的前置采样时，代码会先等待并记录时延。指纹用例检查同一历史、编辑和截短；另一版本的状态用例让后台任务晚一步写入 NOTE1，等待后才能取到它，且该 handle 不能再取第二次。生产路径在实时前缀和模型都通过时才调用第二次采样，夹具没有端到端统计这次采样的调用次数。',
+      ],
+      evidence: ['pass2', 'finger', 'changed', 'prefire-await'],
+    },
+    {
+      heading: '把摘要请求自己占用的空间算进去',
+      body: [
+        '同一压缩实现先应用图片预算和工具结果裁剪，再从窗口扣摘要预留和工具定义 token 得到 fitted 上限。短对话走 `Verbatim`；20 万字符的长输入在 5 万窗口下进入 `VerbatimFitted`，裁剪后估值落在上限内。普通压缩仍遇超窗时可再走 `Lossy`，主动停止则走对应的取消通知。',
+      ],
+      evidence: ['budget', 'fit', 'compact-cancelled'],
+    },
+    {
+      heading: '一次停止同时终止重叠的两段采样',
+      body: [
+        '后续实现用持有者计数管理 compact 和 prefire 的取消 token。两个采样重叠时，停止令二者看到同一取消状态；先结束其中一项后，剩余一项继续保有该状态。空闲时按停止不会弄脏下一次进入，旧 scope 全部退出后另一次压缩拿到新 token。',
+        '固定测试覆盖空闲按停止、重叠后先退内层、以及已取消时另一路刚加入。更早的采样错误处理也把主动取消和服务端超窗分支分开，前者直接结束，后者还能按预算级别降级。',
+      ],
+      evidence: ['cancel-scope', 'cancel-tests', 'compact-cancelled'],
+    },
+    {
+      heading: '恢复继续干活的目标靠运行时状态',
+      body: [
+        '历史最后一条人工任务是审查代码，`GoalTracker` 的活动目标已变成设备验证。压缩时它给摘要器重设 `last_user_query`，重建会话时另注入继续执行指令。测试把已执行轮数设为 4，注入后仍为 4，待处理的分类结果也还在队列中。',
+        '把设备验证暂停后，最后的人类任务仍是压缩锚点。提醒可以展示设备验证仍暂停，但不会生成继续指令或插入新的活动目标消息。',
+      ],
+      evidence: ['goal', 'goaltest', 'goal-paused'],
+    },
+  ],
+  verification: {
+    input: '修改或截短预跑前缀；阻塞第一轮采样或让它与压缩重叠；构造超预算长文本，并分别在目标活动和暂停时压缩。',
+    assertion: '修改前缀使指纹不匹配；后台结果被等待并只取一次；预算不足走 `VerbatimFitted`；停止令重叠 scope 共享取消状态；活动目标恢复时不增加轮次，暂停时不继续执行。',
+    result: '仅静态核对固定提交的源码与测试断言，未本地执行。对照指纹测试、预算裁剪边界与旧人工请求对比活动 goal 的结果。',
+    limit: '指纹、状态、预算和目标计数来自独立单测。未实测第二阶段远端采样次数、延迟和摘要质量。',
+  },
+  invariants: ['缓存匹配由应用时的实时历史与模型判定。', '摘要的文本内容不能替代仍活跃的任务状态。'],
+  engineeringChecklist: ['在后台摘要与正式使用之间分别编辑前缀、仅追加尾部和换模型。', '为窗口估算同时扣除工具描述与摘要指令。', '让活跃目标切到暂停后重跑压缩，检查最终恢复字段和提醒状态。'],
+};
+
+export default teardown;
