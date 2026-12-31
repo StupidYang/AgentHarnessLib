@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261217,
   title: 'OpenHands 会话 Socket 重放期间发生错误，客户端先看到 sync 还是先看到错误？',
   subtitle: '拆解 `_ConnectionWriter.hold_replies()` 如何让早期入站帧即时校验，却把拒绝回复押后到初始同步与重放之后。',
+  domain: '会话与持久化',
+  mechanisms: ['事件重放', '队列调度', '断线重连'],
+  scenarios: ['消息投递失败', '历史重复或丢失'],
   difficulty: '进阶',
   readMinutes: 7,
   oneLiner:

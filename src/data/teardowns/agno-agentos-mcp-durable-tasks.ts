@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261217,
   title: 'Agno AgentOS 的 MCP 任务由第一个 worker 启动，第二个 worker 能接着读状态和取消吗？',
   subtitle: '拆解自描述 `TaskHandle` 与共享运行存储：跨 worker 跟随状态、认领排队任务和“任意崩溃恰好一次”的边界。',
-  difficulty: '进阶',
+  domain: 'MCP与外部协议',
+  mechanisms: ['队列调度', '身份绑定', '并发控制'],
+  scenarios: ['运行中断后继续', '判断任务是否完成'],
+  difficulty: '专家',
   readMinutes: 8,
   oneLiner:
     '负载均衡把创建 MCP 任务的请求打到了 `worker_a`，几秒后客户端的轮询和取消请求落到了 `worker_b`。如果任务状态只存在 `worker_a` 的进程内存里，`worker_b` 就会报任务不存在。',

@@ -11,7 +11,10 @@ export default {
   sortOrder: 20261229,
   title: 'DeerFlow 怎样让多个模型调用循环共享一次发送预算？',
   subtitle: '在同一限制器内同时扣减请求额度和滚动 Token 额度',
-  difficulty: '进阶',
+  domain: '成本与预算',
+  mechanisms: ['预算分配', '并发控制', '队列调度'],
+  scenarios: ['任务排队与阻塞', '控制调用成本'],
+  difficulty: '专家',
   readMinutes: 4,
   oneLiner: '八个调用者来自线程和各自的事件循环，一共只剩 10 Token，每个估算要 6。让它们共用一个 RequestAdmission 实例时，只有一个能立即发送，即使把每分钟请求上限调到 6000。',
   keyFindings: [

@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261231,
   title: "工具意图落了盘，恢复时该重新派发还是报告执行不明？",
   subtitle: "Durable Harness 按工具 replay 声明处理遗弃记录，部分进度保留在失败结果。",
-  difficulty: "进阶",
+  domain: '工具调用',
+  mechanisms: ['断点恢复', '幂等与去重', '调用配对'],
+  scenarios: ['工具回执丢失', '运行中断后继续'],
+  difficulty: "专家",
   readMinutes: 5,
   oneLiner: "日志里有写请求的工具意图和一条 started，进程在最终结果之前中断。恢复端无法判断外部服务是否已经写成。Durable Harness 给每个 effect 定义可重放策略，写入与探查可以在这个边界作不同决定。",
   keyFindings: [

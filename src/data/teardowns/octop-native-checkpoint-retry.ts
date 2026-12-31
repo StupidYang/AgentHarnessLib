@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: '工具已经写入，Octop 的模型重试能否只跑失败节点？',
   subtitle: '用最新检查点核对恢复位置，并扣除这一轮已经消耗的步骤',
-  difficulty: '进阶',
+  domain: '执行循环',
+  mechanisms: ['检查点', '断点恢复', '版本校验'],
+  scenarios: ['模型请求失败', '运行中断后继续'],
+  difficulty: '专家',
   readMinutes: 7,
   oneLiner: '工作流先把数据写入，再去请求模型。模型超时后用原用户输入重跑可能再调用写工具。Octop 允许继续最新失败模型节点，但只有检查点仍确切指向本轮同一个待处理模型任务时才可用。',
   keyFindings: [

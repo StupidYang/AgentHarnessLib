@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: "收到用户的纠正之后，什么证据允许把它交回队列？",
   subtitle: "分别检查输入接纳、模型请求和移交结果",
-  difficulty: "进阶",
+  domain: '执行循环',
+  mechanisms: ['队列调度', '取消传播', '幂等与去重'],
+  scenarios: ['用户中途打断', '消息投递失败'],
+  difficulty: "专家",
   readMinutes: 6,
   oneLiner: "用户说“也改一下文档”，界面已经显示消息被接收，运行却马上中断。Hermes 需要判断这条纠正是否仍应单独执行，以及恢复后的消息该带哪个原提交 ID。",
   keyFindings: [

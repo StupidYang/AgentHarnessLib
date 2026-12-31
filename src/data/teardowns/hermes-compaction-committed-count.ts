@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: "历史切换后，哪些运行时数据需要重建",
   subtitle: "压缩计数跟随提交，读取去重跟随所用历史，仪表等新用量",
-  difficulty: "进阶",
+  domain: '上下文工程',
+  mechanisms: ['摘要压缩', '并发控制', '幂等与去重'],
+  scenarios: ['并发写入冲突', '上下文超长'],
+  difficulty: "专家",
   readMinutes: 6,
   oneLiner: "连接重启或者抢占另一客户端的压缩结果时，三份状态可能仍落在旧历史上：压缩计数、已读文件索引、上次模型用量。它们各由不同事件更新。",
   keyFindings: [

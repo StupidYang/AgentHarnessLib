@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: 'AgentTeams 的回执能确认哪一种任务状态？',
   subtitle: '用四类迟到或缺失的回执，判断草稿、执行、投递和提醒各能走到哪。',
-  difficulty: '进阶',
+  domain: '多智能体协作',
+  mechanisms: ['检查点', '结果校验', '幂等与去重'],
+  scenarios: ['工具回执丢失', '消息投递失败'],
+  difficulty: '专家',
   readMinutes: 7,
   oneLiner: 'Worker 的草稿上传发生超时，随后释放任务的请求也丢了响应。两条结果都写着“未确认”，处理方式却不同。前者允许继续正式工作，后者需要读取同一执行的已保存状态再决定。晚到的协作投递和失败提示也要先证明自己仍属于相应任务。',
   keyFindings: [

@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261218,
   title: 'OpenClaw 未报告缓存读的回合，算命中率时应该按 0 还是从分母排除？',
   subtitle: '拿两条 cacheRead 都为零的记录对账',
-  difficulty: '进阶',
+  domain: '可观测性',
+  mechanisms: ['用量统计', '流式合并'],
+  scenarios: ['排查运行异常', '控制调用成本'],
+  difficulty: '入门',
   readMinutes: 2,
   oneLiner: '一次真正没有读取缓存，另一次压根没测量。把两者都放进命中率分母，遥测缺失就会被误判成缓存退化。',
   keyFindings: [

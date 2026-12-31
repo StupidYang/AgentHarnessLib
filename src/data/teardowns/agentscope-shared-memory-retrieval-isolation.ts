@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: 'AgentScope 共享记忆中间件时，检索结果和写回材料各归谁？',
   subtitle: 'Agentic Memory 用实例隔离查询，ReMe 用会话识别写回并保留本轮消息。',
-  difficulty: '进阶',
+  domain: '记忆系统',
+  mechanisms: ['数据隔离', '上下文注入', '记忆更新'],
+  scenarios: ['记忆过期或串用', '上下文超长'],
+  difficulty: '专家',
   readMinutes: 4,
   oneLiner: '同一个记忆中间件同时收到两位 Agent 的查询。B 的提示先返回，A 还在等自己的结果。另一条链路里，用户早先输入的时区偏好已经被上下文压缩。一个正确的记忆链路要同时处理检索结果的消费归属和写回材料的来源。',
   keyFindings: [

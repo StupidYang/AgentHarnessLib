@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: "两个工具同时等批准，一个“允许”应该交给谁？",
   subtitle: "跨 profile 授权范围、调用身份、命令启动期限的三个交接点",
-  difficulty: "进阶",
+  domain: '权限与审批',
+  mechanisms: ['权限继承', '人工审批', '身份绑定'],
+  scenarios: ['审批后继续执行', '限制操作权限'],
+  difficulty: "专家",
   readMinutes: 6,
   oneLiner: "两个插件工具同时提问，第一个被允许，第二个被拒绝。Hermes 跟踪发起提问的原工具调用，并在写命令或借用旧授权之前，分别检查工具集合、批准规则和调用生命期。",
   keyFindings: [

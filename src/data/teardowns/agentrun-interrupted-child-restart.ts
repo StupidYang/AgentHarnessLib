@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: "父代理先写了中断，子代理的旧工具还能在恢复时执行吗？",
   subtitle: "AgentRun Codex adapter 按线程与轮次恢复，归属旧任务的脚本不会被补跑",
-  difficulty: "进阶",
+  domain: '多智能体协作',
+  mechanisms: ['取消传播', '断点恢复', '调用配对'],
+  scenarios: ['子任务协作异常', '运行中断后继续'],
+  difficulty: "专家",
   readMinutes: 7,
   oneLiner: "主代理发出 `interrupt_agent`，子代理已打开 `old-x` 和 `old-y`，但还没来得及记录 `turn_aborted`。恢复只读子代理日志会把旧调用视为还未执行的新工作。AgentRun 把父子两边的证据一起检查。",
   keyFindings: [

@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261216,
   title: 'Cognee 一次提炼有两条经验，第二条写入失败还能推进水位吗？',
   subtitle: '拆解 `agent_context_extraction.py` 的窗口水位协议：先写完整个窗口的经验再推水位，失败不推进且下次重试补齐。',
+  domain: '记忆系统',
+  mechanisms: ['记忆更新', '检查点', '幂等与去重'],
+  scenarios: ['运行中断后继续', '历史重复或丢失'],
   difficulty: '进阶',
   readMinutes: 6,
   oneLiner:

@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: "工具已出结果，end hook 却报错，恢复还会再调一次吗？",
   subtitle: "按已接纳响应、待发工具结果和待发用户输入恢复",
-  difficulty: "进阶",
+  domain: '会话与持久化',
+  mechanisms: ['事件重放', '调用配对', '幂等与去重'],
+  scenarios: ['运行中断后继续', '工具回执丢失'],
+  difficulty: "专家",
   readMinutes: 7,
   oneLiner: "订票工具写出 `ticket` 后，结束回调抛错。此前被模型过滤器推迟的地址和工具执行时追加的「Email the ticket」都仍待发。恢复后的第一次模型请求要把票据和两条输入送到已接纳响应的后面。",
   keyFindings: [

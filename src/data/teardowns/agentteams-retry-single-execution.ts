@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261231,
   title: 'AgentTeams 怎样只换掉一个卡住的执行节点？',
   subtitle: '替换计划节点以后，旧 Worker 的提交和回调还会回来。',
-  difficulty: '进阶',
+  domain: '任务调度',
+  mechanisms: ['版本校验', '并发控制', '幂等与去重'],
+  scenarios: ['并发写入冲突', '子任务协作异常'],
+  difficulty: '专家',
   readMinutes: 4,
   oneLiner: '开发和测试设计已经批准，测试节点卡住，复审还依赖它。重试测试应该使用同样的要求和负责人，让复审等替代节点的新结果。同时，旧 Worker 发来的提交必须失效。',
   keyFindings: [

@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261216,
   title: 'Google ADK 评测只给分时，如何区分评分器依据和运行元数据？',
   subtitle: '拆解 `LlmAsJudge` 与 `LocalEvalService`：把 `rationale` 与 `metadata` 分字段透传，让失败原因可追溯又不混口径。',
+  domain: '评测与训练',
+  mechanisms: ['评分规则', '轨迹记录'],
+  scenarios: ['评测结果失真'],
   difficulty: '入门',
   readMinutes: 6,
   oneLiner:

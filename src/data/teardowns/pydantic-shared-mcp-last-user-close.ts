@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: "Pydantic AI 怎样让最后一个调用者关闭共享 MCP 连接",
   subtitle: "让持有任务进入和退出 FastMCP 客户端",
-  difficulty: "进阶",
+  domain: 'MCP与外部协议',
+  mechanisms: ['资源回收', '并发控制', '身份绑定'],
+  scenarios: ['环境启动或退出', '工具不可用'],
+  difficulty: "专家",
   readMinutes: 6,
   oneLiner: "两个长寿命任务共用会话。先进入的一方结束后，另一个运行还需连接。",
   keyFindings: [

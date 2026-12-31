@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261221,
   title: 'DeerFlow 隔离坏摘要文件失败，为什么不能继续重建？',
   subtitle: '拆解 `deermem/core/markdown_storage.py`：把“内容损坏（先隔离再重建）”与“读/隔离 I/O 失败（原地抛错保原文件）”彻底分开。',
-  difficulty: '进阶',
+  domain: '记忆系统',
+  mechanisms: ['资源回收', '结果校验'],
+  scenarios: ['排查运行异常'],
+  difficulty: '入门',
   readMinutes: 3,
   oneLiner:
     '本地 Markdown 记忆摘要文件解析失败时，DeerMem 会先将其重命名隔离为 `memory.json.corrupt-<timestamp>` 再允许重建；但如果读文件本身遇到权限/I/O 错误，或者隔离重命名失败，必须直接抛 `MemoryStorageCorruption` 并保持原文件不动，绝不跳过隔离直接覆盖重建。',

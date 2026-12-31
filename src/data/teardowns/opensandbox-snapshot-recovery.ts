@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261217,
   title: 'OpenSandbox 快照恢复写数据库失败，为什么不能立刻把快照判失败？',
   subtitle: '存储错误保留待恢复状态，已失败的提交还要先收敛源 Pod 补偿',
-  difficulty: '进阶',
+  domain: '沙箱与运行环境',
+  mechanisms: ['断点恢复', '补偿清理', '版本校验'],
+  scenarios: ['运行中断后继续', '环境启动或退出'],
+  difficulty: '专家',
   readMinutes: 10,
   oneLiner:
     '服务重启后开始扫描未完成的 `CREATING` 快照。远端容器运行时其实已经提交好了可用镜像，但写回元数据库状态时撞上了锁超时。如果恢复循环把这次异常直接标成 `FAILED`，一张已经造好的快照就会被误判报废。',

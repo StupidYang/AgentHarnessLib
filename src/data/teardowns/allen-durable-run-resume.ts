@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261209,
   title: '工具调用后进程崩了，Allen 什么时候补跑，什么时候停下来对账？',
   subtitle: '对照同批 A、B 只收到 A 回执的两种情况，再看运行归属和预算如何限制续跑。',
+  domain: '会话与持久化',
+  mechanisms: ['锁与租约', '断点恢复', '调用配对'],
+  scenarios: ['工具回执丢失', '运行中断后继续'],
   difficulty: '专家',
   readMinutes: 10,
   oneLiner:

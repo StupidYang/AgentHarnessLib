@@ -11,7 +11,10 @@ export default {
   sortOrder: 20261231,
   title: "DeerFlow 的检查点写完了，凭什么相信它属于当前运行？",
   subtitle: "拒绝退役 worker 的迟到写入，恢复时验证可追溯父链",
-  difficulty: "进阶",
+  domain: '会话与持久化',
+  mechanisms: ['锁与租约', '检查点', '事务与回滚'],
+  scenarios: ['并发写入冲突', '运行中断后继续'],
+  difficulty: "专家",
   readMinutes: 5,
   oneLiner: "租约交接后，旧 worker 和新 worker 都握有同一个线程的检查点句柄。新 worker 写入完成后，仍需挡住旧 worker 的迟到写入。读取既有检查点时还要独立验证父链。",
   keyFindings: [

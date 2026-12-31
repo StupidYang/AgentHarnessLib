@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261215,
   title: 'Agno MCP 链接询问：用户点了继续，服务端为何还能再次要求打开链接？',
   subtitle: '拆解 `pause.py` 的 URL Elicitation 状态机：区分“未作答重问”“明确接受/拒绝”与“服务端开启新一轮要求”。',
+  domain: 'MCP与外部协议',
+  mechanisms: ['人工审批', '状态机', '任务交接'],
+  scenarios: ['审批后继续执行'],
   difficulty: '进阶',
   readMinutes: 7,
   oneLiner:

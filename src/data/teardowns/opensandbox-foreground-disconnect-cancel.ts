@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: '输出流断了以后，OpenSandbox 的命令、进程和会话各停在哪一步？',
   subtitle: '用三处实现区分取消触发、退出确认和隔离会话的存续',
-  difficulty: '进阶',
+  domain: '沙箱与运行环境',
+  mechanisms: ['取消传播', '资源回收', '状态机'],
+  scenarios: ['用户中途打断', '环境启动或退出'],
+  difficulty: '专家',
   readMinutes: 12,
   oneLiner: 'HTTP 前台命令断连、Kubernetes 任务 Stop 和隔离会话中的单次中断发生在三个不同入口。把它们放在一起比较，可以看清收到取消、收到进程退出确认和还能继续使用原会话各需要什么证据。',
   keyFindings: [

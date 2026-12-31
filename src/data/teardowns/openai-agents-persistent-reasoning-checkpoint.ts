@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: "Agents SDK 如何把持久推理暂停交给下一次运行",
   subtitle: "快照、续期和流式发布各自需要明确时点",
-  difficulty: "进阶",
+  domain: '会话与持久化',
+  mechanisms: ['检查点', '断点恢复', '身份绑定'],
+  scenarios: ['运行中断后继续', '审批后继续执行'],
+  difficulty: "专家",
   readMinutes: 6,
   oneLiner: "模型检查点返回后，下一次运行可以从暂停状态继续，前提是输入、模型与提交边界仍有效。",
   keyFindings: [

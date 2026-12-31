@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261217,
   title: 'OpenClaw 聊天已经写出一半，用户中止后怎么同时保留正文又区分取消和成功？',
   subtitle: '拆解 `chat-send-agent-dispatch.ts` 对正常完成、失败与带部分输出的中断三类终态的分流投影。',
+  domain: '执行循环',
+  mechanisms: ['终止条件', '状态机', '取消传播'],
+  scenarios: ['用户中途打断', '判断任务是否完成'],
   difficulty: '进阶',
   readMinutes: 7,
   oneLiner:

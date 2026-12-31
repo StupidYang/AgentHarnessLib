@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: "模型已经回答，但用户转向了。这次调用怎么记账？",
   subtitle: "把 API 消耗与采纳到上下文的响应分开记录",
-  difficulty: "进阶",
+  domain: '成本与预算',
+  mechanisms: ['用量统计', '幂等与去重', '取消传播'],
+  scenarios: ['用户中途打断', '控制调用成本'],
+  difficulty: "专家",
   readMinutes: 6,
   oneLiner: "模型刚准备提交 A，用户就改问 B。第一轮的输出可能没进入对话，服务端却已经返回用量。Hermes 将发生过的消耗记到账本，只用采纳的响应更新当前上下文读数。",
   keyFindings: [

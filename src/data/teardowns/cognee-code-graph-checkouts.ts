@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261214,
   title: 'Cognee 代码图进程池：为什么按项目开独立进程，刚写的函数还可能查不到？',
   subtitle: '拆解 topoteretes/cognee v1.6.13：从零理解代码图检索的隔离、复用与后台刷新取舍',
-  difficulty: '进阶',
+  domain: '检索与RAG',
+  mechanisms: ['索引构建', '并发控制', '缓存复用'],
+  scenarios: ['检索结果不准', '并发写入冲突'],
+  difficulty: '专家',
   readMinutes: 9,
   oneLiner:
     '在代码库里加了一个函数，提交刷新后立刻搜索，图里还找不到。先判断这是第一次建图，还是已有索引上的后台刷新。两条路径的等待条件不同。',

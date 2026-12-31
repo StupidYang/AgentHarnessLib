@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261216,
   title: 'Inspect AI 评测审计遇到一条读不出来的记录，其他评测还要不要继续核？',
   subtitle: '拆解 `_tamper_check.py` 的 `unreadable_record` 隔离：单条失读记为独立 finding，不中断同库其余评测核验。',
+  domain: '评测与训练',
+  mechanisms: ['结果校验', '版本校验', '轨迹记录'],
+  scenarios: ['评测结果失真', '排查运行异常'],
   difficulty: '进阶',
   readMinutes: 7,
   oneLiner:

@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261231,
   title: "AgentRun 如何交还失败轮次中未送达的用户消息",
   subtitle: "用 adapter 的记录区分已送达、可以开下一轮和最终拒绝",
-  difficulty: "进阶",
+  domain: '会话与持久化',
+  mechanisms: ['断点恢复', '身份绑定', '重试与退避'],
+  scenarios: ['消息投递失败', '用户中途打断'],
+  difficulty: "专家",
   readMinutes: 5,
   oneLiner: "用户在运行中补了一句指令，随后旧轮次被内容过滤终止。重发可能让同一条指令生效两次，放弃可能丢掉用户的话。AgentRun 查适配器对这条插话 `steer` 的记录再决定。",
   keyFindings: [

@@ -9,6 +9,9 @@ const teardown: SourceTeardown = {
   commitSha: 'b27802b5ec9b4e91b34212840c3dd94a074b8526',
   analyzedDate: '2026.12',
   sortOrder: 20261229,
+  domain: '记忆系统',
+  mechanisms: ['身份绑定', '数据隔离', '上下文注入'],
+  scenarios: ['记忆过期或串用'],
   difficulty: '进阶',
   readMinutes: 5,
   sourceFiles: [

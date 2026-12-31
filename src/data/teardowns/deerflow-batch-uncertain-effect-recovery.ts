@@ -11,7 +11,10 @@ export default {
   sortOrder: 20261229,
   title: '子任务发出后进程崩溃，恢复时凭什么再执行一次？',
   subtitle: '把租约失效、外部效果和当前审批分开记录',
-  difficulty: '进阶',
+  domain: '任务调度',
+  mechanisms: ['断点恢复', '锁与租约', '人工审批'],
+  scenarios: ['运行中断后继续', '工具回执丢失'],
+  difficulty: '专家',
   readMinutes: 5,
   oneLiner: '批任务中的写操作已经落在外部，worker 还没保存结果便退出。新进程能看到租约到期和派发意图，却不知道外部做到了哪一步。DeerFlow 的保守模式把它停在 `outcome_unknown`，审批重放也会保留类似的不确定性。',
   keyFindings: [

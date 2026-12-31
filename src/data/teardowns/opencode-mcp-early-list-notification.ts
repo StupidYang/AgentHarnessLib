@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: 'MCP 启动之间的两道空隙：连接要不要重开，目录变更会不会丢？',
   subtitle: '协议协商失败与目录消费者尚未就绪，需要不同的恢复状态',
-  difficulty: '进阶',
+  domain: 'MCP与外部协议',
+  mechanisms: ['断线重连', '工具发现', '版本校验'],
+  scenarios: ['环境启动或退出', '工具不可用'],
+  difficulty: '专家',
   readMinutes: 11,
   oneLiner: 'Agent 启动一个 MCP 服务后，先要协商协议，再列工具并注册变更处理器。此时有两类容易误以为“已经连上”的竞态：第一种是子进程把迟到的探测当成握手，后续 initialize 失败。第二种是工具目录已经在变，但消费者尚未注册。',
   keyFindings: [

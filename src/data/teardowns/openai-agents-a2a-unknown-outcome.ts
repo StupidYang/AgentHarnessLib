@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261216,
   title: 'OpenAI Agents A2A 远端任务提交结果不明，客户端该重发还是先对账？',
   subtitle: '拆解 `extensions/a2a/client.py`：`outcome_unknown` 错误契约、只读 `get_task` 对账与带上下文校验的 `cancel_task`。',
+  domain: 'MCP与外部协议',
+  mechanisms: ['协议适配', '结果校验', '敏感信息处理'],
+  scenarios: ['子任务协作异常', '工具回执丢失'],
   difficulty: '进阶',
   readMinutes: 7,
   oneLiner:

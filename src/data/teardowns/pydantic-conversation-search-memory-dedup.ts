@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: "Pydantic AI 何时可以少记一份对话事件",
   subtitle: "按实际检索覆盖生成记忆提示",
-  difficulty: "进阶",
+  domain: '记忆系统',
+  mechanisms: ['上下文注入', '索引构建'],
+  scenarios: ['记忆过期或串用', '检索结果不准'],
+  difficulty: "入门",
   readMinutes: 6,
   oneLiner: "如果代理不另存“上次交付决定”，将来就要从对话搜索找回。Pydantic AI 只有确认索引覆盖当前存储保留的快照、也能跨对话查询时，才会给模型这样的建议。",
   keyFindings: [

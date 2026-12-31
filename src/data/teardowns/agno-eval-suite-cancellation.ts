@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261231,
   title: 'Agno 评测中断时，哪些样本已经评分，哪些应该重跑？',
   subtitle: '区分一例失败、整套取消和聚合错误留下的检查点。',
-  difficulty: '进阶',
+  domain: '评测与训练',
+  mechanisms: ['取消传播', '检查点', '版本校验'],
+  scenarios: ['评测结果失真', '运行中断后继续'],
+  difficulty: '专家',
   readMinutes: 4,
   oneLiner: '一个工具抛 CancelledError，另一次整个 Agent 返回 cancelled。两种情形名字接近，但会决定下一条样本究竟继续执行，还是只出现在报告的跳过列表里。',
   keyFindings: [

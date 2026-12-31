@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261216,
   title: 'jcode 接管后台任务后，旧文件句柄还能读到原来的进度吗？',
   subtitle: "后台任务先交付输出和状态，再在完成与取消之间维护唯一的终态归属。",
-  difficulty: '进阶',
+  domain: '任务调度',
+  mechanisms: ['原子写入', '并发控制', '取消传播'],
+  scenarios: ['用户中途打断', '并发写入冲突'],
+  difficulty: '专家',
   readMinutes: 5,
   oneLiner: '让读者先打开状态文件，再等任务执行结束才读取。这个时序能区分替换快照和原地覆盖，也能检查最终输出是否完整。',
   keyFindings: [

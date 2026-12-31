@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261215,
   title: 'LangGraph 的第一步保存失败了，为什么第二步可能已经在运行？',
   subtitle: '用三个节点拆开异步保存、异常通知与下一次调度。',
-  difficulty: '进阶',
+  domain: '执行循环',
+  mechanisms: ['检查点', '并发控制', '终止条件'],
+  scenarios: ['运行中断后继续', '排查运行异常'],
+  difficulty: '专家',
   readMinutes: 7,
   oneLiner: '工作流先准备名单，再调用工具，最后写一份汇总。第一步完成后的检查点没存下来。此时你能承诺第二步的工具没有被调用吗？把异常返回给调用者之外，执行器还得决定什么时候停止发新任务。',
   keyFindings: [

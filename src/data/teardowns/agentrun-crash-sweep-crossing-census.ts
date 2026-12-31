@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: "AgentRun 怎样枚举工作流的崩溃切点？",
   subtitle: "按探针出现次序注入故障，由进程外计数识别重复派发",
-  difficulty: "进阶",
+  domain: '评测与训练',
+  mechanisms: ['检查点', '断点恢复', '结果校验'],
+  scenarios: ['运行中断后继续', '评测结果失真'],
+  difficulty: "专家",
   readMinutes: 7,
   oneLiner: "一个工作流包含两次写操作。在第一个工具返回时杀进程，只能检查一次派发窗口。AgentRun 先跑完同一个输入并统计经过的探针，再逐个切断、恢复和重开。回环计数服务保留了子进程消失前已经送出的请求。",
   keyFindings: [

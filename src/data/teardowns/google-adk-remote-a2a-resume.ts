@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261218,
   title: 'Google ADK 恢复工作流时，远程 A2A 转交目标为何需要重新驱动？',
   subtitle: '拆解 `_workflow_graph_utils.py`：识别 `RemoteA2aAgent` 并在恢复时启用 `rerun_on_resume`、重绑回调并送入中断回复。',
+  domain: 'MCP与外部协议',
+  mechanisms: ['任务交接', '断点恢复', '资源回收'],
+  scenarios: ['审批后继续执行', '子任务协作异常'],
   difficulty: '进阶',
   readMinutes: 6,
   oneLiner:

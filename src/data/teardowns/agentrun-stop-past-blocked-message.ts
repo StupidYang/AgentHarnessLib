@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: "前一条消息卡着时，Stop 怎样越队列又停对回合？",
   subtitle: "Runner 为卡住的命令开旁路，HTTP 入口按最新消息确认停止对象",
-  difficulty: "进阶",
+  domain: '任务调度',
+  mechanisms: ['队列调度', '超时控制', '版本校验'],
+  scenarios: ['任务排队与阻塞', '用户中途打断'],
+  difficulty: "专家",
   readMinutes: 7,
   oneLiner: "第一条 steer 已交给运行循环但一直不答。第二条 steer 和 Stop 随后到达。AgentRun 给正常消息一段完成窗口，超时才允许 Stop 旁路进入，同时在更早的 API 层核对命令要结束的是哪一轮。",
   keyFindings: [

@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: 'openJiuwen 队友申请权限时，哪些上级限制还能继续生效？',
   subtitle: '从空配置查到逐路径权限，验证队友的声明只能收窄已有能力。',
-  difficulty: '进阶',
+  domain: '权限与审批',
+  mechanisms: ['权限继承', '参数校验'],
+  scenarios: ['限制操作权限'],
+  difficulty: '入门',
   readMinutes: 4,
   oneLiner: '团队基础配置允许写普通文件，但为一个受保护路径保留 `deny`。队友启动时也声明 `write_file: allow`。如果合并把旧的对象规则压扁成普通 `allow`，受保护路径就失去原来的限制。',
   keyFindings: [

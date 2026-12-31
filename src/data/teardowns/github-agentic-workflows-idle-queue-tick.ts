@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261216,
   title: 'GitHub Agentic Workflows 队列巡检没有工作，如何和漏输出或真正派发区分？',
   subtitle: '拆解 `work_queue_mcp_server.cjs`：通过显式 `work_queue_idle` 意图工具区分“明确空闲”与“漏调工具”，并按快照角色硬隔离权限。',
+  domain: '任务调度',
+  mechanisms: ['队列调度', '参数校验', '权限继承'],
+  scenarios: ['任务排队与阻塞', '判断任务是否完成'],
   difficulty: '进阶',
   readMinutes: 6,
   oneLiner:

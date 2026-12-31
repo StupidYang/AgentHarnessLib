@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261231,
   title: "工具已派发却丢了回执，托管 jcode 如何接着判断？",
   subtitle: "能查到原回执就收据归位，结果仍未知时给模型或用户明确边界。",
-  difficulty: "进阶",
+  domain: '工具调用',
+  mechanisms: ['调用配对', '断线重连', '结果校验'],
+  scenarios: ['工具回执丢失'],
+  difficulty: "专家",
   readMinutes: 7,
   oneLiner: "一个回合先读出现场，再向 Worker 发写入请求，原计划还要跑一个依赖它的工具。写入已送出，接收方却断开。托管 jcode 可以结束这批工具并把不确定性交给仍在线的模型，依赖项不会按旧计划继续运行。",
   keyFindings: [

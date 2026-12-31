@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261217,
   title: 'DeepAgents Talon 把“结果归属”写进主代理与 Planner 的系统提示，这算运行时权限拦截吗？',
   subtitle: '拆解 `OUTCOME_OWNERSHIP_INSTRUCTIONS` 的提示词装配边界：主代理交付承诺结果、Planner 编排唤醒，以及提示词约束与硬权限的区别。',
-  difficulty: '进阶',
+  domain: '多智能体协作',
+  mechanisms: ['上下文注入', '任务交接'],
+  scenarios: ['判断任务是否完成', '子任务协作异常'],
+  difficulty: '入门',
   readMinutes: 6,
   oneLiner:
     '主代理（Main）、计划者（Planner）和 Worker 协作完成一项委派任务。很多人看到 `test_outcome_ownership.py` 会以为代码里做了硬性的结果发布权限拦截——读完固定提交源码会发现，这里真正落地的其实是系统提示词的角色隔离装配，而不是运行时权限闸门。',

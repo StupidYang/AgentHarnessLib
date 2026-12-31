@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: '最后一帧已到，WebSocket 却还不能安全地借给下一轮',
   subtitle: '区分交换完成、socket 退役与会话回退的发布顺序',
-  difficulty: '进阶',
+  domain: '模型路由',
+  mechanisms: ['并发控制', '流式合并', '模型回退'],
+  scenarios: ['流式输出不完整', '模型请求失败'],
+  difficulty: '专家',
   readMinutes: 8,
   oneLiner: '连接池的后台 reader 已把 completed 放入缓冲，自己又拿到下一帧，因额度用尽卡在入队前。消费者此时应立即收到 completed。它还要在释放会话锁前决定下一轮能否继续用这条连接。',
   keyFindings: [

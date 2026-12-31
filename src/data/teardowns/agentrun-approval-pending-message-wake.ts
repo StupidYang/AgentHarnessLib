@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: "审批还悬着时，如何接收用户消息又不重复唤醒？",
   subtitle: "AgentRun 区分消息排队、审批推进与断线恢复后迟到的回答",
-  difficulty: "进阶",
+  domain: '权限与审批',
+  mechanisms: ['人工审批', '队列调度', '幂等与去重'],
+  scenarios: ['审批后继续执行', '消息投递失败'],
+  difficulty: "专家",
   readMinutes: 7,
   oneLiner: "工具等批准时，用户又发一条普通消息。同一条消息如果每次都把暂停的 run 唤起来，系统会不断打开又重新停车。若顺序交付先等待消息投递完成，排在后面的批准还可能永远到不了。",
   keyFindings: [

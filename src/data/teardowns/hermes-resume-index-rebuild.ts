@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: "消息索引重建中断后，下一次从哪里继续？",
   subtitle: "索引批次和进度在同一事务提交，启动时重新检查正文存储",
-  difficulty: "进阶",
+  domain: '检索与RAG',
+  mechanisms: ['索引构建', '事务与回滚', '断点恢复'],
+  scenarios: ['检索结果不准', '运行中断后继续'],
+  difficulty: "专家",
   readMinutes: 6,
   oneLiner: "Hermes 为 60 条消息重建损坏的全文索引。每批最多五条，执行两批后模拟进程退出。启动时即便暂时通过完整性快检，仍需要确认新索引是否处于施工中。",
   keyFindings: [

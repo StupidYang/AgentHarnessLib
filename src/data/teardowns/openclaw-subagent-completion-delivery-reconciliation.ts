@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261220,
   title: 'OpenClaw 完成提醒已写入但待办未结清，重试会不会再发？',
   subtitle: '一次提醒经过入队、消费与结清三个阶段',
-  difficulty: '进阶',
+  domain: '多智能体协作',
+  mechanisms: ['原子写入', '幂等与去重', '任务交接'],
+  scenarios: ['消息投递失败', '子任务协作异常'],
+  difficulty: '专家',
   readMinutes: 2,
   oneLiner: '父会话已经收到子任务结果，结清标记却没写完。恢复时先查原作用域里的消费记录，才能判断是否需要再次投递。',
   keyFindings: [

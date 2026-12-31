@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: "Python SDK 取消一次读取，会吞掉哪一条通知？",
   subtitle: "全局 FIFO、独立 turn 游标与晚订阅答复补偿",
-  difficulty: "进阶",
+  domain: '会话与持久化',
+  mechanisms: ['取消传播', '并发控制', '流式合并'],
+  scenarios: ['用户中途打断', '流式输出不完整'],
+  difficulty: "专家",
   readMinutes: 8,
   oneLiner: "一个等待通知的协程被叫醒，还没真正读到 `first` 就被取消。对全局队列，需要把事件留给下一读者；对已注册的 turn 游标，要保留同一个订阅的读取位置。",
   keyFindings: [

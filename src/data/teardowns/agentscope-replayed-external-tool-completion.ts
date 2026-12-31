@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261222,
   title: 'AgentScope 外部工具结果晚于恢复到达，怎样从待执行变为完成？',
   subtitle: '按结果 ID 与调用状态处理迟到回执',
-  difficulty: '进阶',
+  domain: '工具调用',
+  mechanisms: ['事件重放', '幂等与去重', '调用配对'],
+  scenarios: ['工具回执丢失', '运行中断后继续'],
+  difficulty: '专家',
   readMinutes: 5,
   oneLiner: '回放中已经存在结果块时，迟到的外部回执不能再追加一份。已开始的流式输出还有自己的结束事件。',
   keyFindings: [

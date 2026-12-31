@@ -9,6 +9,9 @@ const teardown: SourceTeardown = {
   commitSha: 'a7cab190ff70762f4406896ad09a2134d8ce4c7c',
   analyzedDate: '2026.12',
   sortOrder: 20261231,
+  domain: '模型路由',
+  mechanisms: ['协议适配', '流式合并', '事件重放'],
+  scenarios: ['流式输出不完整', '历史重复或丢失'],
   difficulty: '进阶',
   readMinutes: 5,
   sourceFiles: [

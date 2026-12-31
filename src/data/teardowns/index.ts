@@ -1,4 +1,5 @@
 import type { SourceTeardown } from '../../types';
+import { facetOptions, indexTeardowns } from '../../teardownFilters';
 
 // Auto-discover all teardown modules in this directory so multiple AI workers
 // can each add src/data/teardowns/<id>.ts without editing any shared registry file.
@@ -9,6 +10,9 @@ export const ALL_TEARDOWNS: SourceTeardown[] = Object.entries(modules)
   .map(([, mod]) => mod.default)
   .filter((item): item is SourceTeardown => Boolean(item && item.id))
   .sort((a, b) => b.sortOrder - a.sortOrder || a.id.localeCompare(b.id));
+
+export const TEARDOWN_INDEX = indexTeardowns(ALL_TEARDOWNS);
+export const TEARDOWN_OPTIONS = facetOptions(TEARDOWN_INDEX);
 
 // Resolve bookmarks without adding duplicate search results or completion targets.
 const mergedIds = new Map<string, string>([

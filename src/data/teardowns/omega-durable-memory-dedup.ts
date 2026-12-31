@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: 'Omega 的重复记忆，什么时候可以删掉旧副本？',
   subtitle: '写入确认、相同内容胜选与返回 ID 的三层契约',
-  difficulty: '进阶',
+  domain: '记忆系统',
+  mechanisms: ['幂等与去重', '锁与租约', '结果校验'],
+  scenarios: ['历史重复或丢失', '记忆过期或串用'],
+  difficulty: '专家',
   readMinutes: 4,
   oneLiner: '第二次发出和昨天完全相同的记忆写入，存储调用返回了新 ID，但无法确认重读。此时删昨天那条，可能把唯一确认过的副本也删掉。',
   keyFindings: [

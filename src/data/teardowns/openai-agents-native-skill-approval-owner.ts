@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: "Skill 脚本恢复时，谁持有批准，谁负责回收沙箱？",
   subtitle: "从交接身份、脚本快照到子作业的资源生命周期",
-  difficulty: "进阶",
+  domain: '权限与审批',
+  mechanisms: ['身份绑定', '版本校验', '资源回收'],
+  scenarios: ['审批后继续执行', '环境启动或退出'],
+  difficulty: "专家",
   readMinutes: 10,
   oneLiner: "两个名为 desk 的代理各持有不同的 `status` 文档。互换两条路由的文档后，旧审批快照无法恢复。独立的脚本用例则检查获批时的文件暂存范围、脚本执行和沙箱清理。",
   keyFindings: [

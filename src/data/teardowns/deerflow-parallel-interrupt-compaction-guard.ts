@@ -11,7 +11,10 @@ export default {
   sortOrder: 20261229,
   title: '两个并行中断只恢复了一个，显式压缩该看哪份状态？',
   subtitle: '用任务级 pending writes 判断检查点里还有没有可恢复工作',
-  difficulty: '进阶',
+  domain: '上下文工程',
+  mechanisms: ['摘要压缩', '检查点', '结果校验'],
+  scenarios: ['运行中断后继续', '历史重复或丢失'],
+  difficulty: '专家',
   readMinutes: 4,
   oneLiner: '一轮并行调用分别暂停等待 A、B 输入。用户只回复 A，这时线程已经出现过 resume。若压缩凭这一个标志放行，B 的未完成任务可能随历史一起消失。DeerFlow 按任务检查可恢复状态，完整恢复前拒绝显式压缩。',
   keyFindings: [

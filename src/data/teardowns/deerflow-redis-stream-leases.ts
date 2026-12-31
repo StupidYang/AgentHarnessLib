@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261215,
   title: 'Deer-Flow 取消了 Redis 租约释放，旧生产者还能继续写吗？',
   subtitle: '一次取消会留下两种状态。先停本地写入，再决定远端的清理是否需要重试。',
-  difficulty: '进阶',
+  domain: '会话与持久化',
+  mechanisms: ['锁与租约', '取消传播', '幂等与去重'],
+  scenarios: ['用户中途打断', '并发写入冲突'],
+  difficulty: '专家',
   readMinutes: 7,
   oneLiner: '假设你在关停一个正在推送进度的 Agent。Redis 删键请求刚发出，任务就被取消。此时可以确定旧生产者必须停写，却无法仅凭取消异常知道远端的键还在不在。',
   keyFindings: [

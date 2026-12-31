@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261231,
   title: '取消一轮 Agent 时，哪条流事件要落盘，谁有权收尾',
   subtitle: 'Grok Build 的重放缓冲屏障和轮次结算租约',
-  difficulty: '进阶',
+  domain: '会话与持久化',
+  mechanisms: ['流式合并', '事件重放', '锁与租约'],
+  scenarios: ['用户中途打断', '流式输出不完整'],
+  difficulty: '专家',
   readMinutes: 4,
   oneLiner: '取消会话要处理最后一段流式更新和还在运行的轮次，Grok Build 分别验证记录可交付和回调有结算权。',
   keyFindings: [

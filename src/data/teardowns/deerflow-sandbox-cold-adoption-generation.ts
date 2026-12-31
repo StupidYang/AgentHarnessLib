@@ -11,7 +11,10 @@ export default {
   sortOrder: 20261229,
   title: '沙箱探活通过后，为什么接管时还要再读一次？',
   subtitle: '旧 owner 的清理、远端实例代次与新 owner 的本地安装',
-  difficulty: '进阶',
+  domain: '沙箱与运行环境',
+  mechanisms: ['锁与租约', '版本校验', '资源回收'],
+  scenarios: ['环境启动或退出', '并发写入冲突'],
+  difficulty: '专家',
   readMinutes: 4,
   oneLiner: '新 Gateway 在冷启动时通过 provisioner 发现旧沙箱，探活成功。旧 Gateway 却可能已经决定删除同一个逻辑 ID。DeerFlow 先取得接管资格，再重新确认远端状态和持有者，最后才把 client 对本轮公开。',
   keyFindings: [

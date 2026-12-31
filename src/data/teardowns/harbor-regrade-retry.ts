@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261215,
   title: 'Harbor 重评得了 0 分，还要再跑一遍吗？',
   subtitle: '一次重评里有三种判断。评分是否完成、原任务哪里失败、分数能否纳入统计。',
-  difficulty: '进阶',
+  domain: '评测与训练',
+  mechanisms: ['终止条件', '重试与退避', '评分规则'],
+  scenarios: ['评测结果失真', '判断任务是否完成'],
+  difficulty: '入门',
   readMinutes: 7,
   oneLiner: '一个 Agent 做到一半碰上限流。第二天你换了评分规则，只想拿昨天留下的文件再判一次。评分器正常返回了 0 分，结果里却还有限流异常。假如你在写重试队列，你会再排一次吗？',
   keyFindings: [

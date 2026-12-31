@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261217,
   title: 'jcode 多个进程共享同一个 MCP 子进程，拥有者断开后会把在途调用执行两次吗？',
   subtitle: '拆解 Unix Socket 主从选举、配置指纹隔离与断开即报错不重放的边界设计。',
-  difficulty: '进阶',
+  domain: 'MCP与外部协议',
+  mechanisms: ['锁与租约', '断线重连', '调用配对'],
+  scenarios: ['工具不可用', '工具回执丢失'],
+  difficulty: '专家',
   readMinutes: 7,
   oneLiner:
     '三个并发会话共用同一个本地 stdio MCP 工具进程。当 peer 刚发出一次 `call_tool("hang")`、服务端已经开始执行时，拥有该子进程的 owner 突然退出。如果客户端悄悄自动重连并重发这次调用，有副作用的工具就会被执行两次。',

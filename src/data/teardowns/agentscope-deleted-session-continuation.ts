@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261218,
   title: 'AgentScope 删除会话后，为什么客户端还能收到一条错误？',
   subtitle: '沿启动响应、在线通知、事件日志和收件箱追踪一次删除',
-  difficulty: '进阶',
+  domain: '会话与持久化',
+  mechanisms: ['版本校验', '锁与租约', '幂等与去重'],
+  scenarios: ['消息投递失败', '并发写入冲突'],
+  difficulty: '专家',
   readMinutes: 8,
   oneLiner: '延续请求已经启动，删除却先完成了。观察在线通知、持久日志和收件箱，可以区分三条不同的写入路径。',
   keyFindings: [

@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261219,
   title: 'jcode 缓存明细晚到时，累计用量为何要重计而非再叠加？',
   subtitle: '拆解 `response_output.rs` 与 `live_api_cost.rs`：分离流式草稿估算与服务端正式快照，同一调用补报 cache 字段时替换旧成本而非双计。',
+  domain: '成本与预算',
+  mechanisms: ['用量统计', '幂等与去重', '流式合并'],
+  scenarios: ['控制调用成本', '排查运行异常'],
   difficulty: '进阶',
   readMinutes: 6,
   oneLiner:

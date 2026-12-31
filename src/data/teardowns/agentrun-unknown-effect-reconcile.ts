@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: "写工具断线后，AgentRun 凭什么补记结果？",
   subtitle: "从外部派发前的准入屏障，到按原调用 ID 对账和记录未知成本",
-  difficulty: "进阶",
+  domain: '会话与持久化',
+  mechanisms: ['断点恢复', '检查点', '结果校验'],
+  scenarios: ['工具回执丢失', '运行中断后继续'],
+  difficulty: "专家",
   readMinutes: 9,
   oneLiner: "创建单据的连接断开。新进程只见一条没有结果的准入记录，原调用可能尚未送出，也可能已经成功。AgentRun 保留这种不确定性，等宿主用原 ID 交回核实过的结果，或把仍然无法核实的决策交给人工复查。",
   keyFindings: [

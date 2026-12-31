@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: "后台摘要还没生成，当前模型请求要等吗？",
   subtitle: "给前台请求做最后一次实参核算，先尝试可恢复的历史减重",
-  difficulty: "进阶",
+  domain: '上下文工程',
+  mechanisms: ['摘要压缩', '预算分配', '并发控制'],
+  scenarios: ['上下文超长', '并发写入冲突'],
+  difficulty: "专家",
   readMinutes: 9,
   oneLiner: "会话已经越过开始准备摘要的阈值，但还放得下这一轮请求。Hermes 可以先发给模型，并保留发出前的检查。另一个场景里，若历史只是某几条工具正文过大，可以先归档并用引用减重。",
   keyFindings: [

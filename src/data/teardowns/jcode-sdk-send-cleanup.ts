@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261216,
   title: 'jcode TypeScript SDK 发送请求写入失败，先注册的等待器和事件流谁来收？',
   subtitle: '同步写入失败时，先前挂好的等待由谁取消？',
-  difficulty: '进阶',
+  domain: 'MCP与外部协议',
+  mechanisms: ['资源回收', '补偿清理', '超时控制'],
+  scenarios: ['消息投递失败'],
+  difficulty: '入门',
   readMinutes: 4,
   oneLiner: '先监听确认可以避免遗漏快速回应。写入抛出 EPIPE 时，需要同时撤掉监听器和已经启动的定时器。',
   keyFindings: [

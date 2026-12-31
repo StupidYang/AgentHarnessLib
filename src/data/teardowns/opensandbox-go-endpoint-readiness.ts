@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261216,
   title: 'OpenSandbox 沙箱报告 Running，为什么 Go SDK 还不能返回可用句柄？',
   subtitle: '端点首写、失败原由与多阶段就绪的截止时间',
+  domain: '沙箱与运行环境',
+  mechanisms: ['重试与退避', '超时控制', '状态机'],
+  scenarios: ['环境启动或退出'],
   difficulty: '进阶',
   readMinutes: 10,
   oneLiner:

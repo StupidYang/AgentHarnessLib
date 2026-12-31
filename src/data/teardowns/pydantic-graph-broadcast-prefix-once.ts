@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261231,
   title: "Pydantic Graph 广播为什么只执行一次共同转换",
   subtitle: "首层广播和嵌套广播从空的分支路径开始构建",
-  difficulty: "进阶",
+  domain: '执行循环',
+  mechanisms: ['并行派发', '结果校验'],
+  scenarios: ['子任务协作异常'],
+  difficulty: "入门",
   readMinutes: 6,
   oneLiner: "当共同转换将 int 变为 str，再把结果广播三路，重复执行会立即触发类型错误。",
   keyFindings: [

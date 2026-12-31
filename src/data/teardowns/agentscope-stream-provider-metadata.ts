@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261217,
   title: 'AgentScope 流式进度发出以后，最终 token 统计会不会把先前的快照悄悄改掉？',
   subtitle: '拆解 Anthropic 流式适配器：用新建/复制 `ChatUsage` 保护历史块快照，并让空内容流也能带出最终用量与响应 ID。',
+  domain: '成本与预算',
+  mechanisms: ['用量统计', '流式合并'],
+  scenarios: ['控制调用成本', '流式输出不完整'],
   difficulty: '进阶',
   readMinutes: 3,
   oneLiner:

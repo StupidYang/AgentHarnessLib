@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: "给 Codex Thread 加一条上下文，会由哪一轮看到？",
   subtitle: "对照 TS 生成器领取队列与 Python idle thread 追加",
-  difficulty: "进阶",
+  domain: '上下文工程',
+  mechanisms: ['上下文注入', '并发控制', '队列调度'],
+  scenarios: ['历史重复或丢失'],
+  difficulty: "专家",
   readMinutes: 7,
   oneLiner: "先创建一个尚未读取的流，再排入 A、读取第一项、排入 B。TypeScript 把 A 给先开始读取的流，把 B 给下一次启动。Python 的 add_context 会先把一条工具级记录写进空闲线程历史，后续模型轮次看到的是已追加的记录。",
   keyFindings: [

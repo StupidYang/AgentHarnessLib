@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261217,
   title: 'OpenSandbox 把可选遥测发现挪到后台，启动阶段的第一批指标去哪了？',
   subtitle: '拆解 `execd/pkg/telemetry/init.go`：非阻塞后台探测、注册前直接丢弃不补发，以及关停时的取消与汇合。',
+  domain: '可观测性',
+  mechanisms: ['轨迹记录', '取消传播', '资源回收'],
+  scenarios: ['环境启动或退出', '排查运行异常'],
   difficulty: '进阶',
   readMinutes: 6,
   oneLiner:

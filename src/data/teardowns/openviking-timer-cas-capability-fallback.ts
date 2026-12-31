@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: 'OpenViking 写入面临竞争时，比较旧版本与要求不存在有什么差别？',
   subtitle: '用 timer 客户端的响应不确定性和服务端 create-only 的锁内刷新作对照',
-  difficulty: '进阶',
+  domain: '会话与持久化',
+  mechanisms: ['版本校验', '锁与租约', '重试与退避'],
+  scenarios: ['并发写入冲突', '运行中断后继续'],
+  difficulty: '专家',
   readMinutes: 4,
   oneLiner: '客户端写定时器文件时收到 502，无法确定这次替换有没有提交。第一次创建还多一个问题，先读不存在，也许在真正写入前就有别的调用抢先创建。',
   keyFindings: [

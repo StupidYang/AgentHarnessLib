@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: 'Pydantic Graph 报错后，为什么有时等重试，有时等退出才取消？',
   subtitle: '区分未决重投、不可恢复错误与兄弟任务退出',
-  difficulty: '进阶',
+  domain: '执行循环',
+  mechanisms: ['取消传播', '并发控制', '队列调度'],
+  scenarios: ['判断任务是否完成', '子任务协作异常'],
+  difficulty: '专家',
   readMinutes: 3,
   oneLiner: '并行输入 [0,1]。0 等在一个永远不会来的信号上，1 报错。该先让调用者选择重试，再取消 0，还是立刻让任务组收尾？',
   keyFindings: [

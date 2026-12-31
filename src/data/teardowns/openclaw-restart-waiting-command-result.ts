@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261231,
   title: 'OpenClaw 网关重启时，哪些输入和命令结果还欠用户？',
   subtitle: '从等待入队、撤回重启、丢弃旧对话到选择恢复目标',
-  difficulty: '进阶',
+  domain: '会话与持久化',
+  mechanisms: ['队列调度', '事务与回滚', '断点恢复'],
+  scenarios: ['运行中断后继续', '消息投递失败'],
+  difficulty: '专家',
   readMinutes: 6,
   oneLiner: '后台命令已经完成，结果却还在等待一轮对话来读取。网关准备重启时，释放进程内等待不等于可以丢掉这条持久结果。用户明确停止、清除对话或失去访问权限时，结论又不同。',
   keyFindings: [

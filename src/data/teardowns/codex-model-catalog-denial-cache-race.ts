@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: "模型目录请求被明确拒绝时，正在读取的旧缓存还能发布吗？",
   subtitle: "把提供方拒绝写入内存状态，再让异步缓存读重新检查",
-  difficulty: "进阶",
+  domain: '模型路由',
+  mechanisms: ['缓存复用', '并发控制', '身份绑定'],
+  scenarios: ['模型选择与切换', '限制操作权限'],
+  difficulty: "专家",
   readMinutes: 7,
   oneLiner: "模型选择器开始从磁盘读取 `private`，同一身份的在线目录请求在它发布结果前收到 403。Codex 先清空内存中的提供方目录并写入拒绝标记。读取旧条目的选择器随后只能看到受当前策略允许的目录。",
   keyFindings: [

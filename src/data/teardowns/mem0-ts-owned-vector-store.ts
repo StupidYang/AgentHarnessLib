@@ -11,6 +11,9 @@ const teardown: SourceTeardown = {
   sortOrder: 20261217,
   title: 'Mem0 TypeScript 的 Memory 重置或关闭时，谁负责关闭向量存储连接？',
   subtitle: '拆解 `Memory.reset()` / `close()` 的连接所有权边界：实例自建连接统一回收、调用方传入客户端不越权关闭。',
+  domain: '记忆系统',
+  mechanisms: ['资源回收', '幂等与去重', '并发控制'],
+  scenarios: ['环境启动或退出'],
   difficulty: '进阶',
   readMinutes: 4,
   oneLiner:

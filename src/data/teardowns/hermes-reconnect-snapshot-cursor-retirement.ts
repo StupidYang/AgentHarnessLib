@@ -11,7 +11,10 @@ const article: SourceTeardown = {
   sortOrder: 20261229,
   title: "重连重放的第二页出错，下一次从哪条事件接着读？",
   subtitle: "暂停实时分发期间，用同一游标去重，再决定是否保留它",
-  difficulty: "进阶",
+  domain: '会话与持久化',
+  mechanisms: ['断线重连', '事件重放', '幂等与去重'],
+  scenarios: ['流式输出不完整', '历史重复或丢失'],
+  difficulty: "专家",
   readMinutes: 6,
   oneLiner: "客户端断线前读到事件 1。重连时，回放交付 2、3、4，同时实时通道又来了 3、4、7。Hermes 要保留序号来过滤重叠，还要处理服务器给出快照恢复要求后留下的游标。",
   keyFindings: [

@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261218,
   title: 'Hermes 原地压缩时，刚发但尚未落盘的消息会消失或重复吗？',
   subtitle: '拆解 `tui_gateway/session_registry.py` 的 `_reconcile_display_with_live`：按持久 ID 锚定实时尾部，保留新发输入并过滤已展示的携带提示。',
-  difficulty: '进阶',
+  domain: '会话与持久化',
+  mechanisms: ['摘要压缩', '幂等与去重', '身份绑定'],
+  scenarios: ['历史重复或丢失', '上下文超长'],
+  difficulty: '专家',
   readMinutes: 7,
   oneLiner:
     'TUI 网关在合并持久化展示记录（`db_display`）与内存实时历史（`in_memory`）时，原地压缩会把旧提示携带到新窗口里，同时用户刚发的新消息可能还没落盘。如果只按 `(role, text)` 匹配锚点，重复文本会吞掉未落盘的新消息；如果不去重携带副本，既有提示又会在界面里出现两遍。',

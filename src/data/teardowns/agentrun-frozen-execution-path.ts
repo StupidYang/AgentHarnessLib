@@ -11,7 +11,10 @@ const teardown: SourceTeardown = {
   sortOrder: 20261229,
   title: "完成状态被清理后，AgentRun 怎么判断一条旧路径该不该再跑？",
   subtitle: "用嵌套坐标、链前沿和输入摘要约束工作流重入",
-  difficulty: "进阶",
+  domain: '执行循环',
+  mechanisms: ['状态机', '检查点', '断点恢复'],
+  scenarios: ['运行中断后继续', '历史重复或丢失'],
+  difficulty: "专家",
   readMinutes: 5,
   oneLiner: "一个 loop 和 map 已经完成，驱动可以清理内部节点的临时状态。若恢复时再次问到旧节点，却误把找不到结果理解成从未运行，嵌套图就会重复执行。AgentRun 额外记录完成坐标与推进前沿。",
   keyFindings: [
