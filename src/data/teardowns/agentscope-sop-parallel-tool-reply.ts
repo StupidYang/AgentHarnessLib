@@ -12,12 +12,13 @@ const teardown: SourceTeardown = {
   title: '并行工具只回了一笔，AgentScope 的 SOP 步骤何时继续？',
   subtitle: '用同一条回复中的审批与外部执行，还原执行者和复核者之间的暂停边界。',
   difficulty: '进阶',
-  readMinutes: 4,
+  readMinutes: 8,
   oneLiner: '执行者同时要求人工批准和外部查询。查询先回来，执行者说“还在等”。此时 SOP 应保留同一次尝试，等审批回执到账后再判断有没有交付。若恢复流随后明确结束且始终没有结构化交付，这一次尝试才会失败。',
   keyFindings: [
     '工具请求可以在同一次回复里分批返回，部分答复后的 `AWAITING` 仍属于原尝试。',
     '等待时过滤临时等待消息，继续对外转发进度和中间件事件。',
     '收到匹配回复的终止事件后，步骤依据实际 handover 或 verdict 结算。',
+    '参与者能以内层中断消息结束时，SOP 仍停止该次派发，避免误提交或在同次调用自动重试。',
   ],
   sourceFiles: [
     {
@@ -55,6 +56,22 @@ const teardown: SourceTeardown = {
       lines: [536, 580],
       role: '有进度但无结构化交付时，在回复终止事件后结算失败。',
     },
+    {
+      id: 'participant-interrupt',
+      path: 'src/agentscope/sop/_engine.py',
+      commitSha: 'be8e76641836d43badeb96ade4142f6b994bc25a',
+      symbol: 'interrupting',
+      lines: [149, 185],
+      role: '识别参与者中断，报告步骤结束后停止派发',
+    },
+    {
+      id: 'participant-test',
+      path: 'tests/pipeline_cancellation_test.py',
+      commitSha: 'be8e76641836d43badeb96ade4142f6b994bc25a',
+      symbol: 'test_sop_cancellation_abandons_executor_or_verifier',
+      lines: [108, 164],
+      role: '执行者和核验者分别覆盖两种取消传播',
+    },
   ],
   sections: [
     {
@@ -73,21 +90,38 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['pause', 'reply-routing', 'split', 'no-final', 'interrupt-test'],
     },
+    {
+      heading: '本次执行取消后，下一步骤还没有交付物',
+      body: [
+        '模型在执行者或核验者中阻塞时，取消可以直接抛出，也可以由 Agent 消化后返回 interrupted 消息。SOP 引擎在流中识别后一种结果并立即停止该次派发。测试断言本步骤仍为 pending，没有填 submission 或核验结果，后续发布步骤也没有被调用。',
+        '下一条显式 Retry 可以重新执行这次被放弃的尝试，成功才形成新的核验结果。这样核验者拒绝与执行者被中途取消保留不同的后续动作。',
+      ],
+      evidence: ['participant-interrupt', 'participant-test'],
+    },
   ],
   verification: {
-    input: '复用上游假参与者，分别让执行者和复核者接收两个分批回执，再让恢复流只产生进度和终止事件。',
-    assertion: '首个回执后序列化状态保持等待，最后一个回执后结算；无 handover 的已结束尝试用尽预算后失败。',
-    result: '仅静态核对固定提交的实现及脚本化测试断言，未在本地运行。',
-    limit: '夹具预置参与者事件，不证明底层工具执行去重、实际服务交付顺序或模型一定输出结构化数据。',
-    command: '在该提交的 agentscope 仓库准备测试依赖后执行 `pytest -q tests/sop_engine_test.py -k \'parallel_requests or resumed_reply_can_end\'`。',
+    input: "基准让执行者和复核者分批收到同一回复的两个回执，再让恢复流只产生进度及终止事件。续版分别在两种角色中直接抛取消或返回 interrupted。",
+    assertion: "首个回执后仍是相同 AWAITING 序列化状态，最后一个回执后才结算。没有 handover 的结束流耗尽尝试后失败。续版取消还原为 pending，无 submission 或核验结果，下一步调用数为零；显式 Retry 成功后才形成核验记录。",
+    result: "静态核对固定版执行和复核两条路由，以及并行回执、耗尽预算和取消回归。",
+    limit: "未执行 pytest。参与者事件由夹具预置，未验证真实工具去重、交付顺序或回执与取消同时到达。",
+    command: "# e2940e5d · 在上游仓库根目录运行\npytest -q tests/sop_engine_test.py -k 'parallel_requests or resumed_reply_can_end'",
   },
   invariants: [
     '分批回执传给原来暂停的参与者，等待过程中不会增加一次已结算尝试。',
     '匹配回复的终止事件本身足以结束等待，随后按是否有结构化结果结算。',
   ],
+  evolutionLog: [
+    {
+      date: '2026.12.31',
+      ref: 'be8e7664',
+      url: 'https://github.com/agentscope-ai/agentscope/commit/be8e76641836d43badeb96ade4142f6b994bc25a',
+      change: '补充执行者或核验者中途取消时的 SOP 结算，覆盖异常和中断消息两条路径。',
+    },
+  ],
   engineeringChecklist: [
     '对照参与者已发两个请求、回一个和回完后的序列化状态，确认未多产一条复核记录。',
     '用别的回复 ID 发送结束事件，检查当前步骤仍由自己的回复收尾。',
+    '分别取消 executor 与 verifier，并检查下一步骤模型调用数和现有核验数组。',
   ],
 };
 
