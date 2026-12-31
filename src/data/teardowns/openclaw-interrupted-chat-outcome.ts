@@ -19,6 +19,7 @@ const teardown: SourceTeardown = {
     '在 `chat-send-agent-dispatch.ts` 中，`runtimeCancelled` 把“中止”从“正常完成”和“执行失败”中拆成独立分支：回写回复时传 `state: "aborted"` 而非 `"final"`，且不把中止再走一遍 `readCompletionError()` 误判成失败。',
     '在幂等去重表 `dedupe` 中，中止写入 `buildAbortedChatSendPayload()`（带 `stopReason: "aborted"`、状态为 `"timeout"`），既区别于正常完成的 `status: "ok"`，也区别于失败的 `status: "error"`。',
     '带部分输出的中止在会话记录（transcript）里依然保留那条助手消息，但 `agent.wait` 会回报 `status: "error"` 且携带 `stopReason: "aborted"`——“有正文”和“任务被取消”可以并存，不能互推。',
+    "长度耗尽后的回顾正文与终态可同时保留。",
   ],
   sourceFiles: [
     {
@@ -41,6 +42,28 @@ const teardown: SourceTeardown = {
       symbol: 'recorded interruption with partial output',
       lines: [3458, 3586],
       role: '参数化对照正常完成、失败与“带部分输出的已记录中断”：核对 `dedupe` 载荷、`agent.wait` 返回状态、广播事件与保留下来的助手记录。',
+    },
+    {
+      "id": "length",
+      "commitSha": "b92283591097a10dc9a8ccd0e164e3288f8a40de",
+      "path": "src/auto-reply/reply/agent-lifecycle-terminal.ts",
+      "symbol": "resolveDeferredLifecycleTerminal",
+      "lines": [
+        95,
+        125
+      ],
+      "role": "按具体错误优先，再合成长度终止提示。"
+    },
+    {
+      "id": "length-test",
+      "commitSha": "b92283591097a10dc9a8ccd0e164e3288f8a40de",
+      "path": "src/auto-reply/reply/agent-runner-execution-terminal-failures.test.ts",
+      "symbol": "keeps the unfinished-work warning",
+      "lines": [
+        179,
+        208
+      ],
+      "role": "回顾正文可显示，最终事件仍为 length/error。"
     },
   ],
   diagramTitle: '三类终态在回复收尾、去重表、agent.wait 与会话记录上的不同投影',
@@ -103,18 +126,24 @@ const teardown: SourceTeardown = {
           '本轮未在本地安装 `openclaw` 依赖运行 vitest；结论基于固定提交 `fe28d80a` 的 `chat-send-agent-dispatch.ts` 与 `chat.directive-tags.test.ts` 静态核对，未覆盖真实多端并发取消或 `hasAbortMarker(clientRunId)` 已提前置位时的另一条路径。',
       },
     },
+    {
+      "heading": "回顾说清了进展，终态仍然是未完成",
+      "body": [
+        "中止用例留住了已经发出的部分正文。另一固定版模拟模型因长度耗尽而结束，随后返回一条不调用工具的回顾：The first file was saved.。回归确认最后一次生命周期事件是 error，stopReason=length，另带未完成提示和 summaryAsTitle=true。回顾可以充当卡片标题，却不会让这一轮结束为成功。",
+        "实现先保留更具体的压缩恢复错误。只有当前未另选错误、stopReason 为 length、元数据类型为 incomplete_turn、消息匹配内置未完成提示且还没有显式 notice 时，才合成这一组字段。换成已有具体错误，分支不改写为同一套提示。"
+      ],
+      "evidence": [
+        "length",
+        "length-test"
+      ]
+    },
   ],
   verification: {
-    input:
-      '固定提交 `fe28d80a` 的 `chat.directive-tags.test.ts`（`projects agent-run terminal` 参数化用例），对照 `"recorded interruption with partial output"`、正常完成与运行失败三类输入。',
-    assertion:
-      '中断且含部分输出时，会话记录保留 `"Partial agent reply"`，`dedupe` 载荷含 `status: "timeout"` 与 `stopReason: "aborted"`，`agent.wait` 返回 `status: "error"` 与 `stopReason: "aborted"`，不发出失败广播。',
-    result:
-      '本轮未在本地安装 `openclaw` 依赖运行测试；结论基于固定提交 `fe28d80a3e9dbca57bd957c5dffc0d482d1b7e14` 源码与测试文件的静态核对，并通过 `npm run check:sources` 在线校验全部 3 条引用路径、行号与符号文本。',
-    limit:
-      '未执行本地测试；仅核对 `!hasAbortMarker(clientRunId)` 主路径，未覆盖客户端提前写入 abort marker 的竞态分支或真实线上延迟/SLA 表现。',
-    command:
-      '在 openclaw 仓库根目录安装依赖后运行：pnpm test src/gateway/server-methods/chat.directive-tags.test.ts -t "recorded interruption with partial output"',
+    input: "基准用同一聊天回归对照中断后半条回复、正常完成与运行失败。续版让模型以 length 结束，再返回一条不调用工具的进展摘要。",
+    assertion: "基准只持久化一条 Partial agent reply，dedupe 写 timeout/aborted，agent.wait 返回 error/aborted，无失败广播。续版保留 error/length、未完成提示和 summaryAsTitle，已选出的具体错误保留原信息。",
+    result: "基准 fe28d80a 已静态核对，三条原引用曾通过 npm run check:sources；续版静态对应错误分支与事件断言。",
+    limit: "未运行上游测试。基准主路径未覆盖客户端先写 abort marker 的竞态，也未验证真实供应商长度限制、回顾质量或线上延迟。",
+    command: "# fe28d80a · 在上游仓库根目录运行\npnpm test src/gateway/server-methods/chat.directive-tags.test.ts -t \"recorded interruption with partial output\"",
   },
   invariants: [
     '运行时中止（`runtimeCancelled`）时，回复收尾状态为 `"aborted"` 而非 `"final"`，且不触发 `readCompletionError()` 失败分支。',
@@ -140,11 +169,18 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/openclaw/openclaw/commit/fe28d80a3e9dbca57bd957c5dffc0d482d1b7e14',
       change: '在聊天派发收尾中明确区分中止与正常完成/失败，使部分输出与 `stopReason: "aborted"` 可并存记录。',
     },
+    {
+      "date": "2026.12.31",
+      "ref": "b9228359",
+      "url": "https://github.com/openclaw/openclaw/commit/b92283591097a10dc9a8ccd0e164e3288f8a40de",
+      "change": "补长度耗尽的回顾正文与未完成终态。"
+    },
   ],
   engineeringChecklist: [
     '设计流式聊天网关的状态机时，把“已产出部分文本”与“运行是否正常结束”拆成两个正交维度，允许 `aborted` 与部分正文并存。',
     '在去重表、等待接口和前端事件流里统一透传 `stopReason`，避免前端或监控把用户中止误报成成功或系统超时。',
     '写回归测试时，用同一夹具同时断言持久化记录、去重表、等待接口与广播事件四处视图，防止某一层口径漂移。',
+    "同时比对 length 回顾正文、errorNotice、summaryAsTitle 和生命周期 phase，避免正文存在被误算为成功。",
   ],
   relatedLessonIds: ['agent-loop-protocol', 'background-tasks'],
   relatedArticleIds: ['openai-unrolling-codex', 'anthropic-managed-workflow-runs'],
