@@ -87,6 +87,61 @@ const teardown: SourceTeardown = {
       role: 'writer 锁定时清理有界失败且原领取仍有效，释放锁后回收并恢复连接超时',
       commitSha: '674a9cc37f81eda19c590d381b5e46f8760e72aa',
     },
+    {
+      id: "sqlite-claim",
+      path: "backend/packages/harness/deerflow/persistence/scheduled_tasks/sql.py",
+      symbol: "claim_due_tasks",
+      lines: [
+        492,
+        550
+      ],
+      role: "SQLite 挑候选与领取租约",
+      commitSha: "58a9d6300f4ed873b6f3efcbac0dbdf005d4c6f9"
+    },
+    {
+      id: "pause-race",
+      path: "backend/tests/test_scheduled_task_dispatch_race.py",
+      symbol: "lease_owner",
+      lines: [
+        286,
+        350
+      ],
+      role: "并发领取和暂停",
+      commitSha: "58a9d6300f4ed873b6f3efcbac0dbdf005d4c6f9"
+    },
+    {
+      id: "cursor-projection",
+      path: "backend/packages/harness/deerflow/persistence/scheduled_task_runs/projection.py",
+      symbol: "has_later_cron_cursor",
+      lines: [
+        67,
+        110
+      ],
+      role: "投影前识别已超前游标",
+      commitSha: "9e30379a5581e3fa4c3b468732de9edc9f1b3ddb"
+    },
+    {
+      id: "launch-accounting",
+      path: "backend/packages/harness/deerflow/persistence/scheduled_task_runs/projection.py",
+      symbol: "account_launch",
+      lines: [
+        151,
+        168
+      ],
+      role: "运行次数入账边界",
+      commitSha: "9e30379a5581e3fa4c3b468732de9edc9f1b3ddb"
+    },
+    {
+      id: "late-ack",
+      path: "backend/tests/test_scheduler_unschedulable_task.py",
+      symbol: "test_late_gateway_response_preserves_the_recovered_cron_slot",
+      lines: [
+        97,
+        132
+      ],
+      role: "交接后放行旧 Acknowledgement",
+      commitSha: "9e30379a5581e3fa4c3b468732de9edc9f1b3ddb"
+    }
   ],
   sections: [
     {
@@ -105,13 +160,35 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['outbox-release', 'outbox-stale', 'outbox-test', 'sqlite-wait'],
     },
+    {
+      heading: "SQLite 在挑候选之前取得写事务",
+      body: [
+        "`58a9d630` 处理 SQLite 领取边界。调度器准备领到期项时，管理员已持有 SQLite 写事务，正在暂停同一任务。领取方在读候选前先执行 `BEGIN IMMEDIATE`，等暂停提交后只读到新状态。回归用 SQL 监听确认领取方确实开始争夺 writer，然后放行暂停；暂停返回 paused、领取结果为空、最终行仍 paused 且没有 lease owner。"
+      ],
+      evidence: [
+        "sqlite-claim",
+        "pause-race"
+      ]
+    },
+    {
+      heading: "迟到的启动响应不能把恢复过的 cron 再推进",
+      body: [
+        "`9e30379a` 处理另一个时序。网关先接受运行但旧协程还未拿到响应，接管者可按持久记录恢复并推进时钟。投影检查 occurrence 是否仍可推进以及游标是否已经超前，运行计数按 occurrence 的首次入账。",
+        "测试让恢复先得出原时刻后两分钟的槽位，放行旧响应后下一槽仍保持该时间，计数仍为 1。只按收到启动响应次数投影会漏期或多记。"
+      ],
+      evidence: [
+        "cursor-projection",
+        "launch-accounting",
+        "late-ack"
+      ]
+    }
   ],
   verification: {
-    input: '固定提交 `c68ee2c8` 的 `app/scheduler/service.py` 与 `test_scheduled_task_dispatch_race.py`：在领取后、批中途和轮询器取消三个时点触发停机。 补一批四条通知，在第二条实际开始发送后触发取消。',
-    assertion: '未启动任务的租约被释放并可由对端立即领取；已入队/运行中任务及较新状态不被覆盖。 后两条即时可领且两类 attempts 为零，中断项只在 stale 重置后恢复。',
-    result: '按 `c68ee2c8` 静态核对调度器源码和三组竞态断言。通知演进按 `674a9cc3` 静态核对 SQLite 和假 IM 夹具，本次未执行上游测试。',
-    limit: '未运行本地 pytest，且租约交接不等同于下游完成通知的端到端幂等。 发送异常无需推断供应商是否收到消息。',
-    command: '在 deer-flow/backend 目录安装依赖后运行：pytest -q tests/test_scheduled_task_dispatch_race.py -k "releases"',
+    input: "固定提交 `c68ee2c8` 的 `app/scheduler/service.py` 与 `test_scheduled_task_dispatch_race.py`：在领取后、批中途和轮询器取消三个时点触发停机。 补一批四条通知，在第二条实际开始发送后触发取消。 此次还核对在 SQLite 争取领取时并发 pause，另先恢复 cron 再释放旧网关响应。",
+    assertion: "未启动任务的租约被释放并可由对端立即领取；已入队/运行中任务及较新状态不被覆盖。 后两条即时可领且两类 attempts 为零，中断项只在 stale 重置后恢复。 此次还核对SQLite 先提交 pause，后到的领取为空且 lease_owner 为空。已恢复的下次运行时间和计数不被旧响应覆盖。",
+    result: "静态核对固定版本源码和测试断言，未运行上游测试。",
+    limit: "SQL 竞争与网关迟到响应取自各自提交。",
+    command: "# c68ee2c8 · 在 backend 目录运行\npytest -q tests/test_scheduled_task_dispatch_race.py -k \"releases\"",
   },
   invariants: ['调度器停机或轮询器取消时，只释放尚未启动的租约，绝不重置或覆写已入队/运行中任务的状态。',
     '退租操作必须带 owner/状态条件保护，防止覆盖对端或下游写入的较新状态。', '通知 outbox 的即时归还只处理尚未发出的领取项。'],
@@ -134,9 +211,24 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/bytedance/deer-flow/commit/674a9cc37f81eda19c590d381b5e46f8760e72aa',
       change: '补充通知 outbox 被取消时仅归还未开始派发，保留发送中项目的过期恢复路径。',
     },
+    {
+      date: "2026.12.31",
+      ref: "58a9d630",
+      url: "https://github.com/bytedance/deer-flow/commit/58a9d6300f4ed873b6f3efcbac0dbdf005d4c6f9",
+      change: "SQLite 领取和暂停使用先取写事务的顺序。"
+    },
+    {
+      date: "2026.12.31",
+      ref: "9e30379a",
+      url: "https://github.com/bytedance/deer-flow/commit/9e30379a5581e3fa4c3b468732de9edc9f1b3ddb",
+      change: "恢复时钟后的迟到回执不重复推进时钟或记账。"
+    }
   ],
   engineeringChecklist: ['批量领取型调度器在 `try/finally` 或取消处理中追踪“已派发索引”，只退还剩余未启动子集的租约。',
-    '退租 SQL/存储更新必须带原 owner 与未启动前置条件，避免覆盖并发推进的新状态。', '同批四条让首条完成、第二条发送中取消，分别验证即时可领项、计数与超时恢复项。'],
+    '退租 SQL/存储更新必须带原 owner 与未启动前置条件，避免覆盖并发推进的新状态。', '同批四条让首条完成、第二条发送中取消，分别验证即时可领项、计数与超时恢复项。',
+    '在 SQLite pause 未提交时发起 claim，用 SQL 监听确认争用顺序。放行后校验任务状态、租约和返回列表。',
+    '让恢复先写下一次 cron，再放行原网关响应，对照下一次时间和运行计数。',
+  ],
   relatedLessonIds: ['agent-loop-protocol', 'multi-agent-and-harness2'],
   relatedArticleIds: ['anthropic-harness-long-running-apps'],
 };

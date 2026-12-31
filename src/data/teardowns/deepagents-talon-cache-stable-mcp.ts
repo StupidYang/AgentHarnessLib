@@ -10,9 +10,9 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261216,
   title: 'DeepAgents Talon 工具目录变化时，如何保留稳定入口又不丢工具审批？',
-  subtitle: '拆解 `DeferredMCPMiddleware`：把面向模型的稳定调度入口与实时 MCP 工具目录分离，同时守住目标工具的审批谓词。',
+  subtitle: "对照 Talon 自有路由与 LangChain 调度，追踪工具可见性、参数校验和目标审批。",
   difficulty: '进阶',
-  readMinutes: 3,
+  readMinutes: 6,
   oneLiner:
     'MCP 服务器经常动态增删或重载工具。如果把几十上百个动态工具直接铺平塞进每次请求的 `tools` 定义，目录一变提示词前缀就抖动；但如果粗暴套一层通用代理工具，原本按工具名配置的人工审批又可能失效。DeepAgents Talon 用 `DeferredMCPMiddleware` 将“稳定入口声明”“当前可见目录”和“目标工具审批”分成三层。',
   keyFindings: [
@@ -20,6 +20,7 @@ const teardown: SourceTeardown = {
     '`guard_approval()`（L209-224）包装目标工具原有的审批配置（`InterruptOnConfig`）：对合法路由后的目标工具调用，继续执行目标工具自身的 `when(request)` 审批谓词；而未经过稳定入口路由的直接调用会被 `_is_unrouted()` 拦截并在 `awrap_tool_call()` 返回错误提示。',
     '重载 MCP 目录时，测试 `test_reload_keeps_inflight_tools_callable` 与 `test_dispatch_only_exposes_visible_mcp_tools` 验证了入口声明稳定、调度按当前可见目录生效，且在途工具不因重载突然不可调用。',
     '后续轮次时钟附在开场消息的持久元数据上，构造模型请求时再写入消息副本，避免时间改写共享系统提示。',
+    "迁移后 LangChain 接管搜索和派发，Talon 仍检查本轮可见性、实际派发身份和目标审批。",
   ],
   sourceFiles: [
     {
@@ -148,9 +149,75 @@ const teardown: SourceTeardown = {
       lines: [388, 443],
       role: '对照有无读取权限的工具列表',
     },
+    {
+      id: "langchain-discovery",
+      path: "libs/talon/deepagents_talon/mcp_middleware.py",
+      symbol: "deferred_mcp_middleware",
+      lines: [
+        43,
+        110
+      ],
+      role: "按规模选择即时声明或统一调度，并保留服务器可用性列表",
+      commitSha: "25f5984f8b066c5ee6ed5ba6e1a8e574f0e6d9ae"
+    },
+    {
+      id: "langchain-guard",
+      path: "libs/talon/deepagents_talon/mcp_middleware.py",
+      symbol: "guard_approval",
+      lines: [
+        124,
+        164
+      ],
+      role: "按本轮过滤后的目录和实际调用归属，保留目标审批",
+      commitSha: "25f5984f8b066c5ee6ed5ba6e1a8e574f0e6d9ae"
+    },
+    {
+      id: "langchain-capture",
+      path: "libs/talon/deepagents_talon/mcp_middleware.py",
+      symbol: "capture",
+      lines: [
+        166,
+        205
+      ],
+      role: "在父类重写之前保存 dispatch ID 与名字匹配，检查非法直接调用",
+      commitSha: "25f5984f8b066c5ee6ed5ba6e1a8e574f0e6d9ae"
+    },
+    {
+      id: "langchain-dispatch-test",
+      path: "libs/talon/tests/unit_tests/test_skill_mcp.py",
+      symbol: "test_mcp_dispatch_uses_target_approval",
+      lines: [
+        167,
+        249
+      ],
+      role: "目录、隐藏工具、稳定绑定、审批及执行的联合断言",
+      commitSha: "25f5984f8b066c5ee6ed5ba6e1a8e574f0e6d9ae"
+    },
+    {
+      id: "langchain-worker-test",
+      path: "libs/talon/tests/unit_tests/test_skill_mcp.py",
+      symbol: "test_worker_catalog_uses_only_attached_tools",
+      lines: [
+        634,
+        714
+      ],
+      role: "主代理或 Planner 发起的 worker 只用附带工具",
+      commitSha: "25f5984f8b066c5ee6ed5ba6e1a8e574f0e6d9ae"
+    },
+    {
+      id: "langchain-unavailable",
+      path: "libs/talon/tests/unit_tests/test_mcp_search.py",
+      symbol: "test_discovery_reports_unavailable_servers",
+      lines: [
+        29,
+        67
+      ],
+      role: "eager 下服务器不可用列表仍可见，开关关闭则无中间件",
+      commitSha: "25f5984f8b066c5ee6ed5ba6e1a8e574f0e6d9ae"
+    },
   ],
-  diagramTitle: 'DeepAgents Talon：稳定入口声明、实时可见目录与目标审批三层解耦',
-  diagramCaption: '模型只看到稳定的 MCP 入口工具（list/describe/call），运行时按当前目录路由并沿用目标工具的审批策略。',
+  diagramTitle: "基准版本的稳定入口、可见目录与目标审批",
+  diagramCaption: "基准版本的自有调度把实时目录放在模型工具声明之后。后文另核 LangChain middleware 迁移版本。",
   diagramSvg: `<svg viewBox="0 0 820 246" width="820" height="246" role="img" aria-label="DeepAgents Talon 稳定入口与实时 MCP 目录解耦">
   <rect x="1" y="1" width="818" height="244" rx="14" fill="var(--bg-elevated)" stroke="var(--border)" />
 
@@ -220,13 +287,28 @@ const teardown: SourceTeardown = {
         "clock-image"
       ]
     },
+    {
+      heading: "把搜索交给 LangChain 后，谁验证工具真的能调用？",
+      evidence: [
+        "langchain-discovery",
+        "langchain-guard",
+        "langchain-capture",
+        "langchain-dispatch-test",
+        "langchain-worker-test",
+        "langchain-unavailable"
+      ],
+      body: [
+        "在迁移版本，父类 `ToolSearchMiddleware` 负责 `search_tools` 和 dispatcher。Talon 仍从本轮经过 Skill 等过滤的 `request.tools` 构建 `available`，在父类把调用改写成目标名之前记录唯一 dispatch call ID 和目标。审批包装要求本轮可见、ID 对上实际路由且参数有效，再执行该目标原有条件。只猜出隐藏目标名，或脱离 dispatcher 试图调用延迟工具，都会被拒绝。",
+        "测试只把 `records_search` 和归档查询放进可见目录， `hidden_search` 不进入描述。绑定保持稳定，审批挂在带默认值后的目标参数上，批准才产生一次效果。eager 模式可以直接带已可见工具，另给不可用服务器留列表；关闭发现时不会偷偷创建该 middleware。另用已配置 read_file 的 Worker 对照按任务附带 worker_records 的 Worker，只有后者获得并执行目标工具。"
+      ]
+    },
   ],
   verification: {
-    input: "固定版本目录重载、读写权限与 eager 阈值样本；后续版本录制 Main、Planner、Worker 模型载荷和含图像的用户历史。",
-    assertion: "原有稳定调度遵守实时工具可见性与目标审批。后续版本时钟出现在发送的开场消息，内部元数据不出现在 provider 载荷，历史原文仍保持。",
-    result: "本次仅静态核对新版本源码与测试，未本地执行。",
-    limit: "没有实测提示词缓存命中率、费用或真实提供方中的多模态回放。",
-    command: "在对应上游版本的 Talon 测试环境运行 tests/unit_tests 下的 test_mcp_adapter.py、test_model_selection.py 和 test_media_blobs.py 中的相应用例。"
+    input: "基准目录重载、工具权限与阈值。后续模型载荷中的开场时钟和图像原文。迁移版本再放入隐去工具、服务器不可用、目标审批和局部 Worker 工具目录。",
+    assertion: "基准和迁移各按自己的调度实现核路径；迁移中合法路由才过目标审批，隐藏名不可查，worker 只用附带工具。时钟只在模型输入副本渲染。",
+    result: "本次仅静态核对固定提交源码与测试，未本地执行上游测试。",
+    limit: "未测真实模型缓存和费用，版本各自单独断言。",
+    command: "# 25f5984f · 在上游仓库根目录运行\npytest -q libs/talon/tests/unit_tests/test_mcp_search.py libs/talon/tests/unit_tests/test_skill_mcp.py"
   },
   invariants: [
     '超过 eager 阈值时，动态 MCP 工具从模型 `tools` 声明中隐去，仅通过稳定入口按当前可见集合路由。',
@@ -267,12 +349,19 @@ const teardown: SourceTeardown = {
       url: "https://github.com/langchain-ai/deepagents/commit/fef7771d4c022d2aacff577db014c94b75ddedc0",
       change: "补入每轮时间的写入与模型输入渲染，核内部元数据、工具前缀、图像归档及摘要重放的边界。"
     },
+    {
+      date: "2026.12.31",
+      ref: "25f5984f",
+      url: "https://github.com/langchain-ai/deepagents/commit/25f5984f8b066c5ee6ed5ba6e1a8e574f0e6d9ae",
+      change: "新增 LangChain ToolSearchMiddleware 迁移后的目录、派发身份、目标审批和 Worker 可见范围验证。"
+    },
   ],
   engineeringChecklist: [
     '引入通用 MCP 路由/调度代理工具以稳定提示词前缀时，务必把底层目标工具的审批谓词桥接到路由后的目标调用上。',
     '把“模型可见的入口声明”和“运行时允许调用的当前目录”分开维护，禁止模型绕过入口直调隐藏工具。',
     '目录热重载时保留在途工具句柄，不要在执行中途直接替换销毁正在运行的客户端映射。',
     '两次派发不同用户输入，对比供应商序列化载荷中的 system、tools、开场消息和工作区存档；在含图片及摘要恢复时各核对一次时钟落点。',
+    "用同一目录对照 eager 与 discovery。给合法目标发起批准，再试隐藏名、直接调用以及 Worker 未附带工具时的绑定。",
   ],
   relatedLessonIds: ['tools-and-mcp', 'context-engineering'],
   relatedArticleIds: ['anthropic-building-effective-agents'],

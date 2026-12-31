@@ -19,6 +19,7 @@ const teardown: SourceTeardown = {
     '前台压缩按收到的模型用量写记录。重写与分叉测试检查已有收据能否只计一次。',
     '空闲预热有单独的执行路径。没有这类收据，不能据此断定没有发生模型调用。',
     '恢复压缩把公开请求边界与内部账目归属分开，旧 session entry ID 不能成为新 transcript 的锚点。',
+    "首保留段可以完整存在于有界读取结果，fork 插件状态与冷摘要请求另有各自保留规则。",
   ],
   sourceFiles: [
     {
@@ -145,6 +146,105 @@ const teardown: SourceTeardown = {
       lines: [374, 446],
       role: '内部 recorder 累加报告的用量，失败或取消仍可核到已提交的压缩记录',
     },
+    {
+      "id": "restore-window",
+      "commitSha": "9f8251169f501d566cf7852b359cc464f28515fb",
+      "path": "src/config/sessions/session-accessor.sqlite-active-context-read.ts",
+      "symbol": "selected.active_position",
+      "lines": [
+        623,
+        675
+      ],
+      "role": "按活跃位置找锚点并解析逻辑父链。"
+    },
+    {
+      "id": "restore-range",
+      "commitSha": "9f8251169f501d566cf7852b359cc464f28515fb",
+      "path": "src/config/sessions/session-actor-bounded-history.ts",
+      "symbol": "firstKeptRanges.set",
+      "lines": [
+        134,
+        198
+      ],
+      "role": "判定被省去的行是否确实落入首保留范围。"
+    },
+    {
+      "id": "restore-test",
+      "commitSha": "9f8251169f501d566cf7852b359cc464f28515fb",
+      "path": "src/agents/embedded-agent-runner/run/request-boundary-compaction.test.ts",
+      "symbol": "does not summarize again when the kept history starts",
+      "lines": [
+        727,
+        775
+      ],
+      "role": "旧系统提示居首时请求数为零，紧窗报告丢历史。"
+    },
+    {
+      "id": "order-test",
+      "commitSha": "9f8251169f501d566cf7852b359cc464f28515fb",
+      "path": "src/config/sessions/session-accessor.sqlite-bounded-context.test.ts",
+      "symbol": "reports lost kept history by chat order",
+      "lines": [
+        708,
+        790
+      ],
+      "role": "紧窗、乱序写入和摘要自身检查点。"
+    },
+    {
+      "id": "fork-custom-source",
+      "commitSha": "97d7fb34d2094996bf0f79c61dfc5af6b311537d",
+      "path": "src/config/sessions/session-accessor.sqlite-active-context-read.ts",
+      "symbol": "MAX_OLDER_CUSTOM_ENTRIES",
+      "lines": [
+        615,
+        665
+      ],
+      "role": "完整 thread fork、短 helper 和旧条目预算。"
+    },
+    {
+      "id": "fork-test",
+      "commitSha": "97d7fb34d2094996bf0f79c61dfc5af6b311537d",
+      "path": "src/config/sessions/session-accessor.parent-fork-context.test.ts",
+      "symbol": "carries every custom entry a plugin saved",
+      "lines": [
+        568,
+        627
+      ],
+      "role": "三个 fork 读回槽与旧项超限对照。"
+    },
+    {
+      "id": "cold",
+      "commitSha": "b24d69aa1b08cbd102454fc9250a7b63b569d3ba",
+      "path": "src/agents/sessions/compaction/checkpoint.ts",
+      "symbol": "fitColdHistory",
+      "lines": [
+        909,
+        957
+      ],
+      "role": "给冷摘要组装能放下的历史。"
+    },
+    {
+      "id": "cold-test",
+      "commitSha": "b24d69aa1b08cbd102454fc9250a7b63b569d3ba",
+      "path": "src/agents/sessions/compaction/checkpoint.test.ts",
+      "symbol": "drops the oldest messages",
+      "lines": [
+        781,
+        827
+      ],
+      "role": "4K 窗口留 1K 回复后仍带最近问句。"
+    },
+    {
+      "id": "decision",
+      "commitSha": "b24d69aa1b08cbd102454fc9250a7b63b569d3ba",
+      "path": "src/agents/sessions/compaction/checkpoint.test.ts",
+      "symbol": "keeps the normal request history",
+      "lines": [
+        1175,
+        1205
+      ],
+      "role": "扩大回复会改变旧用户决定时退回正常回复上限。"
+    },
   ],
   diagramTitle: '两轮摘要都省略了路径',
   diagramCaption: '文件清单示例取自 0c619f5b 的检查点测试。用量示例另见 ccb3f73b 的集成测试。',
@@ -225,12 +325,46 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['request-address', 'accounting-owner', 'request-cases', 'recovery-usage'],
     },
+    {
+      "heading": "旧系统提示排在保留段开头，仍可继续用已有摘要",
+      "body": [
+        "保存一个旧摘要，让首保留项指向之前的系统提示，再写新对话。重开时依据活跃分支确认省去的行是否踩到真实保留段。夹具限 10 条时保留范围完好，prepareRequest 返回 undefined，模型请求数零；减到 4 条则应报告 historyDropped=true、shouldCompact=true。",
+        "乱序物理行的用例先把回复写在问题前，再读 1 到 8 条的不同窗口。判据随应保留的问答是否在视图里变化。另一条摘要自身检查点用摘要 ID 作 firstKeptEntryId，整体窗口 truncated 仍可为真，但摘要的保留段没有 truncated。两种标记各说明一个边界。"
+      ],
+      "evidence": [
+        "restore-window",
+        "restore-range",
+        "restore-test",
+        "order-test"
+      ]
+    },
+    {
+      "heading": "分叉插件状态不能根据模型历史去留一起裁",
+      "body": [
+        "例子把同一插件的两个进度 step 及一个配置值写在压缩前。在完整 fork、近期 fork 和短 helper 三次读取都找回三份值。短 helper 另查索引完整性，再尝试携带整个旧段。10,000 条全留，10,001 条、旧前缀未索引或预算样本超过 16 MiB，则旧段一起省掉，当前区间的状态与后续条目仍保留。测试还检查 helper 与完整 fork 构出的模型消息相等。"
+      ],
+      "evidence": [
+        "fork-custom-source",
+        "fork-test"
+      ]
+    },
+    {
+      "heading": "冷路径先让摘要看到窗内仍可使用的决定",
+      "body": [
+        "另一个版本没有可复用前缀，仍遍历原消息，为摘要指令和输出预留容量，留下符合预算的历史。把模型窗设为 4,000、预留回复 1,000，发送内容不会超过估计输入预算，仍含最后一个 Ask 11。另一夹具尝试把回复上限调到 24,000；若该请求会让历史中一条 KEY 决定丢失或变短，就恢复 16,000 的普通上限，实际发送历史与通常冷请求一致。"
+      ],
+      "evidence": [
+        "cold",
+        "cold-test",
+        "decision"
+      ]
+    },
   ],
   verification: {
-    input: '连续两次摘要不提文件名、替换很长的路径、重算和分叉用量、用过期 session ID 执行恢复压缩，以及注入 recorder 报告后的失败或取消。',
-    assertion: '清单能从结构化记录重建。超出比例时省略文件段但保留 details。重写前后 1,100 不变，分叉后总量为 1,107。插件普通上下文只在 transcript 地址相同时收到原请求 entry ID。',
-    result: '静态核对固定提交的实现与测试断言。数字来自上游合成用例，400 与 100 是用于说明比例的算例。',
-    limit: '未运行 OpenClaw 集成套件或向供应商对账。旧 session 的 recorder 归属来自静态分支，地址失配用例只断言公开 entry ID 消失。150 的本地计数来自独立失败和取消用例，不代表跨会话账单写入。',
+    input: "基准连续两次生成不提文件名的摘要，再加极长路径、重算与分叉用量，并模拟旧 session ID 和 recorder 报告后的失败。续版分别构造旧提示首保留、乱序写入、summary-only、超限 fork 与 4K 冷摘要。",
+    assertion: "文件清单可从 details 重建，过长时仅省略摘要里的文件段。重写前后用量 1,100 不变，fork 后合计 1,107。插件只在 transcript 地址相同时看到原 entry ID；另一失败回归的本地计数仍是 150。续版完整保留段不重发摘要，短 helper 超限整体省去旧 custom entries，冷路径留 1K 回复时仍保留最后一问，扩大回复会丢关键决定时保持 16K 上限。",
+    result: "静态比对各固定版本的实现与断言。1,100、1,107 和 150 来自各自合成回归，400 和 100 是说明比例的算例。",
+    limit: "未执行 OpenClaw 集成套件，未验证供应商缓存或账单。旧 session 的内部 recorder 归属来自源码分支，地址失配测试只断言公开 entry ID 消失，150 不代表跨会话账单写入。",
   },
   invariants: ['结构化文件列表独立于摘要中是否展示文件段。', '重写和重算已有摘要收据时，应保持原用量与计费日。', '空闲预热和前台压缩须分别核查记录路径。'],
   crossRepoCompare: [
@@ -279,8 +413,30 @@ const teardown: SourceTeardown = {
       change: '【T-29-E3 演进】`attempt-prompt-build.ts` 在跨本地午夜继续既有压缩检查点时保留原提示前缀日期，换载新回合后切新日期（静态核验，不推断上游计费）。',
     },
     { date: '2026.12.29', ref: 'a96e08c · T-703', url: 'https://github.com/openclaw/openclaw/commit/a96e08c8caa1dc5e7e65a8ddf6003111881a33c5', change: '补充恢复压缩对请求 transcript 入口与摘要账目归属的不同匹配条件。' },
+    {
+      "date": "2026.12.31",
+      "ref": "9f825116",
+      "url": "https://github.com/openclaw/openclaw/commit/9f8251169f501d566cf7852b359cc464f28515fb",
+      "change": "补有界重新打开检查点的保留段判断。"
+    },
+    {
+      "date": "2026.12.31",
+      "ref": "97d7fb34",
+      "url": "https://github.com/openclaw/openclaw/commit/97d7fb34d2094996bf0f79c61dfc5af6b311537d",
+      "change": "补完整 thread fork 与短 helper 携带插件状态的差异。"
+    },
+    {
+      "date": "2026.12.31",
+      "ref": "b24d69aa",
+      "url": "https://github.com/openclaw/openclaw/commit/b24d69aa1b08cbd102454fc9250a7b63b569d3ba",
+      "change": "补冷摘要输入预算及不能牺牲关键决定的对照。"
+    },
   ],
-  engineeringChecklist: ['让压缩恢复轮换 session ID，分别采样插件的公开边界与账目 recorder。', '同时检查摘要正文和结构化记录，分别判断字段遗失与预算省略。', '强制重算时同时比较总量和归属日期。', '对无回执、收据写入失败和未覆盖的预热调用分别记录。'],
+  engineeringChecklist: [
+    '让压缩恢复轮换 session ID，分别采样插件的公开边界与账目 recorder。', '同时检查摘要正文和结构化记录，分别判断字段遗失与预算省略。', '强制重算时同时比较总量和归属日期。', '对无回执、收据写入失败和未覆盖的预热调用分别记录。',
+    "造首保留为旧提示、摘要自身和乱序写入的问答三例，比较 guard 与模型请求数。",
+    "以短 helper 对照 10,000/10,001 条旧插件记录，并单独检查会发给模型的历史。",
+  ],
   relatedLessonIds: ['context-engineering', 'memory-and-long-running'],
   relatedArticleIds: ['anthropic-context-engineering', 'openai-harness-engineering'],
 };

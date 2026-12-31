@@ -12,7 +12,7 @@ const article: SourceTeardown = {
   title: '输出流断了以后，OpenSandbox 的命令、进程和会话各停在哪一步？',
   subtitle: '用三处实现区分取消触发、退出确认和隔离会话的存续',
   difficulty: '进阶',
-  readMinutes: 10,
+  readMinutes: 12,
   oneLiner: 'HTTP 前台命令断连、Kubernetes 任务 Stop 和隔离会话中的单次中断发生在三个不同入口。把它们放在一起比较，可以看清收到取消、收到进程退出确认和还能继续使用原会话各需要什么证据。',
   keyFindings: [
     'HTTP 前台命令默认独立于 SSE 连接运行。显式选择断连取消才把请求关闭变成进程组信号。',
@@ -149,6 +149,11 @@ const article: SourceTeardown = {
       role: '验证升级后会话死亡、记录仍保留且拒绝后续执行',
       commitSha: '83ea27fe956840e6337670f868e17b341f20d98c',
     },
+    { id: 'exec-output-result', commitSha: '8a9c56662db39d942a1c73ef8b0a9adf037fc6b0', path: 'components/execd/pkg/runtime/command.go', symbol: 'commandOutputErrors', lines: [341, 391], role: '结合进程 Wait 和输出收集决定终态' },
+    { id: 'exec-output-test', commitSha: '8a9c56662db39d942a1c73ef8b0a9adf037fc6b0', path: 'components/execd/pkg/web/controller/command_exit_code_test.go', symbol: 'TestRunCommandFinalOutputFailure', lines: [96, 174], role: '分别断言零退出码、退出 7 及 timeout 时的状态和流事件' },
+    { id: 'cli-outcome', commitSha: 'a6ce0bd0d87176ab8755c1676c2a9807195f7eda', path: 'cli/src/opensandbox_cli/commands/command.py', symbol: '_local_exit_code', lines: [142, 169], role: '控制台规范远端失败码与缺失终态' },
+    { id: 'cli-wire-test', commitSha: 'a6ce0bd0d87176ab8755c1676c2a9807195f7eda', path: 'cli/tests/test_commands.py', symbol: 'test_failed_foreground_run_exits_with_remote_code', lines: [2672, 2722], role: '在真 SDK 的假流中保留 stdout 和状态码边界' },
+    { id: 'cli-wait-test', commitSha: 'a6ce0bd0d87176ab8755c1676c2a9807195f7eda', path: 'cli/tests/test_commands.py', symbol: 'test_error_with_zero_exit_code_is_not_success', lines: [3097, 3113], role: '状态缺退出码或退出码为零却有错误时 CLI 失败' },
   ],
   sections: [
     {
@@ -196,22 +201,54 @@ const article: SourceTeardown = {
         'escalation-test',
       ],
     },
+    {
+      heading: '进程已经 exit 0，最后一次读输出还能让整个命令失败',
+      body: [
+        '8a9c5666 的 execd 先等进程、取消 watcher 与输出读取收尾。进程 Wait 成功时，状态仍保存它的实际退出码 0；如果 stdout 或 stderr 最终收集出错，同时记录错误并返回失败，跳过 execution_complete。进程本身失败则保留 CommandExecError 或 CommandTimeout，在 traceback 追加输出采集错误。',
+        '回归让子进程把输出文件挪走，已打开的描述符仍可写，服务端最终重新打开路径失败。两种 exit 0 用例收到 RuntimeError，状态仍有 exitCode=0。exit 7 和超时的分支保留各自原始失败类型，后面带最终输出读取错误。HTTP 流已经开始，因此这些失败都是已建立响应中的错误事件。',
+      ],
+      evidence: ['exec-output-result', 'exec-output-test'],
+    },
+    {
+      heading: 'CLI 要把有效的远端失败码送给本地脚本',
+      body: [
+        'a6ce0bd0 的 CLI 独立读取 SDK 的执行结果。远端报告失败并有 1 到 255 的码时本地直接返回该值，缺失、负数、超过 255 或明确失败却报 0 则统一返回 1。兼容旧服务时 SDK 还可能从错误 evalue 取得数字，例如旧事件缺 exit_code，evalue=7 仍得到 7。没有收到完成事件也会失败，后台启动只确认提交而不会报告远端已经退出。',
+        '测试用真实同步 SDK 读回合成 SSE，分别走单条命令与固定 session 命令接口，断言 stdout partial、stderr 的失败文本和实际 CLI 退出码。另一组 command wait 单独验证状态码为零同时带输出错误时仍返回 1。两个提交各自核验，未运行真实 CLI 到 execd 串测。',
+      ],
+      evidence: ['cli-outcome', 'cli-wire-test', 'cli-wait-test'],
+    },
   ],
   verification: {
-    input: '分别运行 HTTP 默认与选入断连模式、能写退出 marker 与忽略 TERM 的进程、慢启动与运行中被中断的隔离会话。',
-    assertion: '比较独立状态查询、进程组是否存在、Stop 返回时文件和退出码，以及同一会话第二次执行的输出或错误。',
-    result: '仅静态核对三个固定版本的源码及上述回归断言，未在本机执行上游测试。',
-    limit: '三处实现分别取自固定提交，不能将 HTTP 断连直接连到 Kubernetes Stop 或隔离会话中断。未验证其他操作系统、真实容器调度或超出进程组的子进程。',
+    input: "分别触发 HTTP 默认与显式断连、优雅停止和忽略 TERM、隔离会话中断与复用。另让进程退出后最终读输出失败，或让旧 SSE 失败事件缺 exit_code。",
+    assertion: "显式断连时检查进程组和状态收尾，Stop 用退出标记、退出码区分优雅与强停，隔离会话用第二次命令验证是否可重用。exit 0 仍可能产生输出采集失败，CLI 在失败时传可用的远端码，否则返回 1。",
+    result: "各入口和固定提交分别静态核对，未执行上游测试。",
+    limit: "HTTP 断连、Stop 和隔离会话不是一条调用链。未验证真实容器调度、进程组外的子进程和跨版本 CLI 联调，目录移动夹具不等同真实磁盘故障。",
   },
   invariants: [
     '断连取消的配置作用于该 HTTP 前台命令入口。',
     'task executor 的强杀分支没有追加一次退出等待。',
     '单次 isolated run 的正常中断与会话级删除有各自的目标进程组和资源路径。',
   ],
+  evolutionLog: [
+    {
+      date: '2026.12.31',
+      ref: '8a9c5666',
+      url: 'https://github.com/opensandbox-group/OpenSandbox/commit/8a9c56662db39d942a1c73ef8b0a9adf037fc6b0',
+      change: '分别记录进程退出值和最终读取输出错误。',
+    },
+    {
+      date: '2026.12.31',
+      ref: 'a6ce0bd0',
+      url: 'https://github.com/opensandbox-group/OpenSandbox/commit/a6ce0bd0d87176ab8755c1676c2a9807195f7eda',
+      change: 'CLI 将远端失败投影为有效的本地退出码。',
+    },
+  ],
   engineeringChecklist: [
     '断开流以后，使用独立查询端点检查命令状态，保留一个默认配置的对照组。',
     '对忽略 TERM 的子进程，在 Stop 返回时间以外再采集最后一次 heartbeat。',
     '把首轮中断放在真正有启动延迟的测试夹具上，随后用同一个 session ID 运行一条无副作用命令。',
+    '对同一个能退出 0 的进程构造末尾日志重新打开失败，检查是否仍发 execution_complete。',
+    '用脚本同时记录本地退出码、stdout 和远程状态的原始 exitCode。',
   ],
 };
 

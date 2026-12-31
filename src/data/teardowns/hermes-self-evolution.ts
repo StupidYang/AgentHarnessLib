@@ -37,6 +37,39 @@ const teardown: SourceTeardown = {
       id: 'ref-3',
       lines: [569, 591],
     },
+    {
+      id: "unreadable-approval",
+      commitSha: "6736195d3690bcf3dc278815fc430ebe47874dcc",
+      path: "approval/write_approval.py",
+      symbol: "write_approval_enabled",
+      lines: [
+        50,
+        87
+      ],
+      role: "解析失败及托管值优先级"
+    },
+    {
+      id: "broken-approval-tests",
+      commitSha: "6736195d3690bcf3dc278815fc430ebe47874dcc",
+      path: "tests/tools/test_write_approval.py",
+      symbol: "test_config_loader_error_holds_the_memory_write",
+      lines: [
+        81,
+        118
+      ],
+      role: "损坏配置、加载失败与旧进程"
+    },
+    {
+      id: "managed-approval-test",
+      commitSha: "6736195d3690bcf3dc278815fc430ebe47874dcc",
+      path: "tests/tools/test_write_approval.py",
+      symbol: "test_managed_value_decides_when_the_user_config_is_broken",
+      lines: [
+        121,
+        148
+      ],
+      role: "管理员策略决定各自子系统"
+    }
   ],
   sections: [
     {
@@ -55,11 +88,22 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['ref-2', 'ref-3'],
     },
+    {
+      heading: "审批策略读取失败时先保管拟写内容",
+      body: [
+        "`6736195d` 在配置可读时按配置判断。若用户文件损坏导致退回默认值，先问管理员是否固定了该子系统的值。没有管理员值时，残存配置可能要求审批就先暂存。加载器直接抛异常也先查管理员设置，否则暂存。测试分别检查待审批记录与实际写入。"
+      ],
+      evidence: [
+        "unreadable-approval",
+        "broken-approval-tests",
+        "managed-approval-test"
+      ]
+    }
   ],
   verification: {
-    input: '无人值守任务请求删除记忆，另一次技能文件更新未通过扫描。',
-    assertion: '删除先产生待审记录；文件更新被拒时恢复旧内容或清除新目标。',
-    result: '已在固定版本 1bcc0459 核对 _background_delete_gate、_guarded_write、rollback_entry。',
+    input: '无人值守尝试删除记忆、技能更新未通过扫描，以及损坏的用户配置配上不同的管理员策略。',
+    assertion: "删除先产生待审记录；文件更新被拒时恢复旧内容或清除新目标。 测试分别检查用户配置不可读时的实际写入和等待审批。",
+    result: '已静态核对原版后台操作和写入回滚，以及 6736195d 的配置读取和审批单测。未运行 pytest。',
     limit: '本次未运行上游测试。未验证所有插件的权限策略，也不保证外部系统的修改可逆。',
   },
   invariants: ['提案已保存、文件已写入、变更已被接受是不同的状态。'],
@@ -94,8 +138,18 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/NousResearch/hermes-agent/commit/1bcc04596f64c18071b0238b5c3d63114ed8beba',
       change: '无人值守的记忆修改暂存审批，技能文件扫描失败则恢复原文件。两条路径不同。',
     },
+    {
+      date: "2026.12",
+      ref: "6736195d",
+      url: "https://github.com/NousResearch/hermes-agent/commit/6736195d3690bcf3dc278815fc430ebe47874dcc",
+      change: "损坏配置可能隐含审批时暂存拟写内容，沿用可确证的管理员策略。"
+    }
   ],
-  engineeringChecklist: ['对照后台新增与删除，分别检查 pending_id 和真实记忆内容。', '让技能扫描拒绝一次更新，再比对旧文件内容和新建目标。'],
+  engineeringChecklist: [
+    '对照后台新增与删除，分别检查 pending_id 和真实记忆内容。',
+    '让技能扫描拒绝一次更新，再比对旧文件内容和新建目标。',
+    '把用户配置损坏与管理员策略显式开关组合，分别查看暂存审批项和已写入状态。',
+  ],
   relatedLessonIds: ['memory-and-long-running', 'project-context-skills'],
   relatedArticleIds: ['anthropic-agent-memory', 'anthropic-claude-code-best-practices'],
 };

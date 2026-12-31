@@ -12,7 +12,7 @@ const article: SourceTeardown = {
   title: 'MCP 启动之间的两道空隙：连接要不要重开，目录变更会不会丢？',
   subtitle: '协议协商失败与目录消费者尚未就绪，需要不同的恢复状态',
   difficulty: '进阶',
-  readMinutes: 8,
+  readMinutes: 11,
   oneLiner: 'Agent 启动一个 MCP 服务后，先要协商协议，再列工具并注册变更处理器。此时有两类容易误以为“已经连上”的竞态：第一种是子进程把迟到的探测当成握手，后续 initialize 失败。第二种是工具目录已经在变，但消费者尚未注册。',
   keyFindings: [
     'stdio 的兼容回退可以关掉失败传输，再用新进程和更明确的协议选项启动。已选 legacy 或共享无 roots 的入口有不同的重开责任。',
@@ -73,6 +73,14 @@ const article: SourceTeardown = {
       lines: [76, 111],
       role: '服务器先发通知再回空列表，晚注册时只回调一次',
     },
+    { id: 'resource-generation', commitSha: '9a92779497f329db426937d3cb5ecadc4bb0977b', path: 'packages/core/src/mcp/client.ts', symbol: 'class ResponseCache', lines: [419, 440], role: '资源与模板列表按启动代写缓存' },
+    { id: 'old-resource-test', commitSha: '9a92779497f329db426937d3cb5ecadc4bb0977b', path: 'packages/core/test/mcp/resource-cache.test.ts', symbol: 'keeps an old list out of the cache', lines: [51, 81], role: '新旧查询交错，两者自身结果与共享命中区分' },
+    { id: 'refresh-lock', commitSha: 'c96299ae8ba4288dfb131e9e5d7ca09725a943af', path: 'packages/core/src/mcp/connection.ts', symbol: 'relist', lines: [179, 232], role: '每类目录刷新依次执行，提交检查当前连接' },
+    { id: 'reconnect-refresh', commitSha: 'c96299ae8ba4288dfb131e9e5d7ca09725a943af', path: 'packages/core/src/mcp/connection.ts', symbol: 'invalidateResources', lines: [390, 402], role: '工具刷新后再失效资源列表与通知 holder' },
+    { id: 'resource-retry-test', commitSha: 'c96299ae8ba4288dfb131e9e5d7ca09725a943af', path: 'packages/core/test/mcp/resource-cache.test.ts', symbol: 'retries failed templates after reconnect', lines: [27, 49], role: '旧目录不复用，资源列表与失败模板按各自周期缓存' },
+    { id: 'slot-failure', commitSha: '09dfb83c19f82aed263d667acaa94343b61feee4', path: 'packages/core/src/mcp/pool.ts', symbol: 'slot.failure = failure', lines: [261, 278], role: '记录共享失败并通知当前 holder' },
+    { id: 'reconnect-auth', commitSha: '09dfb83c19f82aed263d667acaa94343b61feee4', path: 'packages/core/src/mcp/pool.ts', symbol: 'outcome.slot.failure', lines: [381, 429], role: '重新列工具后复查共享连接，并返原认证失败' },
+    { id: 'reconnect-auth-test', commitSha: '09dfb83c19f82aed263d667acaa94343b61feee4', path: 'packages/core/test/mcp/pool.test.ts', symbol: 'reports a shared auth refusal', lines: [192, 225], role: '一方拒绝、另一方目录读取挂起，核对两边结算和一次 discovery' },
   ],
   sections: [
     {
@@ -101,21 +109,53 @@ const article: SourceTeardown = {
         'early-notification-test',
       ],
     },
+    {
+      heading: '同一共享连接能重用，旧资源列表不能继续信任',
+      body: [
+        '9a927794 中，延长到十分钟的 responses 缓存使一份旧列表很容易熬过短暂断开。重新连接时更新资源目录缓存代并清已有 resources/list 与 resources/templates/list。异步读取带上启动时捕获的代；旧请求仍可拿到 list1，但其完成回调不能把它写回供另一工作区读取。测试让 list1 在刷新前后两种时序先后返回，下一次查询仍取 list2，列表查询只发两次。',
+        'c96299ae 把重连 refresh 搬到 connection 层。相同目录种类依次刷新，慢网络调用在生命周期锁之外执行，返回后仅在当前 client 未换时持锁写结果。tools 重新读取成功才走后续 resource 失效和通知，并调度 prompts 和 skills 更新。两个 holder 的资源与模板请求各自缓存：模拟模板第 2 次失败时列表 list2 保留，另一 holder 重试只新增模板请求，最终列表 2 次、模板 3 次。',
+      ],
+      evidence: ['resource-generation', 'old-resource-test', 'refresh-lock', 'reconnect-refresh', 'resource-retry-test'],
+    },
+    {
+      heading: '工具列表等不到回应，认证拒绝仍要结算另一条请求',
+      body: [
+        '09dfb83c 的 pooling 让多个工作区共用一个连接。B 开始重新列工具，服务端故意挂住 tools/list。此时 A 另做 tools/call 收到 401。池把原失败保存在 slot，断开共享连接、通知已持有者；B 的重连等刷新结束后发现连接已撤销，就使用 slot 保存的 needs_auth，而不是宣布 connected。',
+        '回归在释放 tools/list 门闩前先等待 A 进入 needs_auth 且工具调用失败，随后放行并核 B 同状态，服务器 discovery 仍只发生一次。这里的保证是状态传播与请求收敛，没有真实认证登录或凭据交换。',
+      ],
+      evidence: ['slot-failure', 'reconnect-auth', 'reconnect-auth-test'],
+    },
   ],
   verification: {
-    input: '慢启动 stdio 服务返回不支持版本或重复 initialize；另在首次 tools/list 回复前发工具变更通知。',
-    assertion: '比较新进程握手日志、hub shared/private 选择及连接状态。首个工具回调计数为一，重复注册仍为一。',
-    result: '仅静态核对两个固定提交中的实现与测试，未执行上游用例。',
-    limit: '这些测试不验证生产 MCP 服务、工具目录已更新、工具调用重试或协商期间的外部副作用。',
+    input: "模拟 stdio 协商失败，并在首次 tools/list 回复前发变更通知。另把旧资源读、模板读取失败和某一 holder 的认证拒绝分别插入重连。",
+    assertion: "比较握手后进程、shared/private 与连接状态，初次通知仅消费一次，重复注册不增加次数。旧读仍返回原调用者但不能回填共享目录，失败模板重试不重读资源。重列被另一 holder 的认证拒绝打断后，两方都进入 needs_auth，discovery 一次。",
+    result: "对照各固定版源码及测试断言，未运行上游用例。",
+    limit: "未验证生产 MCP 服务、真实 OAuth、协商的外部副作用或工具调用重试。早到通知的计数和缓存刷新是独立回归。",
   },
   invariants: [
     '重开连接是协商阶段有条件的决策，通知回放在相应连接对象内按类别合并。',
     '连接成功与目录可用分别拥有独立的观测断言。',
   ],
+  evolutionLog: [
+    {
+      date: '2026.12.31',
+      ref: '9a927794 / c96299ae',
+      url: 'https://github.com/anomalyco/opencode/commit/9a92779497f329db426937d3cb5ecadc4bb0977b',
+      change: '增加共享缓存重连代和刷新提交顺序，保留初始列表通知的基线。',
+    },
+    {
+      date: '2026.12.31',
+      ref: '09dfb83c',
+      url: 'https://github.com/anomalyco/opencode/commit/09dfb83c19f82aed263d667acaa94343b61feee4',
+      change: '共享连接在重列过程中发生认证拒绝时，保留失败给正在加入的工作区。',
+    },
+  ],
   engineeringChecklist: [
     '让假服务在 discover 与 initialize 两次消息之间改变状态，查看回退到新进程后第一个实际收到的请求。',
     '先让服务返回 tools/list 前发通知，再分别比较一次及两次回调注册的计数。',
     '用测试输出明确区分共享连接的失败、私有连接重开和业务目录刷新。',
+    '让过期读最后完成，分别观察原请求返回与另一 holder 下一次拿到的 cache。',
+    '在 B 的 tools/list 停住时让 A 的 tools/call 返回 401，核对最终两份 needs_auth 和 discovery 数。',
   ],
 };
 

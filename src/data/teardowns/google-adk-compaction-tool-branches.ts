@@ -18,6 +18,7 @@ const teardown: SourceTeardown = {
     '`apps/compaction.py`（L594-640）新增 `_without_tool_sub_branch_events()`，在送入摘要生成器之前按 `event.branch` 剔除工具子代理产生的旁支事件，仅保留主线分支事件参与压缩。',
     '`tests/unittests/apps/test_compaction_tool_branch_e2e.py`（L152-198）在同一历史里同时放入主线用户消息和工具子分支文本，触发压缩后双重断言：summarizer 收到的输入与最终发往模型的请求都**不包含**工具子分支文本。',
     '该测试验证的是当前分支语义隔离，未外推至自定义多分支并行合并图谱。',
+    'T-363 将摘要完成原因和非空正文一起作为替换历史的准入条件。',
   ],
   sourceFiles: [
     {
@@ -33,6 +34,22 @@ const teardown: SourceTeardown = {
       symbol: 'test_compaction_summary_leaves_out_tool_sub_branch_events',
       lines: [152, 198],
       role: '端到端验证主线用户消息进入摘要，而工具子分支文本既不进 summarizer 也不进最终模型请求。',
+    },
+    {
+      id: 'compact-admit',
+      path: 'src/google/adk/apps/llm_event_summarizer.py',
+      symbol: 'maybe_summarize_events',
+      lines: [149, 221],
+      role: '完整终止与用户可见摘要两道门槛',
+      commitSha: '636c3bc77bfd780ed293912286ab8435b07842eb',
+    },
+    {
+      id: 'compact-admit-test',
+      path: 'tests/unittests/apps/test_llm_event_summarizer.py',
+      symbol: 'test_maybe_compact_events_rejects_summary_without_text',
+      lines: [121, 217],
+      role: '不完整和无正文摘要用例',
+      commitSha: '636c3bc77bfd780ed293912286ab8435b07842eb',
     },
   ],
   diagramTitle: 'Google ADK 压缩分支隔离：先剥离工具子分支，再送入 Summarizer',
@@ -79,18 +96,25 @@ const teardown: SourceTeardown = {
         content: '本轮未在本地安装 `google-adk` 依赖运行 pytest；结论基于固定提交 `65403237` 源码与单测静态核对，只覆盖当前分支语义。',
       },
     },
+    {
+      heading: '摘要正文存在，也要能代表完整历史区间',
+      body: [
+        '`636c3bc7` 的 summarizer 从非流式生成迭代器取第一条携带内容的响应。它还记录这一响应的 finish reason，只有兼容的 `None`、`STOP` 与 `FINISH_REASON_UNSPECIFIED` 且含非空可见正文才创建代表起止时间范围的 `EventCompaction`。',
+        '截断响应看起来可能像有效答复，例如只剩下“配送地址是”。若把它覆盖到整个区间，旧地址的完整信息会从上下文消失。固定测试在 `MAX_TOKENS`、`SAFETY`、`OTHER` 下均拿不到压缩事件。即使模型正常用 STOP 结束，空白、纯思考和仅函数调用同样不生成替换事件；可见正文且允许的结束状态则能生成。',
+      ],
+      evidence: ['compact-admit', 'compact-admit-test'],
+    },
   ],
   verification: {
     input:
-      '固定提交 `65403237` 的 `apps/compaction.py` 与 `test_compaction_tool_branch_e2e.py`：同一历史放入主线用户消息和工具子分支文本并触发压缩。',
+      '固定提交 `65403237` 的 `apps/compaction.py` 与 `test_compaction_tool_branch_e2e.py`：同一历史放入主线用户消息和工具子分支文本并触发压缩。 另核对 `636c3bc7` 中同一历史生成多种 finish reason 和空、白、纯思考正文。',
     assertion:
-      'summarizer 输入与压缩后的最终模型请求均不含工具子分支文本，仅保留主线内容。',
+      'summarizer 输入与压缩后的最终模型请求均不含工具子分支文本，仅保留主线内容。 只有允许结束原因和有效可见正文的组合产生 `EventCompaction`。',
     result:
-      '本轮未在本地安装 `google-adk` 依赖运行 pytest；结论基于固定提交 `65403237c1d6c8bed9a04de81d28df8f1bdbbaea` 源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部 2 条引用路径、行号与符号文本。',
+      '本轮未在本地安装 `google-adk` 依赖运行 pytest；结论基于固定提交 `65403237c1d6c8bed9a04de81d28df8f1bdbbaea` 源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部 2 条引用路径、行号与符号文本。 静态核对新增 summarizer 校验及测试，未执行 pytest。',
     limit:
-      '未运行本地 pytest，未覆盖自定义并行分支合并或跨 Session 压缩。',
-    command:
-      '在 adk-python 仓库安装测试依赖后运行：pytest -q tests/unittests/apps/test_compaction_tool_branch_e2e.py',
+      '未运行本地 pytest，未覆盖自定义并行分支合并或跨 Session 压缩。 未使用真实模型验证语义遗漏或摘要效果。',
+    command: "# 65403237 · 在上游仓库根目录运行\npytest -q tests/unittests/apps/test_compaction_tool_branch_e2e.py",
   },
   invariants: [
     '主 Agent 的上下文压缩必须先过滤掉工具子代理的旁支事件（`_without_tool_sub_branch_events`），与运行时可见性保持一致。',
@@ -117,9 +141,16 @@ summary = await summarizer.summarize(main_branch_events)`,
       url: 'https://github.com/google/adk-python/commit/65403237c1d6c8bed9a04de81d28df8f1bdbbaea',
       change: '补入正向对照，证明旁支文本缺席并非压缩根本没有运行。',
     },
+    {
+      date: '2026.12.31',
+      ref: '636c3bc7',
+      url: 'https://github.com/google/adk-python/commit/636c3bc77bfd780ed293912286ab8435b07842eb',
+      change: 'T-363 将摘要完成原因和非空正文一起作为替换历史的准入条件。',
+    },
   ],
   engineeringChecklist: [
     '如果多 Agent 或子工具把事件写进同一张 Session 表并用 `branch` 区分可见性，上下文压缩器和记忆抽取器必须复用同一套分支过滤规则。',
+    '为同一段历史分别返回截断、纯空白、仅思考和正常摘要，断言只有完整正文生成压缩区间。',
   ],
   relatedLessonIds: ['context-engineering', 'multi-agent-and-harness2'],
   relatedArticleIds: ['google-adk-context-architecture'],

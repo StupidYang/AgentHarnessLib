@@ -58,6 +58,11 @@ const teardown: SourceTeardown = {
       lines: [860, 920],
       role: '演进（7dad650c）：阻塞 `_provision_sandbox` 后取消任务，验证 `delete_sandbox` 恰好被调用 1 次且 `loop_errors == []`。',
     },
+    { id: 'py-cleanup-boundary', commitSha: '35e937025f565d8d902d929d63dcb9d624d5b70f', path: 'sdks/sandbox/python/src/opensandbox/sandbox.py', symbol: '_cleanup_failed_init', lines: [768, 778], role: '按完成状态和 transport 归属释放本地资源' },
+    { id: 'py-finally', commitSha: '35e937025f565d8d902d929d63dcb9d624d5b70f', path: 'sdks/sandbox/python/src/opensandbox/sandbox.py', symbol: 'kill_sandbox', lines: [906, 936], role: '远端回滚坠入异常仍进入本地 finally' },
+    { id: 'cancel-owned-test', commitSha: '35e937025f565d8d902d929d63dcb9d624d5b70f', path: 'sdks/sandbox/python/tests/test_create_endpoint_readiness.py', symbol: 'test_cancelled_create_rollback_releases_only_owned_transport', lines: [467, 505], role: '取消落在 DELETE 中，检查两种归属的 close 次数' },
+    { id: 'docker-response', commitSha: '4772ec1c531486688c8dcc536a7fc566f9fcb44c', path: 'server/opensandbox_server/services/docker/docker_service.py', symbol: 'CreateSandboxResponse', lines: [1218, 1249], role: '响应构造失败时在现有生命周期锁内回滚，保存原异常' },
+    { id: 'docker-response-test', commitSha: '4772ec1c531486688c8dcc536a7fc566f9fcb44c', path: 'server/tests/test_docker_service.py', symbol: 'test_create_sandbox_rolls_back_when_response_construction_fails', lines: [7927, 7964], role: '检查异常对象、资源删除次数和过期计时清理' },
   ],
   diagramTitle: 'OpenSandbox Kubernetes 创建取消时间线：先 settle 在途写，再执行受保护回滚',
   diagramCaption: '如果取消时直接并发 delete，可能与在途 create 竞态留下孤儿资源；shield 等待把“是否已创建”变成确定态后再清理。',
@@ -129,18 +134,29 @@ const teardown: SourceTeardown = {
           '本轮未在本地安装 OpenSandbox 服务端依赖运行 pytest，也未接入真实 Kubernetes 集群或 Docker Daemon 验证网络分区与孤儿容器回收；Kubernetes（`d1f13ac9`）与 Docker（`7dad650c`）结论均基于各自固定提交源码与单测静态核对。',
       },
     },
+    {
+      heading: '创建失败后的回滚也被取消，SDK 仍要关闭自己持有的连接',
+      body: [
+        '35e93702 中，Python SDK 已拿到沙箱 ID，随后端点查询返回 400。失败处理尝试 DELETE，但如果调用者恰在 DELETE 等待时取消，删除调用本身只走到发出请求，无法确认服务端完成。代码把本地初始化清理放在 finally，因此即便这里抛出 CancelledError，仍会关闭已初始化的沙箱或已创服务与本地 transport。',
+        '回归用门闩等到 DELETE 已进入假后端后再取消。两组都收到 CancelledError。SDK 自建 transport 关闭一次，调用者提供的 transport 仍为零次。原始端点错误在这个具体交错下让位于随后发生的取消，测试只证明本地连接所有权，不证明远端沙箱已经删除。',
+      ],
+      evidence: ['py-cleanup-boundary', 'py-finally', 'cancel-owned-test'],
+    },
+    {
+      heading: '容器起来了，但是响应尚未交给客户端',
+      body: [
+        'Docker 服务端 4772ec1 已启动容器、准备状态，甚至可能已安排过期定时器，构造 CreateSandboxResponse 却失败。此时客户端没有 ID，worker 仍握生命周期锁，才有能力按现有 ID 进入内部删除。若清理再次报错，只记告警并重抛最初的响应构造异常。',
+        'mock 回归让构造器抛一份预造错误，断言返回同一个对象，main、sidecar 和受管卷各删除一次。带 timeout 时定时器先启动后取消，两个 expiration map 都不留 ID。未带 timeout 的路径根本不创建计时器。它没有同时让 Docker 删除失败。',
+      ],
+      evidence: ['docker-response', 'docker-response-test'],
+    },
   ],
   verification: {
-    input:
-      '固定提交 `d1f13ac9` 的 `kubernetes_service.py` 与 `test_kubernetes_service.py`：在 PVC/Workload 写入中途触发 AnyIO 取消与直接 asyncio task 取消。',
-    assertion:
-      '`_finish_kubernetes_write()` 屏蔽取消等待在途 executor Future 完成后再重抛 `CancelledError`，随后 `rollback_workload` 才执行删除与 PVC 清理。',
-    result:
-      '本轮未在本地安装 `opensandbox_server` 测试环境运行 pytest；结论基于 Kubernetes 基线 `d1f13ac9` 与 Docker 演进 `7dad650c` 的源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部 5 条引用路径、行号与符号文本。',
-    limit:
-      '未运行本地 pytest，未覆盖真实 Kubernetes 集群失联、进程被 SIGKILL 强杀或底层 HTTP 写请求无限挂死的超时边界。',
-    command:
-      '在 OpenSandbox/server 目录安装测试依赖后运行：pytest -q tests/k8s/test_kubernetes_service.py -k "cancellation_settles_in_flight_write_before_rollback"',
+    input: "在 Kubernetes PVC/Workload 写入中注入 AnyIO 或 asyncio 取消。另让 Python SDK 的 DELETE 等待时取消，及 Docker 已启动后构造响应失败，分别给容器有无到期时间。",
+    assertion: "Kubernetes 等在途写入结算、重抛取消后才执行回滚，随后删除对应 Workload 和 PVC。SDK 取消时仅关闭自有 transport，远端删除未确认。Docker 保留原构造错误，模拟清理删除容器和受管卷，有定时时还取消计时并清除记录。",
+    result: "静态核对 Kubernetes、旧 Docker、Python SDK 与新 Docker 的固定版边界及断言，未在本机运行上游测试。",
+    limit: "未复现真实集群失联、写请求永久挂起、进程强杀或 Docker 响应失败与删除失败同时发生。",
+    command: "# d1f13ac9 · 在 server 目录运行\npytest -q tests/k8s/test_kubernetes_service.py -k cancellation_settles_in_flight_write_before_rollback",
   },
   invariants: [
     '线程池中的远端创建写请求必须先结清（成功或失败），才能发起对应的回滚删除，避免 create 与 delete 竞态留下孤儿资源。',
@@ -180,11 +196,19 @@ except asyncio.CancelledError:
       url: 'https://github.com/opensandbox-group/OpenSandbox/commit/7dad650cf95095c0a24af6080f5654bfbb3f80fe',
       change: '在 `DockerSandboxService.create_sandbox()` 中补齐创建中途取消回滚（`state_lock` + `await_shielded(settled)` + `_rollback_cancelled`），消除中途断连后的孤儿容器与事件循环报错。',
     },
+    {
+      date: '2026.12.31',
+      ref: '35e93702 / 4772ec1',
+      url: 'https://github.com/opensandbox-group/OpenSandbox/commit/35e937025f565d8d902d929d63dcb9d624d5b70f',
+      change: '追加 Python 回滚期间取消的本地资源归属与 Docker 回包构造失败时的远端清理。',
+    },
   ],
   engineeringChecklist: [
     '凡是把远端有副作用的写操作扔进 `run_in_executor` / 后台线程的接口，捕获 `CancelledError` 时不要直接 `return` 或立刻发 `delete`——先 shield 等待原写操作结清。',
     '回滚删除本身也要放在 shield 作用域里，否则 AnyIO 请求级取消会让回滚里的第一个 `await` 直接失败。',
     '把“回滚返回 404”明确视作幂等成功，继续清理关联存储卷等次级资源。',
+    '先等远端回滚开始再触发第二次取消，独立观测自有和调用方持有的 transport 是否关闭。',
+    '让响应构造失败，分别核对原异常身份、主容器、旁路容器与过期表。',
   ],
   relatedLessonIds: ['background-tasks', 'agent-loop-protocol'],
   relatedArticleIds: ['openai-unrolling-codex'],

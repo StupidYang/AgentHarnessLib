@@ -102,6 +102,39 @@ export default {
       ],
       role: '并行审批仅历史有授权的分支报告不确定',
       commitSha: 'c43665ebae0244ed377aa4d2e4f5493d72356f20'
+    },
+    {
+      id: "edited-view",
+      path: "backend/packages/harness/deerflow/agents/middlewares/tool_result_meta.py",
+      symbol: "tool_result_for_model",
+      lines: [
+        56,
+        101
+      ],
+      role: "结果投影拼接审批提示",
+      commitSha: "6c59fabc4ee481c6734c52af32bd549550efbe24"
+    },
+    {
+      id: "original-proposal",
+      path: "backend/tests/test_tool_approval.py",
+      symbol: "test_edit_is_visible_without_rewriting_the_proposal",
+      lines: [
+        1071,
+        1087
+      ],
+      role: "执行 edited，留下原始提案",
+      commitSha: "6c59fabc4ee481c6734c52af32bd549550efbe24"
+    },
+    {
+      id: "parallel-edit",
+      path: "backend/tests/test_tool_approval.py",
+      symbol: "test_parallel_edit_marks_only_the_matching_result",
+      lines: [
+        1090,
+        1129
+      ],
+      role: "局部省略和并行关联",
+      commitSha: "6c59fabc4ee481c6734c52af32bd549550efbe24"
     }
   ],
   sections: [
@@ -139,13 +172,33 @@ export default {
         "repeat",
         "sibling"
       ]
+    },
+    {
+      heading: "审核修改保留原提议和执行结果",
+      body: [
+        "工具请求原值是 original，审核者把实参换成 edited。运行按编辑后的实参执行，同时保存模型提出时的原参数；对应工具结果附变更信息。投影给模型读时才把审批说明附到结果内容，形成“提出什么、执行了什么”的可读记录。",
+        "同步和异步测试都验证执行记录只有 edited，模型原工具消息仍写 original，结果仍带工具返回值。并行两个调用时只给改过的一条加 edit 标记。大字段可省略值而保留路径，读者仍分得清字段移除和省略。"
+      ],
+      evidence: [
+        "edited-view",
+        "original-proposal",
+        "parallel-edit"
+      ]
+    }
+  ],
+  evolutionLog: [
+    {
+      date: "2026.12.31",
+      ref: "6c59fabc",
+      url: "https://github.com/bytedance/deer-flow/commit/6c59fabc4ee481c6734c52af32bd549550efbe24",
+      change: "审核修改保留原提议，实际执行参数的变化跟随对应结果。"
     }
   ],
   verification: {
-    input: '在假外部写与批次结果保存之间中断 Gateway；另保存等待审批的图快照，只回退图并拒绝先批准过的 B。',
-    assertion: '保守批次维持未知、一次写入、依赖待处理。审批 A、B 分别报告未执行或先前执行情况未知，两者均无新执行。',
-    result: '静态核对固定提交的实现与测试断言，未运行上游测试。',
-    limit: '批处理与审批来自不同固定版本。本稿未调用真实供应商，也未证明工件外部写入有幂等协议。'
+    input: "在假外部写与批次结果保存之间中断 Gateway；另保存等待审批的图快照，只回退图并拒绝先批准过的 B。 此次还核对按住有两个批准项的调用，只编辑其一并核对模型投影。",
+    assertion: "保守批次维持未知、一次写入、依赖待处理。审批 A、B 分别报告未执行或先前执行情况未知，两者均无新执行。 此次还核对原提议未被重写，实际执行取编辑值，仅对应结果加标记。",
+    result: "静态核对固定版本实现与回归断言，未运行上游测试。",
+    limit: "仅核对审批编辑的持久消息和投影，未实际向外部工具发调用。",
   },
   invariants: [
     "正常 retry 不会把保守批次的未知条目重派。",
@@ -154,6 +207,7 @@ export default {
   engineeringChecklist: [
     "给执行器注入位于外部写和结果保存之间的暂停点，重启两次并核对 attempt ID 与外部写计数。",
     "恢复前切换默认策略，核对既有批次仍按原策略处理。",
-    "复制图快照而保留审批存储，验混合 A、B 的措辞与实际写入次数。"
+    "复制图快照而保留审批存储，验混合 A、B 的措辞与实际写入次数。",
+    "同时检查原工具调用、实际参数及对应结果的受控审查说明。"
   ]
 } satisfies SourceTeardown;

@@ -19,6 +19,7 @@ const teardown: SourceTeardown = {
     '用量块需要保存当时的值，累计输出从 1 变为 12 时不应改写第一块。',
     '空正文不意味着没有元数据，只有 ID 的尾块有单独的发送条件。',
     '没有结束原因的断流不能当作正常完成。',
+    '一次逻辑调用的末段模型信息与整段累计 token 的归属分开保存，混合归属不分摊到末段。',
   ],
   sourceFiles: [
     {
@@ -55,6 +56,46 @@ const teardown: SourceTeardown = {
       symbol: 'test_stream_empty_content_preserves_usage_and_id',
       lines: [1233, 1311],
       role: '没有正文时也保留 ID 与用量',
+    },
+    {
+      id: 'continuation-usage',
+      path: 'src/agentscope/model/_continuation.py',
+      commitSha: '81c092a39867ffec6bcfd319f61887581d0948ed',
+      symbol: '_append_continuation',
+      lines: [73, 121],
+      role: '逐请求累计消耗并标记混合归属',
+    },
+    {
+      id: 'mixed-response-metadata',
+      path: 'src/agentscope/model/_model_response.py',
+      commitSha: '81c092a39867ffec6bcfd319f61887581d0948ed',
+      symbol: 'has_mixed_model_usage',
+      lines: [77, 95],
+      role: '末段模型身份与耗用归属各自可读',
+    },
+    {
+      id: 'mixed-end',
+      path: 'src/agentscope/agent/_agent.py',
+      commitSha: '81c092a39867ffec6bcfd319f61887581d0948ed',
+      symbol: 'ModelCallEndEvent',
+      lines: [2007, 2023],
+      role: '无法归属时消耗仍在但结束事件省略模型名',
+    },
+    {
+      id: 'mixed-end-test',
+      path: 'tests/tracing_test.py',
+      commitSha: '81c092a39867ffec6bcfd319f61887581d0948ed',
+      symbol: 'test_continuation_usage_attribution',
+      lines: [1187, 1256],
+      role: '流式、非流式以及空文本用量帧的 span 断言',
+    },
+    {
+      id: 'mixed-edge-test',
+      path: 'tests/model_continuation_test.py',
+      commitSha: '81c092a39867ffec6bcfd319f61887581d0948ed',
+      symbol: 'test_usage_across_continuations',
+      lines: [135, 177],
+      role: 'A 到 B、换回 A 及缺用量情况',
     },
   ],
   diagramTitle: 'Anthropic 流式适配器：不可变快照更新与空内容元数据透传',
@@ -107,18 +148,21 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['emit-id-only', 'test-late-usage', 'empty-test'],
     },
+    {
+      heading: '同一次逻辑调用的最后一个模型未必消耗了全部 token',
+      body: [
+        '第一段 A 产生 100 输入、20 输出 token，继续生成切到 B 得到 10 输入、2 输出 token。聚合响应依旧保留末段模型字段，并累计 110 和 22。不过只要前面已有用量，再出现不同别名、提供方或服务方报告的修订，累积记录就会标记混合归属。即使最后从 B 换回 A，标记也不会清掉。',
+        'Agent 的 ModelCallEndEvent 在混合时省略模型名。Tracing 仍保留总用量，并在改变提供方的用例将 provider 标记为 mixed。测试把末段仅带 usage 的响应也计入，并覆盖前一段未报告消耗的情况。',
+      ],
+      evidence: ['continuation-usage', 'mixed-response-metadata', 'mixed-end', 'mixed-end-test', 'mixed-edge-test'],
+    },
   ],
   verification: {
-    input:
-      '固定提交 `cf5e6303` 的 `_anthropic/_model.py` 与 `model_anthropic_test.py`：构造 `message_start(usage=None)` + `content_block_delta("Hi")` + `message_delta(stop_reason="end_turn", usage=...)` 的模拟事件流。',
-    assertion:
-      '第一块 `ChatResponse` 保留 `id="msg-no-usage"`、`is_last=False`、`usage=None`；尾块 `is_last=True` 携带完整汇总用量且不改写前一块对象；空内容流借 `usage` 或 `emit_id_only` 仍产出元数据块。',
-    result:
-      '本轮未在本地安装 `agentscope` 依赖运行 pytest；结论基于固定提交 `cf5e6303f4e3ec33c01d86ce6151f1790a95562e` 源码与测试静态核对，并通过 `npm run check:sources` 在线校验全部 3 条引用路径、行号与符号文本。',
-    limit:
-      '未执行本地测试；仅核验 Anthropic 适配器，不外推到其他厂商模型适配器，也未连接真实 Anthropic 流式 API。',
-    command:
-      '在 agentscope 仓库根目录安装测试依赖后运行：pytest -q tests/model_anthropic_test.py -k "message_delta_without_start_usage"',
+    input: "基准给 Anthropic 模拟流发送无 usage 的 message_start、含 Hi 的正文增量和带用量的 end_turn。续版对照 A→B、A→B→A、仅 usage 的尾块和服务端修订变更。",
+    assertion: "基准首块保留 msg-no-usage、is_last=false 与 usage=None，尾块才带完整用量，空正文流也可送出元数据。续版 100/20 与 10/2 累加为 110/22，模型换回 A 后仍保留 mixed；混合时结束事件省略模型名，trace 仍带合计用量。",
+    result: "基准 cf5e6303 已静态核对，三条原引用曾通过 npm run check:sources；续版静态核对 MockModel、结束事件和 span 断言。",
+    limit: "未执行 pytest、连接真实 Anthropic 流或核对供应商计费。适配器快照只对应 Anthropic，跨模型归属来自另一套聚合用例。",
+    command: "# cf5e6303 · 在上游仓库根目录运行\npytest -q tests/model_anthropic_test.py -k \"message_delta_without_start_usage\"",
   },
   invariants: [
     '流式事件更新 `usage` 或 `time` 时必须创建新 `ChatUsage` 实例或 `replace()` 副本，不得原地修改已 `yield` 的块对象。',
@@ -150,11 +194,18 @@ if delta_res.content or delta_res.usage or emit_id_only:
       url: 'https://github.com/agentscope-ai/agentscope/commit/cf5e6303f4e3ec33c01d86ce6151f1790a95562e',
       change: '用 1 和 12 两个输出计数核对历史快照，补齐空内容和迟到用量的断言。',
     },
+    {
+      date: '2026.12.31',
+      ref: '81c092a3',
+      url: 'https://github.com/agentscope-ai/agentscope/commit/81c092a39867ffec6bcfd319f61887581d0948ed',
+      change: '扩展到跨别名、提供方和响应修订的 continuation 用量归属。',
+    },
   ],
   engineeringChecklist: [
     '写流式模型适配器时，把每个已 `yield` 块的 `usage` / `metadata` 视为不可变快照，更新终态数据时始终新建对象或浅复制。',
     '检查消费端在遇到“空 `content` + 非空 `usage`/`id`”的尾块时能否正确落账而不丢弃最后一条统计。',
     '对不同厂商适配器分别写同类回归测试，不要把单一厂商的流式元数据契约假设为全平台通用。',
+    '构造末段无文本但有用量、同别名不同模型修订的 continuation。',
   ],
   relatedLessonIds: ['evals-and-verification', 'agent-loop-protocol'],
   relatedArticleIds: ['anthropic-demystifying-evals', 'langchain-docs-agent-trace-eval'],

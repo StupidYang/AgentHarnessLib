@@ -149,6 +149,116 @@ const teardown: SourceTeardown = {
       role: '较新成功、较新活跃和非 running 线程的对照',
       commitSha: '63687c48e8da66de7158206b81a7830fccdad7ac',
     },
+    {
+      id: "wait-sql",
+      path: "backend/app/gateway/extension_agent_runs.py",
+      symbol: "async def wait",
+      lines: [
+        775,
+        792
+      ],
+      role: "SDK wait 读持久状态",
+      commitSha: "8466bb9ec06b518a254625ec0c9268ad8aea7ceb"
+    },
+    {
+      id: "wait-cleanup",
+      path: "backend/app/gateway/extension_agent_runs.py",
+      symbol: "_blocks_next_run",
+      lines: [
+        767,
+        800
+      ],
+      role: "结果写入和下一轮栅栏",
+      commitSha: "449c46f9922b582229e6add0e715ecdd51b5ad7b"
+    },
+    {
+      id: "wait-commit",
+      path: "backend/tests/test_extension_agent_runs.py",
+      symbol: "test_wait_returns_after_the_outcome_is_committed",
+      lines: [
+        651,
+        700
+      ],
+      role: "提交前、提交后及后续清理",
+      commitSha: "449c46f9922b582229e6add0e715ecdd51b5ad7b"
+    },
+    {
+      id: "wait-outcome",
+      path: "backend/tests/test_extension_agent_runs.py",
+      symbol: "test_wait_returns_the_committed_outcome_when_the_acknowledgement_is_lost",
+      lines: [
+        705,
+        758
+      ],
+      role: "任务退出和结果确认丢失的反例",
+      commitSha: "449c46f9922b582229e6add0e715ecdd51b5ad7b"
+    },
+    {
+      id: "wait-pause",
+      path: "backend/tests/test_extension_agent_runs.py",
+      symbol: "test_wait_returns_an_immediately_answerable_approval",
+      lines: [
+        680,
+        726
+      ],
+      role: "审批暂停已可答复",
+      commitSha: "8466bb9ec06b518a254625ec0c9268ad8aea7ceb"
+    },
+    {
+      id: "http-wait",
+      path: "backend/app/gateway/routers/runs.py",
+      symbol: "stateless_wait",
+      lines: [
+        61,
+        88
+      ],
+      role: "复用、跨进程等待与持久状态序列化",
+      commitSha: "93c3d29c89f694bf036f25ca760ed9dbea6a8cd8"
+    },
+    {
+      id: "http-status",
+      path: "backend/tests/test_thread_run_wait_errors.py",
+      symbol: "test_stateless_wait_reused_completed_run_returns_status_not_checkpoint_values",
+      lines: [
+        303,
+        367
+      ],
+      role: "跨 worker 持久 error 和复用 success 状态契约",
+      commitSha: "93c3d29c89f694bf036f25ca760ed9dbea6a8cd8"
+    },
+    {
+      id: "classify-cancel",
+      path: "backend/packages/harness/deerflow/runtime/runs/worker.py",
+      symbol: "unexpected_cancellation",
+      lines: [
+        2425,
+        2476
+      ],
+      role: "按取消来源选择真实终态",
+      commitSha: "9491fe331dc5b0c73e8af4a7e6181a68bab6e4ad"
+    },
+    {
+      id: "partial-cancel",
+      path: "backend/packages/harness/deerflow/runtime/runs/worker.py",
+      symbol: "unexpected_cancellation",
+      lines: [
+        2683,
+        2690
+      ],
+      role: "已流部分文本的持久失败标志",
+      commitSha: "9491fe331dc5b0c73e8af4a7e6181a68bab6e4ad"
+    },
+    {
+      id: "cancel-compare",
+      path: "backend/tests/test_run_worker_delivery.py",
+      symbol: "test_cancelled_child_task_is_a_run_error_not_an_interrupt",
+      lines: [
+        1367,
+        1434
+      ],
+      role: "子任务内部取消与宿主取消信号",
+      commitSha: "9491fe331dc5b0c73e8af4a7e6181a68bab6e4ad"
+    }
   ],
   sections: [
     {
@@ -191,12 +301,49 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['periodic-projection', 'periodic-retry', 'periodic-test', 'newer-run-test'],
     },
+    {
+      heading: "wait 返回由提交后的记录决定",
+      body: [
+        "`8466bb9e` 的 SDK wait 以已存运行行判定返回。工作进程先在内存暂存成功或等待输入，随后才写完成回执和持久结果。插件 SDK 的 wait 轮询运行存储，检查运行是否触发可答复暂停或已结束；`449c46f9` 还检查清理栅栏是否仍挡着下一次运行。get 可能更早看到内存状态。夹具卡住持久 commit 时，get 已 success，wait 超时，同线程启动返回 409；放行后 wait 才返回。",
+        "工作任务已退出也不足以证明提交，测试先让它退出且数据库行仍 running，wait 继续限时。反过来数据库已提交但确认丢失，内存 get 显示 error，wait 仍返回数据库的 success 和已存原因。还有一组暂停回执测试在持久化后拦住确认，wait 已返回可答复状态，调用者马上可提交审批回应。"
+      ],
+      evidence: [
+        "wait-sql",
+        "wait-cleanup",
+        "wait-commit",
+        "wait-outcome",
+        "wait-pause"
+      ]
+    },
+    {
+      heading: "Stateless wait 的重用响应只描述该运行",
+      body: [
+        "`93c3d29c` 的 HTTP stateless wait 有独立契约。运行被复用时返回运行状态；跨 worker 无实时观察桥接能力时，刷新持久记录再序列化，不能把未观察到结束的任务直接标成功，也不能拿线程当前最新 checkpoint 替那次运行给调用者。",
+        "测试让别的 worker 写下 error，回执中状态、可读 error 与结构化错误保留来自同一持久结果。另一条复用成功，不读取 checkpoint，即使装配的读访问器可以返回后续运行的答案。"
+      ],
+      evidence: [
+        "http-wait",
+        "http-status"
+      ]
+    },
+    {
+      heading: "内部子执行取消与宿主停止进入不同终态",
+      body: [
+        "`9491fe33` 在 run worker 处理子协程传出的 `CancelledError` 时，先核对实际中止信号、协调 shutdown、当前宿主 task 的 cancelling 次数以及子事件清理留下的宿主取消标记。存在这些记录即走主动停止；否则这个异常代表内部子执行失败，运行写 error、发布一次 error 后关流，并把已经流出的部分答案按失败归档。",
+        "测试用一个已抛取消的子调用，强制在已流出 partial answer 后返回，断言 durable status 为 error，部分内容有 failed 但未标 interrupted。另一个测试在刷子事件时取消宿主，保留取消证据，给后续分支正确识别的依据。"
+      ],
+      evidence: [
+        "classify-cancel",
+        "partial-cancel",
+        "cancel-compare"
+      ]
+    }
   ],
   verification: {
-    input: '缺失最终提交、成功后首次读流前清理临时流，以及过期 owner 留下仍显示 running 的线程。另用三条结构化事件和巨型正文检查持久证据分页。',
-    assertion: '持久终态、SSE gap、证据页是否截断和线程状态分别检查。4096 字节以 1、2 / 3 分页；单事件整页少一字节时预览；预览首事件后仍可读下一条。孤儿回收仅修正与其匹配的最新 running 线程。',
-    result: '按 aa404a61、02c70793、66625ffd 和 63687c48 分别静态核对实现与对应回归断言。未运行上游测试。',
-    limit: '未验证真实网络投递次数、SSE 客户端到宿主证据的端到端衔接或真实插件消费质量。临时流和数据库证据有各自的可读取范围。',
+    input: "缺失最终提交、成功后首次读流前清理临时流，以及过期 owner 留下仍显示 running 的线程。另用三条结构化事件和巨型正文检查持久证据分页。 此次还核对暂停 commit、丢确认和审批暂停；stateless 重用、其他 worker 完成及子执行异常取消。",
+    assertion: "持久终态、SSE gap、证据页是否截断和线程状态分别检查。4096 字节以 1、2 / 3 分页；单事件整页少一字节时预览；预览首事件后仍可读下一条。孤儿回收仅修正与其匹配的最新 running 线程。 此次还核对分别观察 get、wait、存储、下一轮栅栏、流末帧与持久 partial 标志。",
+    result: "静态核对固定版本的实现和回归断言，未运行上游测试。",
+    limit: "SDK 和 HTTP 路径来自独立固定提交，测试没有外部生产工作进程。",
   },
   invariants: ['持久终态和过程帧是否仍可重放必须独立判断。', '周期回收的 error 投影以最新运行与当前 thread 状态为双重前提。'],
   evolutionLog: [
@@ -230,8 +377,35 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/bytedance/deer-flow/commit/63687c48e8da66de7158206b81a7830fccdad7ac',
       change: '补充周期孤儿回收时 run/流与线程投影的收敛条件，增加新运行与已 idle 线程对照。',
     },
+    {
+      date: "2026.12.31",
+      ref: "8466bb9e",
+      url: "https://github.com/bytedance/deer-flow/commit/8466bb9ec06b518a254625ec0c9268ad8aea7ceb",
+      change: "SDK wait 从已提交记录读取状态，审批暂停真正可答复后即可返回。"
+    },
+    {
+      date: "2026.12.31",
+      ref: "449c46f9",
+      url: "https://github.com/bytedance/deer-flow/commit/449c46f9922b582229e6add0e715ecdd51b5ad7b",
+      change: "wait 进一步覆盖后置清理，按存储恢复丢失的提交确认。"
+    },
+    {
+      date: "2026.12.31",
+      ref: "93c3d29c",
+      url: "https://github.com/bytedance/deer-flow/commit/93c3d29c89f694bf036f25ca760ed9dbea6a8cd8",
+      change: "独立的 stateless wait 用运行状态回执处理重用及跨 worker。"
+    },
+    {
+      date: "2026.12.31",
+      ref: "9491fe33",
+      url: "https://github.com/bytedance/deer-flow/commit/9491fe331dc5b0c73e8af4a7e6181a68bab6e4ad",
+      change: "内部子任务取消写运行失败，真实宿主停止仍按中断处理。"
+    }
   ],
-  engineeringChecklist: ['分别模拟没有终态、发布异常和最终确认失败。', '核对回调返回、错误记录与内存事件数量，避免只检查正文。', '让临时流在首次读取前消失，对照带游标和不带游标的最后一帧。', '将第 3 条事件放不进上一页但能装入新页，再把单事件页缩小一字节；检查完整结果、预览及序号推进。', '回收一个过期运行后分别查 run、结束帧和 thread，另插入较新运行与 idle 线程做对照。'],
+  engineeringChecklist: [
+    '分别模拟没有终态、发布异常和最终确认失败。', '核对回调返回、错误记录与内存事件数量，避免只检查正文。', '让临时流在首次读取前消失，对照带游标和不带游标的最后一帧。', '将第 3 条事件放不进上一页但能装入新页，再把单事件页缩小一字节；检查完整结果、预览及序号推进。', '回收一个过期运行后分别查 run、结束帧和 thread，另插入较新运行与 idle 线程做对照。',
+    "在提交前和确认丢失两个点比较 get、wait、数据库行，再用相同错误形态对照子任务和宿主取消。"
+  ],
   relatedLessonIds: ['agent-loop-protocol', 'multi-agent-and-harness2'],
   relatedArticleIds: ['anthropic-harness-long-running-apps'],
   diagramTitle: '任务完成后，客户端还能收到什么？',

@@ -19,6 +19,7 @@ const teardown: SourceTeardown = {
     '`_is_remote_a2a_agent()`（`_workflow_graph_utils.py` L48-65）通过 `sys.modules` 延迟查找 `RemoteA2aAgent` 类，在不强制导入可选 `a2a` extra 的前提下准确识别远程 A2A 节点，使其在构建图节点时启用 `rerun_on_resume`。',
     '`test_workflow_graph_utils.py`（L270-345）分别验证了 `test_build_node_remote_a2a_agent_rerun_on_resume`、`test_build_node_remote_a2a_transfer_target_rebinds_callbacks` 与 `test_remote_a2a_transfer_target_receives_interrupt_response`：恢复时转交目标重新绑定回调并携带中断回复再次驱动。',
     '需要明确边界：工作流图驱动远程 A2A 节点重入传递中断回复，但不承诺远端服务自身的执行天然幂等。',
+    'T-310 明确错误事件可以是调用者读到的最后一帧，关闭或取消时不会再生成结算事件。',
   ],
   sourceFiles: [
     {
@@ -58,6 +59,22 @@ const teardown: SourceTeardown = {
       symbol: 'cleanup',
       lines: [2607, 2632],
       role: '检查客户端所有权后清理',
+    },
+    {
+      id: 'a2a-close-body',
+      path: 'src/google/adk/a2a/agent/_remote_a2a_agent.py',
+      symbol: 'should_release_task_control',
+      lines: [2424, 2485],
+      role: '正常释放和展开异常时的收尾门槛',
+      commitSha: '57f9620d12a0e7c7d226e612c63bb99e84868041',
+    },
+    {
+      id: 'a2a-close-test',
+      path: 'tests/unittests/a2a/agent/test_remote_a2a_agent.py',
+      symbol: 'test_run_async_impl_task_mode_cancelled_at_error_event',
+      lines: [5409, 5499],
+      role: '完整消费、关闭、取消及请求失败对照',
+      commitSha: '57f9620d12a0e7c7d226e612c63bb99e84868041',
     },
   ],
   diagramTitle: 'Google ADK 工作流恢复远程 A2A 转交目标：重入 + 重绑回调 + 携带中断回复',
@@ -110,18 +127,25 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['adk-remote-a2a-clone-client', 'test-adk-remote-a2a-clone', 'cleanup'],
     },
+    {
+      heading: '任务报错后停止消费，生成器如何退出',
+      body: [
+        '`57f9620d` 验证的是另一个入口。远程任务已经失败并 yield 第一条客户端错误，消费方此时可能停止。遇到请求异常时，代码先设置准备释放标记；若调用者随后 `aclose()` 或注入 `CancelledError`，外层 `except BaseException` 重新清掉该标记并继续传播。`finally` 只有正常离开且 TASK 模式才追加任务完成工具事件与 `end_of_agent`。',
+        '完整消费初始化失败的生成器，测试收齐客户端错误、完成工具错误和代理结束，共三条。若在第一条错误处关闭或取消，测试直接检查 `set_agent_state` 没有被调用。发送远端请求失败时也另测了首帧关闭。由此上层区分完整消费后收到的一次控制权释放，与主动停止消费后应自行承担的清理。',
+      ],
+      evidence: ['a2a-close-body', 'a2a-close-test'],
+    },
   ],
   verification: {
     input:
-      '固定提交 `2b6986a9` 的 `_workflow_graph_utils.py` 与 `test_workflow_graph_utils.py`：假远程 A2A 转交目标暂停后恢复。',
+      '固定提交 `2b6986a9` 的 `_workflow_graph_utils.py` 与 `test_workflow_graph_utils.py`：假远程 A2A 转交目标暂停后恢复。 在 `57f9620d` 的任务模式下复核初始化和代理发送错误，并在错误首帧关闭或取消。',
     assertion:
-      '远程 A2A 节点启用 `rerun_on_resume`，恢复时重新绑定回调并携带中断回复重新驱动。',
+      '远程 A2A 节点启用 `rerun_on_resume`，恢复时重新绑定回调并携带中断回复重新驱动。 完整迭代收到三条事件；在首帧关闭或取消不补写结束状态。',
     result:
-      '本轮未在本地安装 `google-adk` 依赖运行 pytest；结论基于固定提交 `2b6986a9fd17a1197e6d88ab1183d87de0a8ae87` 源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部 2 条引用路径、行号与符号文本。',
+      '本轮未在本地安装 `google-adk` 依赖运行 pytest；结论基于固定提交 `2b6986a9fd17a1197e6d88ab1183d87de0a8ae87` 源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部 2 条引用路径、行号与符号文本。 新演进仅静态检查异常与生成器夹具，未运行 pytest。',
     limit:
-      '未运行本地 pytest，未验证真实跨网 A2A 代理超时或重复投递时的远端幂等性。',
-    command:
-      '在 adk-python 仓库安装测试依赖后运行：pytest -q tests/unittests/workflow/utils/test_workflow_graph_utils.py -k "remote_a2a"',
+      '未运行本地 pytest，未验证真实跨网 A2A 代理超时或重复投递时的远端幂等性。 未验证远端系统是否收到取消或负责清理远端任务。',
+    command: "# 2b6986a9 · 在上游仓库根目录运行\npytest -q tests/unittests/workflow/utils/test_workflow_graph_utils.py -k \"remote_a2a\"",
   },
   invariants: [
     '包含暂停/恢复交互的远程 A2A 转交目标必须在工作流恢复时重入并重绑回调，不得被跳过。',
@@ -159,10 +183,17 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/google/adk-python/commit/2b6986a9fd17a1197e6d88ab1183d87de0a8ae87',
       change: '连接共享原证据指向错误事件和测试辅助函数，已换成解析对象、清理和克隆用例。',
     },
+    {
+      date: '2026.12.31',
+      ref: '57f9620d',
+      url: 'https://github.com/google/adk-python/commit/57f9620d12a0e7c7d226e612c63bb99e84868041',
+      change: 'T-310 明确错误事件可以是调用者读到的最后一帧，关闭或取消时不会再生成结算事件。',
+    },
   ],
   engineeringChecklist: [
     '工作流图引擎恢复暂停态时，把远程代理/跨进程节点标记为可重入，确保恢复回复与回调都能重新接通。',
     '不要把客户端重入驱动当成远端天然幂等——远程 A2A 写操作仍需显式幂等键。',
+    '对同一任务分别消费完整错误流、在首条错误处 `aclose()`、注入取消，断言状态写入次数和最终事件。',
   ],
   relatedLessonIds: ['multi-agent-and-harness2', 'agent-loop-protocol'],
   relatedArticleIds: ['google-adk-context-architecture'],

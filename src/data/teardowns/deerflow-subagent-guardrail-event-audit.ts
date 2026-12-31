@@ -79,6 +79,39 @@ export default {
         770
       ],
       role: '执行器共享代理及关闭后的调用结果'
+    },
+    {
+      id: "input-probe",
+      path: "backend/packages/harness/deerflow/guardrails/typesafe.py",
+      symbol: "_state_unusable",
+      lines: [
+        297,
+        353
+      ],
+      role: "无法可靠编码的输入直接拒绝",
+      commitSha: "32831ed226b4b4d750fb2df990eb64bbf0f21001"
+    },
+    {
+      id: "input-shape",
+      path: "backend/packages/harness/deerflow/guardrails/typesafe.py",
+      symbol: "_strict_json_failure",
+      lines: [
+        418,
+        454
+      ],
+      role: "参数结构检查",
+      commitSha: "32831ed226b4b4d750fb2df990eb64bbf0f21001"
+    },
+    {
+      id: "invalid-input",
+      path: "backend/tests/test_typesafe_guardrail_provider.py",
+      symbol: "test_deeply_nested_arguments_are_denied_even_when_fail_open",
+      lines: [
+        944,
+        981
+      ],
+      role: "拒绝、零检查调用和零远程请求",
+      commitSha: "32831ed226b4b4d750fb2df990eb64bbf0f21001"
     }
   ],
   sections: [
@@ -104,14 +137,34 @@ export default {
         "guard-test",
         "hook-test"
       ]
+    },
+    {
+      heading: "无法检查输入的本地失败不交给可用性策略",
+      body: [
+        "同一组回归先用策略服务返回 503，证实 `fail_closed=False` 时工具会获得执行资格。参数本身若无法表达成检查器可判断的状态，例如文本包含非法 Unicode 或结构深度令序列化失败，应在本地结束作用域判断。否则会误把输入检查失败当成远程服务事故，进而允许原工具执行。",
+        "TypeSafe 在生成 probe 时检查表示和长度，失败产生 `state_unusable` 拒绝。深嵌套测试结合 fail_open 明确断言拒绝，原工具 handler 未调用，远端请求次数为零；孤立 surrogate 也被本地拒绝。"
+      ],
+      evidence: [
+        "input-probe",
+        "input-shape",
+        "invalid-input"
+      ]
+    }
+  ],
+  evolutionLog: [
+    {
+      date: "2026.12.31",
+      ref: "32831ed2",
+      url: "https://github.com/bytedance/deer-flow/commit/32831ed226b4b4d750fb2df990eb64bbf0f21001",
+      change: "本地状态不可检查时直接拒绝，独立于策略服务故障的 fail-open。"
     }
   ],
   verification: {
-    input: '拒绝的 bash 调用携带伪子 Agent context，分别注入正常 recorder、报错 recorder 和仅父 Journal 的 task 工具上下文。',
-    assertion: '拒绝时不调用 handler。正常 recorder 收到 guardrail 事件和 is_subagent，报错时只记录告警，关闭后的代理不写父 Journal。',
-    result: '静态核对固定提交的实现与测试断言，未运行上游测试。',
-    limit: '测试静态覆盖 recorder 与子代理接线，未验证真实持久库、审计积压或部署策略。',
-    command: 'uv run pytest tests/test_guardrail_middleware.py tests/test_task_tool_core_logic.py -k \'journal or guardrail or recorder\''
+    input: "拒绝的 bash 调用携带伪子 Agent context，分别注入正常 recorder、报错 recorder 和仅父 Journal 的 task 工具上下文。 此次还核对对开启 fail-open 的护栏输入不可编码文本或过深对象。",
+    assertion: "拒绝时不调用 handler。正常 recorder 收到 guardrail 事件和 is_subagent，报错时只记录告警，关闭后的代理不写父 Journal。 此次还核对返回 state_unusable，工具处理器和实测替身远端均无调用。",
+    result: "静态核对固定版本实现与回归断言，未运行上游测试。",
+    limit: "零远程请求的计数在深嵌套用例，文本故障另检查工具未运行。",
+    command: "# 59841690 · 在 backend 目录运行\nuv run pytest tests/test_guardrail_middleware.py tests/test_task_tool_core_logic.py -k 'journal or guardrail or recorder'"
   },
   invariants: [
     "审计写失败不改变策略拒绝的结果。",
@@ -119,6 +172,7 @@ export default {
   ],
   engineeringChecklist: [
     "为同名的两个工具调用传不同 ID，从日志记录找回各自的子 Agent 标志。",
-    "在审计写失败夹具里同时检查错误回执和底层执行计数。"
+    "在审计写失败夹具里同时检查错误回执和底层执行计数。",
+    "分别模拟策略服务超时和本地参数无法序列化，记录工具与服务端实际调用次数。"
   ]
 } satisfies SourceTeardown;

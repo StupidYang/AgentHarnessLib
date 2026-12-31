@@ -55,6 +55,8 @@ const article: SourceTeardown = {
       lines: [962, 988],
       role: '目录级认领使用项目候选和实际路径包含关系',
     },
+    { id: 'legacy-permission-adoption', commitSha: '6f74bfc7f0bf6780bc17c687bc2cebf91fcefda5', path: 'packages/core/src/project.ts', symbol: 'UPDATE OR IGNORE', lines: [315, 353], role: '先保目标冲突项再清理旧权限并移动产物' },
+    { id: 'legacy-permission-revoke', commitSha: '6f74bfc7f0bf6780bc17c687bc2cebf91fcefda5', path: 'packages/core/test/project.test.ts', symbol: 'const afterRevoke', lines: [935, 1036], role: '撤销后重新 resolve 不恢复被覆盖的旧权限' },
   ],
   sections: [
     {
@@ -81,21 +83,39 @@ const article: SourceTeardown = {
         'adoption-path',
       ],
     },
+    {
+      heading: '旧项目 ID 归并时，权限撤销也要留得住',
+      body: [
+        '会话移动改变归属。旧项目 ID 归并还要处理两个项目名下的持久权限和产物。`persist` 发现旧项目行后，先 `UPDATE OR IGNORE` 转移旧权限，让目标项目已经存在的冲突记录优先，再删除旧 ID 剩余的权限。',
+        '第二步决定了下次解析项目时会不会回填已撤销的规则。若只跳过冲突，用户以后删掉目标权限，下一次归并就会看到空位，旧规则随即补回。Artifacts 改归目标 ID，同时保留自己的更新时间。',
+        '回归从归档的旧 mixed-case 项目开始。它核对迁入与目标已有规则的 ID 和时间，旧侧清空，产物指向目标并保留时间。随后撤销目标冲突规则，再解析同一路径，只有原本迁入的另一条规则仍在。',
+      ],
+      evidence: ['legacy-permission-adoption', 'legacy-permission-revoke'],
+    },
   ],
   verification: {
-    input: 'A、B 同目录，放入 A 的代码与两种 prompt 及 B 的代码任务，发布 A 的 SessionEvent.Moved。',
-    assertion: '仅 A 代码和 A 自发 prompt 的 project_id 变为 destination，其他两行仍属于 previous。',
-    result: '仅静态核对投影、自动化运行时的项目检查及测试的数据库断言，未执行测试。',
-    limit: '只验证持久化项目归属，没有运行调度器或验证移动与定时触发并发时的投递次数。',
+    input: "同目录的 A、B 各留代码任务，A 另有自发和外部来源的 prompt。移动 A 后，另试旧项目归并，目标已有冲突权限与旧产物，撤销目标权限后再次解析。",
+    assertion: "会话移动仅更改 A 的代码和自发 prompt 的项目 ID，A 的外部 prompt 和 B 的代码仍属原项目。归并保留目标冲突规则、清空旧侧且撤销后不复活，产物改归并保留更新时间。",
+    result: "静态核对会话移动投影、项目解析写入及各自数据库断言，未执行上游测试。",
+    limit: "会话移动和项目归并有独立入口和夹具。未运行调度器，也未验证移动与定时触发并发时的投递次数。",
   },
   invariants: [
     '同一 session_id 可能同时出现在应迁移和应保留的自动化行中。',
     '只有携带目标项目 ID 的移动事件执行这个投影分支的自动化批量更新。',
   ],
+  evolutionLog: [
+    {
+      date: '2026.12.31',
+      ref: '归档旧项目认领',
+      url: 'https://github.com/anomalyco/opencode/commit/6f74bfc7f0bf6780bc17c687bc2cebf91fcefda5',
+      change: '迁移持久权限和产物，清除旧侧冲突权限，覆盖撤销后的重复解析。',
+    },
+  ],
   engineeringChecklist: [
     '准备同一来源会话发往自身与另一个会话的两个 prompt，分别查其 project_id。',
     '验证投影不会因为目录相同而移动另一个 session_id 的记录。',
     '把任务是否实际触发的验收与数据库归属断言独立执行。',
+    '在迁移验收里加入撤销目标授权后再次执行迁移入口。',
   ],
 };
 

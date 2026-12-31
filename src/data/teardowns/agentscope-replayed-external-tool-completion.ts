@@ -12,12 +12,13 @@ const teardown: SourceTeardown = {
   title: 'AgentScope 外部工具结果晚于恢复到达，怎样从待执行变为完成？',
   subtitle: '按结果 ID 与调用状态处理迟到回执',
   difficulty: '进阶',
-  readMinutes: 2,
+  readMinutes: 5,
   oneLiner: '回放中已经存在结果块时，迟到的外部回执不能再追加一份。已开始的流式输出还有自己的结束事件。',
   keyFindings: [
     '`src/agentscope/message/_base.py`（`a82d52ac` L616-645）在消息事件折叠中显式处理 `EventType.REQUIRE_EXTERNAL_EXECUTION` 与 `EventType.EXTERNAL_EXECUTION_RESULT`：跳过迟到的冗余回执，交由 `TOOL_RESULT_END` 完成对应工具调用的终态收口。',
     '`tests/hitl_external_execution_test.py`（L1660-1775）覆盖重放被拒绝外部结果并重试（`test_replay_rejected_external_result_and_retry`）、恢复部分外部输出（`test_resume_partial_external_output`）与部分 base64 输出恢复，验证匹配结果到达后能从待执行平滑转为完成而不误重跑。',
     '测试范围限定于 AgentScope 本地 HITL 外部执行协议与消息状态机，不测试任意第三方外接服务的网络语义。',
+    '工具请求经过参数修复后，流式重放也必须复制将被实际派发的参数。',
   ],
   sourceFiles: [
     {
@@ -34,6 +35,22 @@ const teardown: SourceTeardown = {
       lines: [1660, 1775],
       role: '验证带在途外部工具的回合在恢复后接收匹配结果、重放拒绝与部分输出恢复时不误重跑也不永久卡死。',
     },
+    {
+      id: 'submit-input',
+      path: 'src/agentscope/message/_base.py',
+      commitSha: '40711f24227a147bc2a38bfefd8559aecbbbd252',
+      symbol: 'REQUIRE_EXTERNAL_EXECUTION',
+      lines: [648, 677],
+      role: '由确认与提交事件同步调用参数',
+    },
+    {
+      id: 'normalized-replay',
+      path: 'tests/hitl_external_execution_test.py',
+      commitSha: '40711f24227a147bc2a38bfefd8559aecbbbd252',
+      symbol: 'test_external_replay_keeps_normalized_input',
+      lines: [337, 412],
+      role: '对比持久、派发和重放里的规范化实参',
+    },
   ],
   sections: [
     {
@@ -45,13 +62,21 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['agentscope-external-tool-replay', 'test-agentscope-external-replay'],
     },
+    {
+      heading: '重放还要保住实际派发的实参',
+      body: [
+        '模型先流出带单引号的宽松 JSON，修复后才向外部执行器发事件。消息重放遇到 `REQUIRE_EXTERNAL_EXECUTION` 时，用调用 ID 定位之前的块，把状态推进到 submitted，并复制事件给出的 `input`。通过批准的确认结果也会更新名称和输入。',
+        '夹具重放整条流后将重放、持久化和提交三处的工具块逐一对比，要求 ID、修复后的实参和 submitted 状态一致。测试显式允许重放块的完成时间表示不同。',
+      ],
+      evidence: ['submit-input', 'normalized-replay'],
+    },
   ],
   verification: {
-    input: '固定提交 `a82d52ac` 的 `message/_base.py` 与 `hitl_external_execution_test.py`：恢复带在途外部工具的回合并提交匹配结果、拒绝重试及部分输出。',
-    assertion: '匹配结果到达后调用从待执行转为完成，不误重跑也不永久挂起；迟到冗余回执被安全跳过。',
-    result: '本轮未在本地安装 AgentScope 测试依赖运行 pytest；结论基于固定提交 `a82d52ac` 源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部引用路径、行号与符号文本。',
-    limit: '未运行本地 pytest，且不覆盖任意外部服务的网络重传语义。',
-    command: '在 agentscope 仓库根目录安装依赖后运行：pytest -q tests/hitl_external_execution_test.py -k "replay_rejected or resume_partial"',
+    input: "基准恢复在途外部调用，提交匹配结果、拒绝重试与部分输出。续版重放模型输出单引号 JSON 后的完整事件序列。",
+    assertion: "匹配回执把待执行调用推进为完成，不重复运行或永久挂起，晚到的冗余结果不增加结果块。续版提交、持久与重放三处保持同一调用 ID、修复后的 input 和 submitted 状态，结束时间允许不同。",
+    result: "基准 a82d52ac 已静态核对，原引用曾通过 npm run check:sources；续版静态比对三个工具块的断言。",
+    limit: "未运行 pytest 或真实执行器。这两组断言分属固定版本，未验证远端重传语义。",
+    command: "# a82d52ac · 在上游仓库根目录运行\npytest -q tests/hitl_external_execution_test.py -k \"replay_rejected or resume_partial\"",
   },
   invariants: [
     '恢复带在途外部工具的回合后，匹配的迟到 `EXTERNAL_EXECUTION_RESULT` 必须能推动调用转入完成态而不触发重复执行。',
@@ -70,10 +95,17 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/agentscope-ai/agentscope/commit/a82d52ac05fcbdb70981e36c73940bc66810140c',
       change: '已存在结果块、调用状态不匹配和根本找不到调用块的分支不同。',
     },
+    {
+      date: '2026.12.31',
+      ref: '40711f24',
+      url: 'https://github.com/agentscope-ai/agentscope/commit/40711f24227a147bc2a38bfefd8559aecbbbd252',
+      change: '补充模型原始实参与外部执行确认后规范化输入的重放差异。',
+    },
   ],
   engineeringChecklist: [
     '把“请求外部执行”“接收外部结果”“工具结果终态结束”建模为独立事件，确保恢复后晚到的结果能精确按 call_id 闭合。',
     '为迟到重复回执和部分输出恢复分别写回归测试，防止死锁或二次执行外部副作用。',
+    '用规范化前后字面值不同、语义相同的实参回放整条流。',
   ],
   relatedLessonIds: ['tools-and-mcp', 'agent-loop-protocol'],
   relatedArticleIds: ['anthropic-building-effective-agents'],

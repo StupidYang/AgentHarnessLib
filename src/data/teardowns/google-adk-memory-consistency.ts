@@ -19,6 +19,7 @@ const teardown: SourceTeardown = {
     '内存版把事件去重和保留调用起点分开，后补正文仍有机会使用同一个事件 ID。',
     'Vertex RAG 用转录字段合并重叠片段，Firestore 限制关键词查询。这两种行为属于不同后端。',
     'LangGraph 桥接器在交给图之前按会话撤销投影过滤事件。图自己的检查点仍需单独处理。',
+    '`345588ed` 的状态回滚逐层比较 Python 类型，保留 `True` 与 `1` 这类值相等但类型不同的反向 delta。',
   ],
   sourceFiles: [
     {
@@ -150,6 +151,30 @@ const teardown: SourceTeardown = {
       lines: [265, 335],
       role: '无 checkpointer 的节点捕获实际输入，逐项检查角色类型与正文。',
     },
+    {
+      id: 'rewind-types',
+      path: 'src/google/adk/sessions/_rewind_utils.py',
+      symbol: '_state_values_equal',
+      lines: [54, 150],
+      role: '既比较值也比 Python 类型',
+      commitSha: '345588edfca66298f636d6dcebcde98095ead6e0',
+    },
+    {
+      id: 'rewind-cmp-test',
+      path: 'tests/unittests/sessions/test_rewind_utils.py',
+      symbol: 'test_compute_state_delta_restores_value_that_differs',
+      lines: [169, 247],
+      role: '同类型与不同类型对照',
+      commitSha: '345588edfca66298f636d6dcebcde98095ead6e0',
+    },
+    {
+      id: 'rewind-readback',
+      path: 'tests/unittests/sessions/test_rewind_utils.py',
+      symbol: 'test_rewind_session_restores_type_of_state_value',
+      lines: [391, 425],
+      role: '撤销后服务读回具体类型',
+      commitSha: '345588edfca66298f636d6dcebcde98095ead6e0',
+    },
   ],
   diagramTitle: '内存服务里的两种身份',
   diagramCaption: '例子中 B 的第一个事件没有正文。后到的正文使用同一个 ID，撤销 B 时两条都被移出活动历史。',
@@ -237,12 +262,20 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['langgraph-rewind-projection', 'langgraph-rewind-boundary', 'langgraph-recent-humans', 'langgraph-rewind-test'],
     },
+    {
+      heading: '回到旧调用时，状态值的数据类型也要一并恢复',
+      body: [
+        '此前文章主要沿撤销事件判断哪些对话内容该继续检索。`345588ed` 又核对如何把会话状态恢复到撤销点：第一轮写 `enabled=True` 与 `limit=1`，后续写 `enabled=1` 和 `limit=1.0`。普通 Python `==` 认两组相等，用它生成反向 delta 会漏掉两条恢复。',
+        '`_state_values_equal` 比具体类型，并递归比容器元素与字典键、值。普通字典顺序变动不会增加 delta；`OrderedDict` 才按条目顺序比较。测试经 `InMemorySessionService` 重新读回恢复结果，验证布尔用 `is True`，限制值的具体类型仍是 int。回忆内容投影和状态字段回滚各有自己的持久化入口。',
+      ],
+      evidence: ['rewind-types', 'rewind-cmp-test', 'rewind-readback'],
+    },
   ],
   verification: {
-    input: '基准 a293753e 的锚点与撤销对照，6574a4fe 的截短及删后窗口重存；另在 964eaea3 用三轮对话撤销中间一轮，再检查无 checkpointer 的图收到的消息。',
-    assertion: '同一调用不重复建立空起点，撤销后只保留有效轮次；截短窗口重存保留窗口外历史，显式删除的条目不复活。图节点入口保留指令、首轮问答和第三轮用户输入。',
-    result: '基准 a293753e 曾用合成事件跑过 5 个检查。窗口重存和 LangGraph 演进仅静态核对固定版源码与测试，未本地执行相应 pytest。',
-    limit: '未启动完整的 Runner，未连接 Vertex 或 Firestore。LangGraph 的新增断言只覆盖无 checkpointer 的图，未验证已保存图状态的清理。',
+    input: '基准 a293753e 的锚点与撤销对照，6574a4fe 的截短及删后窗口重存；另在 964eaea3 用三轮对话撤销中间一轮，再检查无 checkpointer 的图收到的消息。 另外构造 `345588ed` 中会话值与字典键等值异型的回滚。',
+    assertion: '同一调用不重复建立空起点，撤销后只保留有效轮次；截短窗口重存保留窗口外历史，显式删除的条目不复活。图节点入口保留指令、首轮问答和第三轮用户输入。 反向 delta 写回旧类型，等类型等值的数据无需重复写入。',
+    result: '基准 a293753e 曾用合成事件跑过 5 个检查。窗口重存和 LangGraph 演进仅静态核对固定版源码与测试，未本地执行相应 pytest。 静态核对类型比较与会话读回测试，未执行该版本。',
+    limit: '未启动完整的 Runner，未连接 Vertex 或 Firestore。LangGraph 的新增断言只覆盖无 checkpointer 的图，未验证已保存图状态的清理。 新增验证覆盖内存会话夹具，未验证经数据库序列化能否保留各支持的 Python 容器类型。',
   },
   invariants: ['按会话合并旧事件与增量后再应用撤销。', '起点可以没有正文，检索结果不能把空起点当答案。', '片段是否重叠和事件是否重复需要不同判断。'],
   crossRepoCompare: [
@@ -290,8 +323,17 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/google/adk-python/commit/964eaea3ae6be6a7130b0c68815800241f6eac6f',
       change: '补入 T-681 的图适配层，检查传入 LangGraph 的角色和正文，说明独立 checkpointer 的边界。',
     },
+    {
+      date: '2026.12.31',
+      ref: '345588ed',
+      url: 'https://github.com/google/adk-python/commit/345588edfca66298f636d6dcebcde98095ead6e0',
+      change: '`345588ed` 的状态回滚逐层比较 Python 类型，保留 `True` 与 `1` 这类值相等但类型不同的反向 delta。',
+    },
   ],
-  engineeringChecklist: ['在同一会话里比较完整重建和多批增量后的搜索结果。', '补测首条事件无内容、首条被删、同 ID 正文补到和另一个会话的同名调用。', '分别记录无有效关键词、检索结果为空和请求失败。', '在图节点入口记录撤销前后实际收到的消息，在启用 checkpointer 时另查图的已存状态。'],
+  engineeringChecklist: [
+    '在同一会话里比较完整重建和多批增量后的搜索结果。', '补测首条事件无内容、首条被删、同 ID 正文补到和另一个会话的同名调用。', '分别记录无有效关键词、检索结果为空和请求失败。', '在图节点入口记录撤销前后实际收到的消息，在启用 checkpointer 时另查图的已存状态。',
+    '让第二轮把 `True` 改成 `1`、把 `1` 改成 `1.0`，对生成的反向 delta 和回滚后的会话读回各检查具体类型。',
+  ],
   relatedLessonIds: ['memory-and-long-running', 'context-engineering'],
   relatedArticleIds: ['google-adk-context-architecture', 'anthropic-agent-memory'],
 };

@@ -12,13 +12,15 @@ const teardown: SourceTeardown = {
   title: 'Agno AgentOS 的 MCP 任务由第一个 worker 启动，第二个 worker 能接着读状态和取消吗？',
   subtitle: '拆解自描述 `TaskHandle` 与共享运行存储：跨 worker 跟随状态、认领排队任务和“任意崩溃恰好一次”的边界。',
   difficulty: '进阶',
-  readMinutes: 7,
+  readMinutes: 8,
   oneLiner:
     '负载均衡把创建 MCP 任务的请求打到了 `worker_a`，几秒后客户端的轮询和取消请求落到了 `worker_b`。如果任务状态只存在 `worker_a` 的进程内存里，`worker_b` 就会报任务不存在。',
   keyFindings: [
     '`TaskHandle` 把 `component_type`、`component_id`、`session_id` 和 `run_id` 编码进 URL-safe Base64 的 `task_id`；`worker_b` 无需共享内存，只需解码句柄并从共享数据库读取同一条运行记录。',
     '所有任务方法（`get` / `update` / `cancel`）都先过 `reach()` 做鉴权与发布范围校验；`cancel()` 仅在运行处于 `pending` / `running` / `paused` 时触发取消，已完成任务保留最终结果。',
     '跨 worker 跟随状态不等于“任意崩溃后恰好一次”：未启用持久化队列时，任务只在共享库可读，进程重启即丢失；即使启用持久化队列，也只保证票据可被另一 worker 认领执行，不自动回滚崩溃前已发出的外部副作用。',
+    '队列票据只在首次领取前允许替换原始输入，停靠后的答案走续跑腿。',
+    'Workflow 的输入表单被拒绝后仍可保持 input_required，已接纳入队则报告 working。',
   ],
   sourceFiles: [
     {
@@ -62,6 +64,54 @@ const teardown: SourceTeardown = {
       symbol: 'test_cancel_on_another_worker_stops_the_run',
       lines: [161, 185],
       role: '验证 `worker_b` 发起 `cancel()` 能把 `worker_a` 启动的运行置为 `cancelled`，且已完成任务取消后保持 `completed`。',
+    },
+    {
+      id: 'queue-edit',
+      path: 'libs/agno/agno/db/postgres/async_postgres.py',
+      commitSha: '3e1e5fe2207844a94dfb235afcf1c468cf3123b4',
+      symbol: 'edit_job',
+      lines: [7117, 7147],
+      role: 'PostgreSQL 行锁下只替换可编辑票据的输入',
+    },
+    {
+      id: 'queue-edit-parity',
+      path: 'libs/agno/tests/integration/db/test_queue_store_parity.py',
+      commitSha: '3e1e5fe2207844a94dfb235afcf1c468cf3123b4',
+      symbol: 'TestEditParity',
+      lines: [1023, 1078],
+      role: '检查未领票据、续跑腿、重试票据与会话顺序',
+    },
+    {
+      id: 'workflow-questions',
+      path: 'libs/agno/agno/os/mcp_tasks.py',
+      commitSha: '4028a119b2e581e63675b65bf3155d2cf259ec27',
+      symbol: 'input_required',
+      lines: [534, 603],
+      role: '核对原暂停的全部问题及答案可用性',
+    },
+    {
+      id: 'workflow-ticket',
+      path: 'libs/agno/agno/os/mcp_tasks.py',
+      commitSha: '4028a119b2e581e63675b65bf3155d2cf259ec27',
+      symbol: 'step_requirements',
+      lines: [675, 705],
+      role: '通过 Workflow 专用字段生成续跑票据',
+    },
+    {
+      id: 'workflow-ticket-test',
+      path: 'libs/agno/tests/unit/os/test_mcp_tasks.py',
+      commitSha: '4028a119b2e581e63675b65bf3155d2cf259ec27',
+      symbol: 'test_a_queued_paused_workflow_continues_through_its_ticket',
+      lines: [1297, 1351],
+      role: '跨实例答案提交及重复答案',
+    },
+    {
+      id: 'workflow-decline-test',
+      path: 'libs/agno/tests/unit/os/test_mcp_tasks.py',
+      commitSha: '4028a119b2e581e63675b65bf3155d2cf259ec27',
+      symbol: 'test_a_declined_workflow_form_is_asked_again_by_every_worker',
+      lines: [1389, 1411],
+      role: '拒绝表单后跨实例保持待答',
     },
   ],
   diagramTitle: '多 Worker 共享存储下的 MCP 任务句柄与状态跟随',
@@ -128,18 +178,28 @@ const teardown: SourceTeardown = {
           '本轮未在本地安装 `agno` 依赖运行 pytest；全部结论基于固定提交 `304a47bb` 的 `mcp_tasks.py` 与 `test_mcp_tasks.py` 静态核对，且上游测试本身使用 `InMemoryQueueStore` 而非真实生产消息队列。',
       },
     },
+    {
+      heading: '首次领取前可编辑，已经尝试过就用续跑语义',
+      body: [
+        'PostgreSQL 的 `edit_job` 在同一事务用行锁读取、检查并回写。输入 `hello` 改成 `edited` 时，参数 `kwargs` 和会话序号保持，首次领取拿到新输入。已被领取、已取消、等待续跑或重试的票据都没有相同的输入编辑权，哪怕它的队列状态再次是 `queued`。',
+      ],
+      evidence: ['queue-edit', 'queue-edit-parity'],
+    },
+    {
+      heading: 'Workflow 表单和同一张任务票据',
+      body: [
+        '工作流的 `input_required` 来自当前保存的暂停和对应问题 ID。另一个实例可以拿同一 handle 读取问题并提交答案。已接纳的答案按组件使用各自的续跑字段，Workflow 使用 `step_requirements`；票据已入队时就会显示 `working`，无需等续跑已开始。',
+        '拒绝工作流仍在等待的必填表单时，`tasks/update` 返回但没有续跑。两个实例都继续看到 `input_required`。随后提交完整答案才继续，重复提交同一已入队的答案不重复执行。',
+      ],
+      evidence: ['workflow-questions', 'workflow-ticket', 'workflow-ticket-test', 'workflow-decline-test'],
+    },
   ],
   verification: {
-    input:
-      '固定提交 `304a47bb` 的 `test_mcp_tasks.py` 双 worker 用例：共享同一 `db` 的 `worker_a` / `worker_b`，覆盖跨 worker 状态轮询、持久化队列认领、跨 worker 取消以及已完成任务取消。',
-    assertion:
-      '`worker_b` 可凭 `worker_a` 返回的 `task_id` 读到 `working → completed` 与结果；队列模式下 `worker_b` 可认领 `worker_a` 受理的票据；`worker_b` 取消能把运行置为 `cancelled`，而已完成任务取消后保持 `completed`。',
-    result:
-      '本轮未在本地安装 `agno` 依赖运行 pytest；结论基于固定提交 `304a47bb3f4a148b99fe9d0a2a84c63424451db4` 源码与测试静态核对，并通过 `npm run check:sources` 在线校验全部 6 条引用路径、行号与符号文本。',
-    limit:
-      '未执行本地 pytest；上游测试使用 `InMemoryQueueStore`，未覆盖真实分布式队列网络分区、worker 硬崩溃后的重投幂等以及高并发取消竞态。',
-    command:
-      '在 agno 仓库的 libs/agno 目录安装测试依赖后运行：pytest -q tests/unit/os/test_mcp_tasks.py -k "followed_on_another or claims_it or cancel_on_another_worker or keeps_its_result_after_cancel"',
+    input: "基准让两个 worker 共享 db，A 创建票据，B 轮询、认领和取消，另对 completed 再发取消。续版分别编辑等待领取的 PostgreSQL 作业，并跨实例读 Workflow 的必填问题、拒绝或重复回答。",
+    assertion: "B 凭 task_id 读到 working→completed 及结果，可领取 A 已受理的任务，跨 worker 取消只改变未结束任务。编辑仅首次领取前成功且保留会话顺序。拒绝必填表单后仍是 input_required，填写才入队变 working，重复已接纳答复不再执行。",
+    result: "基准 304a47bb 已静态核对，六条原引用曾通过 npm run check:sources；编辑与续跑分版本静态核对，Workflow 夹具使用 InMemoryQueueStore。",
+    limit: "未运行 pytest。未验证生产 PostgreSQL 并发、队列网络分区、worker 硬崩溃重投或并发取消。",
+    command: "# 304a47bb · 在 libs/agno 目录运行\npytest -q tests/unit/os/test_mcp_tasks.py -k \"followed_on_another or claims_it or cancel_on_another_worker or keeps_its_result_after_cancel\"",
   },
   invariants: [
     '`TaskHandle` 仅接受 `component_type == "agents"`，伪造指向 team/workflow 或未发布 agent 的 `task_id` 会被 `reach()` 拒绝。',
@@ -167,11 +227,25 @@ if run.status in (RunStatus.pending, RunStatus.running, RunStatus.paused):
       url: 'https://github.com/agno-agi/agno/commit/304a47bb3f4a148b99fe9d0a2a84c63424451db4',
       change: '在 AgentOS MCP 任务扩展中通过自描述 `TaskHandle` 与共享存储实现跨 worker 状态跟随、队列认领与取消。',
     },
+    {
+      date: '2026.12.31',
+      ref: '3e1e5fe2',
+      url: 'https://github.com/agno-agi/agno/commit/3e1e5fe2207844a94dfb235afcf1c468cf3123b4',
+      change: '补充 PostgreSQL 在首次领取前的原地输入编辑和不可编辑的续跑腿。',
+    },
+    {
+      date: '2026.12.31',
+      ref: '4028a119',
+      url: 'https://github.com/agno-agi/agno/commit/4028a119b2e581e63675b65bf3155d2cf259ec27',
+      change: '补充 Workflow 输入表单、跨实例答复和已接纳队列票据的状态映射。',
+    },
   ],
   engineeringChecklist: [
     '多副本部署长任务 Agent 接口时，把任务定位键（如 `agent_id`、`session_id`、`run_id`）放进句柄并落共享库，避免把状态锁死在发起请求的单个进程内存中。',
     '任何可由客户端回传的编码句柄都不能充当权限凭证：每次轮询或取消都必须重新核对调用方对该运行的所有权。',
     '在架构文档里明确区分“跨节点可见（共享 DB）”、“跨重启可重跑（持久化队列）”和“副作用恰好一次（业务幂等键）”，不要混为一谈。',
+    '对首次未领、正在运行、已暂停待续、回到 queued 的重试分别检查编辑权限。',
+    '用两个服务实例轮询必填表单，先拒绝再回答，并复投一次同一答案。',
   ],
   relatedLessonIds: ['mcp-client', 'background-tasks'],
   relatedArticleIds: ['anthropic-managed-workflow-runs', 'anthropic-code-exec-mcp'],

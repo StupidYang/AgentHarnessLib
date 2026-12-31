@@ -30,6 +30,47 @@ const teardown: SourceTeardown = {
       lines: [4714, 4773],
       role: '停止前保留文件与父记录，停止后删除',
     },
+    {
+      id: "remote-deletion",
+      path: "backend/packages/harness/deerflow/community/opensandbox/provider.py",
+      symbol: "prepare_thread_storage_deletion",
+      lines: [
+        845,
+        928
+      ],
+      role: "关闭工作目录后清理现存实例",
+      commitSha: "b7eca33333e8158c091f5cc66625bb1a3a95682c"
+    },
+    {
+      id: "remote-existence",
+      path: "backend/tests/test_opensandbox_provider.py",
+      symbol: "test_thread_deletion_without_workspace_destroys_live_sandbox",
+      lines: [
+        1140,
+        1177
+      ],
+      role: "空、活跃、暖池和放弃预备",
+      commitSha: "b7eca33333e8158c091f5cc66625bb1a3a95682c"
+    },
+    {
+      id: 'remote-retiring-count',
+      path: 'backend/packages/harness/deerflow/community/opensandbox/provider.py',
+      symbol: '_retiring_count_locked',
+      lines: [450, 467],
+      role: '到期退役容量和待删记录清理',
+      commitSha: 'b7eca33333e8158c091f5cc66625bb1a3a95682c',
+    },
+    {
+      id: "remote-confirm",
+      path: "backend/tests/test_opensandbox_provider.py",
+      symbol: "test_thread_deletion_without_workspace_retries_failed_remote_termination",
+      lines: [
+        1182,
+        1244
+      ],
+      role: "失败后远端重试",
+      commitSha: "b7eca33333e8158c091f5cc66625bb1a3a95682c"
+    }
   ],
   sections: [
     {
@@ -48,12 +89,25 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['ref-2'],
     },
+    {
+      heading: "无工作目录也要退役活跃沙箱",
+      body: [
+        "无独立工作目录的空线程不必向供应商发请求，但已存在的活跃或暖池实例仍要销毁。prepare 只交出提交回调，放弃 prepare 不会动实例；提交才摘除可复用条目，调用远端销毁。",
+        "首次 destroy 失败时，沙箱从可复用目录移除，`retiring` 和 `pending_deletions` 仍占名额。回归把容量限制设为 1，并且禁用超时回收，首次失败后第二条线程无法申请。再删除时，manager 对旧实例返回 404，释放名额；如果仍是连接错误，保留待处理记录。配置了生命周期时，计数清理也会剔除到期退休项。"
+      ],
+      evidence: [
+        "remote-deletion",
+        "remote-existence",
+        "remote-confirm",
+        "remote-retiring-count"
+      ]
+    }
   ],
   verification: {
-    input: '父线程删除与未退出的 worker 重叠，随后允许其完成关闭。',
-    assertion: '第一次返回 409，父记录和标记文件都在。再次成功后两者才被移除。',
-    result: '已在固定版本 a23a30a8 核对 stop_parent_workers、test_parent_delete_waits_for_worker_shutdown_before_purging_storage。',
-    limit: '本次未运行上游测试。该用例没有覆盖所有文件系统和跨机器故障。',
+    input: "父线程删除与未退出的 worker 重叠，随后允许其完成关闭。 此次还核对无工作目录、空线程和已存在沙箱；让销毁失败后重试。",
+    assertion: "第一次返回 409，父记录和标记文件都在。再次成功后两者才被移除。 此次还核对空线程零请求；活跃及暖池实例提交后销毁，失败保留退役信息并可重试。",
+    result: "静态核对固定版本源码和测试断言，未运行上游测试。",
+    limit: "用假 SDK 验证，未联调 OpenSandbox。",
   },
   invariants: ['超时只能说明等待预算用完，不能作为子进程已停止的证据。'],
   evolutionLog: [
@@ -69,8 +123,17 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/bytedance/deer-flow/commit/a23a30a857bbc6c7d63f59826223a453aeabdc32',
       change: '原引用是恢复接入异常分支，删除顺序应查 stop_parent_workers 与删除测试。',
     },
+    {
+      date: "2026.12.31",
+      ref: "b7eca333",
+      url: "https://github.com/bytedance/deer-flow/commit/b7eca33333e8158c091f5cc66625bb1a3a95682c",
+      change: "无工作目录时仍对已存在的实例提交退役并重试。"
+    }
   ],
-  engineeringChecklist: ['阻塞 worker 的退出，在父目录写入标记并发起删除。', '遇到 409 时同时核对父记录与标记文件，放行后再次验证删除结果。'],
+  engineeringChecklist: [
+    '阻塞 worker 的退出，在父目录写入标记并发起删除。', '遇到 409 时同时核对父记录与标记文件，放行后再次验证删除结果。',
+    "关闭工作目录后分别删除空线程、暖池和活跃沙箱，检查 destroy 次数及退役记录。"
+  ],
   relatedLessonIds: ['multi-agent-and-harness2', 'agent-loop-protocol'],
   relatedArticleIds: ['anthropic-harness-long-running-apps'],
 };

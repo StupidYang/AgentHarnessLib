@@ -12,12 +12,13 @@ const article: SourceTeardown = {
   title: "两个工具调用共用一个 ID，哪个已经有回执？",
   subtitle: "先按调用顺序与持久身份对账，再决定是否可以重试",
   difficulty: "进阶",
-  readMinutes: 6,
+  readMinutes: 8,
   oneLiner: "同一轮有两个写入调用，供应商都叫它们 `call_x`，其中一条返回了结果。Hermes 需要找出结果对应的是哪一次，还要为另一条可能已执行的调用保留不确定性。",
   keyFindings: [
     "持久调用 UID 优先，旧历史在同一用户回合内按最近助手批次与批内顺序回填。",
     "已落盘且可能有副作用的无回执调用，可为模型回放合成 unknown，原始记录不添加假回执。",
-    "MCP 认可明确拒答和等待审批与已发送丢回执的差别。"
+    "MCP 区分明确拒答、等待审批与已发送但没有回执。",
+    "后续版本统一补齐调用 ID，并以回执自身的身份保住跨代压缩的未知结果。"
   ],
   sourceFiles: [
     {
@@ -138,13 +139,79 @@ const article: SourceTeardown = {
         114
       ],
       role: "未完成审批与丢失工具回执分开"
+    },
+    {
+      id: "canonical-call-id",
+      commitSha: "d036c77e5bfe9c49c7aba3e5260452504add5af4",
+      path: "agent/turn_tool_validation.py",
+      symbol: "fallback_call_id",
+      lines: [
+        123,
+        148
+      ],
+      role: "集中规范化和补 ID"
+    },
+    {
+      id: "canonical-call-test",
+      commitSha: "d036c77e5bfe9c49c7aba3e5260452504add5af4",
+      path: "tests/agent/test_call_id_single_owner.py",
+      symbol: "test_repaired_then_serialized_agree",
+      lines: [
+        56,
+        101
+      ],
+      role: "修复后序列化一致"
+    },
+    {
+      id: "ambiguous-replies",
+      commitSha: "3200b2d345ad7970a41b2567922f15a734183972",
+      path: "agent/subagents/effect_occurrences.py",
+      symbol: "_settle_shared",
+      lines: [
+        87,
+        104
+      ],
+      role: "歧义回包暂时保守对账"
+    },
+    {
+      id: "sibling-reply-test",
+      commitSha: "3200b2d345ad7970a41b2567922f15a734183972",
+      path: "tests/agent/subagents/test_effect_occurrences.py",
+      symbol: "test_a_full_composite_id_names_one_sibling",
+      lines: [
+        114,
+        133
+      ],
+      role: "按组合 ID 单独定址"
+    },
+    {
+      id: "reconstruct-lost-reply",
+      commitSha: "92c0fcc6f6a1b0868a739fbe058ed0954d50e8d3",
+      path: "agent/subagents/effect_fence.py",
+      symbol: "_keep_lost_replies",
+      lines: [
+        144,
+        203
+      ],
+      role: "恢复短回包与原证据"
+    },
+    {
+      id: "archived-sibling-test",
+      commitSha: "92c0fcc6f6a1b0868a739fbe058ed0954d50e8d3",
+      path: "tests/agent/subagents/test_resume_fence_archived_evidence.py",
+      symbol: "test_the_item_id_on_a_reply_outranks_the_uid_two_writes_share",
+      lines: [
+        401,
+        439
+      ],
+      role: "每个写调用自己的回包归属"
     }
   ],
   sections: [
     {
       heading: "逐次调用对账，不能用 provider ID 做集合减法",
       body: [
-        "两个助手行分别保存 u1、u2，供应商 ID 都是 `call_x`。若回执含 u1，它只配给第一次，u2 继续待对账。UID 找不到时也不改用裸 ID 去匹配。旧历史只有 `call_x` 时，取上一个用户消息以来最近的候选助手行，先配从未收到回执的一项，再考虑只有未知回执的一项。合并助手行含三次 `dup` 而只有一条回执时，先完成第一条，第二第三条仍在待对账列表，分别标 `dup`、`dup#2`。没有 ID 的调用用助手消息的锚点和调用位置区分。一次未知或中断仍待对账，后续明确回执可以结清。"
+        "基准版本里，两个助手行分别保存 u1、u2，供应商 ID 都是 `call_x`。若回执含 u1，它只配给第一次，u2 继续待对账。UID 找不到时也不改用裸 ID 去匹配。旧历史只有 `call_x` 时，取上一个用户消息以来最近的候选助手行，先配从未收到回执的一项，再考虑只有未知回执的一项。合并助手行含三次 `dup` 而只有一条回执时，先完成第一条，第二第三条仍在待对账列表，分别标 `dup`、`dup#2`。没有 ID 的调用用助手消息的锚点和调用位置区分。一次未知或中断仍待对账，后续明确回执可以结清。"
       ],
       evidence: [
         "occurrence",
@@ -183,11 +250,54 @@ const article: SourceTeardown = {
         "effect",
         "surface"
       ]
+    },
+    {
+      heading: "统一补 ID，再按证据给对应调用结清",
+      body: [
+        "`d036c77e` 用同一个确定函数补 ID。None、空串、null 和 `{}` 在计算时都以 `{}` 处理，调用位置也参与计算。持久化时原参数照存。",
+        "`3200b2d3` 对复用旧 ID 的批次细分证据。读文件和写入共用 ID 时，标出工具名的回执可以结清其中一个。没有工具名或组合 ID，且有多个不同调用能接收回执时，单条明确答复也不能任选其一结清。只有整组收到足量且全部明确的答复，才能一起结清。"
+      ],
+      evidence: [
+        "canonical-call-id",
+        "canonical-call-test",
+        "ambiguous-replies",
+        "sibling-reply-test"
+      ]
+    },
+    {
+      heading: "压缩后的短回包可以仍是丢回执",
+      body: [
+        "`92c0fcc6` 先按回包自身的键将缩短副本与原回包对上，再补回原来仍未结清的状态。测试让两个写调用同名并共享普通 ID 和 UID，仅用 `call_1|fc_i` 区分。调换压缩副本顺序后，写入 `T-0` 仍待核查。已完成的 `T-1` 若保留自身回执可结清，若回执被裁掉则也要读回核对。"
+      ],
+      evidence: [
+        "reconstruct-lost-reply",
+        "archived-sibling-test"
+      ]
+    }
+  ],
+  evolutionLog: [
+    {
+      date: "2026.12",
+      ref: "d036c77e",
+      url: "https://github.com/NousResearch/hermes-agent/commit/d036c77e5bfe9c49c7aba3e5260452504add5af4",
+      change: "统一缺失工具调用 ID 的生成。"
+    },
+    {
+      date: "2026.12",
+      ref: "3200b2d3",
+      url: "https://github.com/NousResearch/hermes-agent/commit/3200b2d345ad7970a41b2567922f15a734183972",
+      change: "重复 ID 的兄弟调用根据回执证据分别结清。"
+    },
+    {
+      date: "2026.12",
+      ref: "92c0fcc6",
+      url: "https://github.com/NousResearch/hermes-agent/commit/92c0fcc6f6a1b0868a739fbe058ed0954d50e8d3",
+      change: "恢复跨代搬运的短回包时保留未知结果。"
     }
   ],
   verification: {
-    input: "重复或缺 ID 的调用批次，无回执写调用的持久化恢复，及写工具已执行但丢回执、明确拒绝、等待审批的 MCP 对照。",
-    assertion: "只结清回执真正对应的发生项。模型恢复能看到 unknown，数据库无假结果，MCP 写丢回执不建议盲重试。",
+    input: "重复或缺 ID 的调用批次，无回执写调用的持久化恢复，及写工具已执行但丢回执、明确拒绝、等待审批的 MCP 对照。 追加空参数变体、共享普通 ID 的同批工具及缩短后跨代搬运的回包。",
+    assertion: "只结清回执真正对应的发生项。模型恢复能看到 unknown，数据库无假结果，MCP 写丢回执不建议盲重试。 前后补 ID 一致，短回包重建后只结清证据所指的调用。",
     result: "仅静态核对固定版本源码与上游测试断言，未本地执行上游测试。",
     limit: "各机制引自不同提交。未实跑测试，未验证远端业务是否持久化副作用或服务端提供幂等。"
   },
@@ -198,7 +308,8 @@ const article: SourceTeardown = {
   engineeringChecklist: [
     "造两次同 ID 调用，交换真实 UID 的回执顺序后检查剩余待对账项。",
     "将响应中断放在服务端确认调用前后，分别记录服务端执行数与客户端标志。",
-    "检查模型恢复投影和存储行，确保占位 unknown 没变成实际落盘回执。"
+    "检查模型恢复投影和存储行，确保占位 unknown 没变成实际落盘回执。",
+    "让同名同 ID 的两个写调用使用不同的组合 ID，交换、截断回包后核对待查明的写入。"
   ]
 };
 

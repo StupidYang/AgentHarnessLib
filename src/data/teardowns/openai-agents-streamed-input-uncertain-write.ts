@@ -51,6 +51,54 @@ const teardown: SourceTeardown = {
       lines: [33, 119],
       role: '比较两种历史链、是否有先前轮次及立即取消和当前轮次后取消',
     },
+    {
+      id: "pending-session-write",
+      path: "src/agents/result.py",
+      commitSha: "31c54b0dc8afef5a6a90bcfec355db5f551adbff",
+      symbol: "_pending_session_write",
+      lines: [167, 190],
+      role: "从原 RunState 复制待确认写入，并在相应的中断或重试分支保留恢复所需的原步骤。",
+    },
+    {
+      id: "mixed-approval-recovery",
+      path: "tests/test_run_impl_resume_paths.py",
+      commitSha: "31c54b0dc8afef5a6a90bcfec355db5f551adbff",
+      symbol: "test_resumed_mixed_turn_recovers_original_approval",
+      lines: [1327, 1402],
+      role: "收费已执行而追加失败时，经状态往返恢复原通知审批，核对收费不重做及批准前不通知。",
+    },
+    {
+      id: "partial-session-append",
+      path: "tests/test_run_impl_resume_paths.py",
+      commitSha: "5086aebd01f2b697af137c3a6ce69e8bbf8066c1",
+      symbol: "test_fresh_streamed_approval_rejects_partial_session_append",
+      lines: [1396, 1436],
+      role: "只追加工具调用而缺输出时，拒绝在空存储或原存储上恢复，已写记录和模型请求次数保持。",
+    },
+    {
+      id: "pending-output-error",
+      path: "src/agents/realtime/session.py",
+      commitSha: "86187011c05fd86ae791f32aa43b23c2268c21f9",
+      symbol: "_PendingToolOutputSendError",
+      lines: [2346, 2363],
+      role: "工具输出发送失败按交付未确认处理，并通过日志屏蔽配置减少暴露的调用细节。",
+    },
+    {
+      id: "async-tool-errors",
+      path: "tests/realtime/test_session_tool_error_events.py",
+      commitSha: "86187011c05fd86ae791f32aa43b23c2268c21f9",
+      symbol: "test_async_tool_failure_events_are_safe",
+      lines: [40, 42],
+      role: "这是参数化 Realtime 工具失败用例的入口，断言位于后续事件及日志验证段。",
+    },
+    {
+      id: "delivery-unknown",
+      path: "tests/realtime/test_session_tool_error_events.py",
+      commitSha: "86187011c05fd86ae791f32aa43b23c2268c21f9",
+      symbol: "Check what ran",
+      lines: [106, 137],
+      role: "验证 Realtime 事件报告工具输出交付未确认，告警不附异常堆栈或敏感明细。",
+    },
   ],
   sections: [
     {
@@ -71,10 +119,29 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['uncommitted-tool-batch', 'incomplete-batch-test'],
     },
+    {
+      heading: "混合审批区分已执行和已发布",
+      body: [
+        "快照重建保留待对账写入及当时最后响应。夹具执行收费一次后追加失败，恢复时先确认它的调用与输出，再露出原 `notify-1` 审批，批准后才执行通知。另一提交仅写入调用缺少结果时按 ambiguous 拒绝，保留库内容并且没有追加模型调用。",
+      ],
+      evidence: [
+        "pending-session-write",
+        "mixed-approval-recovery",
+        "partial-session-append",
+      ],
+    },
+    {
+      heading: "实时工具发送未确认时给出可核查结果",
+      body: [
+        "独立 Realtime 路径发出 `RealtimeError`，提示先核对工具实际运行与输出是否到达。敏感日志设置开启时删除调用细节。回归观察事件和日志，未执行会话存储恢复。",
+      ],
+      evidence: ["pending-output-error", "async-tool-errors", "delivery-unknown"],
+    },
   ],
   verification: {
+
     input: 'b939078e 对初始流式输入在提交前后注入失败或取消；28adcea 在一个工具返回而另一工具等待时比较立即取消和 after_turn。',
-    assertion: '不确定初始写入拒绝恢复；服务端历史已经含工具调用而本地缺继续材料时也拒绝；after_turn 可继续并发送 a、b 两个工具输出。',
+    assertion: "不确定初始写入拒绝恢复；服务端历史已经含工具调用而本地缺继续材料时也拒绝；after_turn 可继续并发送 a、b 两个工具输出。 混合审批追加失败后原通知审批可重新公开，部分落盘时拒绝自动续。",
     result: '静态核对固定版本源码与回归测试，未本地执行上游测试。',
     limit: '假存储与假模型不能确认实际远端写入结果或工具的外部提交状态。',
   },
@@ -102,8 +169,27 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/openai/openai-agents-python/commit/28adceafc3f9c15b35b9bc66da69467b89221c22',
       change: '【T-526】补入运行中工具批次的取消和恢复分支，对照立即取消与 after_turn。',
     },
+    {
+      date: "2026.12",
+      ref: "31c54b0dc8af",
+      url: "https://github.com/openai/openai-agents-python/commit/31c54b0dc8afef5a6a90bcfec355db5f551adbff",
+      change: "恢复混合审批前先对账已经执行的收费调用，再交还未批准的通知。",
+    },
+    {
+      date: "2026.12",
+      ref: "5086aebd01f2",
+      url: "https://github.com/openai/openai-agents-python/commit/5086aebd01f2b697af137c3a6ce69e8bbf8066c1",
+      change: "会话只留下调用而缺少工具结果时，拒绝凭不完整记录恢复审批。",
+    },
+    {
+      date: "2026.12",
+      ref: "86187011c05f",
+      url: "https://github.com/openai/openai-agents-python/commit/86187011c05fd86ae791f32aa43b23c2268c21f9",
+      change: "实时工具回传结果未获确认时发出错误事件，保留先核对再重试的提示。",
+    },
   ],
   engineeringChecklist: [
+    "测试恢复链外另检查实时工具投递未确认的错误事件。",
     '对“恢复时会跳过的前置写入”，用三态（已确认 / 明确未写 / 结果未明）建模，遇到结果未明直接拒绝自动恢复。',
     '为写入中途发生 `CancelledError` 编写专门的恢复阻断测试。',
     '给并行工具分别加已开始、已产生副作用与输出已提交的观测点，比较取消后的模型请求与业务记录。',
