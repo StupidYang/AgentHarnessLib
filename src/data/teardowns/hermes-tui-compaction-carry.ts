@@ -49,7 +49,7 @@ const teardown: SourceTeardown = {
       path: 'persistence/sqlite/conversation/_store/uid_carry.py',
       symbol: '_carry_uid_timestamps',
       lines: [10, 65],
-      role: '演进（T-74-E1）：按消息 UID 而非纯文本继承压缩后时间戳，保证多轮相同文本压缩后各自逐 UID 写入一次且原时间不变。',
+      role: '按消息 UID 而非纯文本继承压缩后时间戳，保证多轮相同文本压缩后各自逐 UID 写入一次且原时间不变。',
     },
     {
       id: 'test-hermes-uid-carry',
@@ -59,6 +59,83 @@ const teardown: SourceTeardown = {
       lines: [30, 90],
       role: '令多轮返回相同文本并连续压缩两次，逐 UID 验证写入一次且原始时间戳保持不变。',
     },
+    {
+      id: "carry-submit",
+      commitSha: "a931b0f4cfdf78f50cd88a7180f45c1de18613a0",
+      path: "session_rules/turns.py",
+      symbol: "submission_fields",
+      lines: [
+        1090,
+        1110
+      ],
+      role: "合并行保留每次发送身份"
+    },
+    {
+      id: "carry-submit-test",
+      commitSha: "a931b0f4cfdf78f50cd88a7180f45c1de18613a0",
+      path: "tests/agent/test_compaction_inflight_restatement_display.py",
+      symbol: "test_a_request_folded_into_carriers_keeps_naming_its_send",
+      lines: [
+        192,
+        211
+      ],
+      role: "两轮压缩都保有 send ID"
+    },
+    {
+      id: "copy-number",
+      commitSha: "d7b26cd3e20459e66c348f208a279c3d897bbf62",
+      path: "persistence/sqlite/conversation/_store/removed_copies.py",
+      symbol: "self.next_free",
+      lines: [
+        34,
+        54
+      ],
+      role: "在实际出现副本的分段保留编号"
+    },
+    {
+      id: "copy-number-test",
+      commitSha: "d7b26cd3e20459e66c348f208a279c3d897bbf62",
+      path: "tests/persistence_sqlite/conversation_store/test_retry_display_copies.py",
+      symbol: "test_retry_keeps_a_new_equal_exchange_stored_before_the_carried_one",
+      lines: [
+        161,
+        184
+      ],
+      role: "保留文字时间相同的新对话"
+    },
+    {
+      id: "page-row-id",
+      commitSha: "7cc97ea7350a834371e3744e0aa15c27bcc770bc",
+      path: "apps/desktop/src/app/chat/transcript-backfill-overlap.ts",
+      symbol: "durableRowIds",
+      lines: [
+        1,
+        13
+      ],
+      role: "按持久行号计算重叠"
+    },
+    {
+      id: "page-overlap",
+      commitSha: "7cc97ea7350a834371e3744e0aa15c27bcc770bc",
+      path: "apps/desktop/src/app/chat/transcript-backfill-overlap.ts",
+      symbol: "extendRefreshPageToOverlap",
+      lines: [
+        246,
+        330
+      ],
+      role: "回读重叠窗口并定位 pending send"
+    },
+    {
+      id: "page-overlap-test",
+      commitSha: "7cc97ea7350a834371e3744e0aa15c27bcc770bc",
+      path: "apps/desktop/src/app/chat/transcript-backfill.compaction-order.test.ts",
+      symbol: "keeps a compaction re-saved prompt ahead of its answer",
+      lines: [
+        87,
+        108
+      ],
+      role: "旧页交界处仍有真实前后顺序"
+    }
   ],
   diagramTitle: 'Hermes TUI 网关合并 DB 展示历史与内存实时尾部',
   diagramCaption: '先以持久 ID 锚定最后一条共享记录，再对内存尾部滤除已展示的压缩携带副本，保留真正未落盘的新输入。',
@@ -102,28 +179,58 @@ const teardown: SourceTeardown = {
         type: 'warning',
         title: '静态核对范围说明',
         content:
-          '本轮未在本地安装 `hermes-agent` 依赖运行 pytest；结论基于固定提交 `9815f5c5`、`c87f5990` 与 `54ef3580` 的源码与单测静态核对，不代表跨进程落盘或旧数据库迁移保证。',
+          '该夹具验证单次恢复的行集合和 UID。跨进程落盘与旧库迁移仍未实测。',
       },
     },
     {
-      heading: '演进（T-74-E1）：压缩后相同文本为何不能据此认成同一条？',
+      heading: '压缩后相同文本为何不能据此认成同一条？',
       body: [
         '衔接原地压缩的未落盘携带行为，在 SQLite 持久化层如果按消息文本去匹配压缩前后的时间戳，一旦连续八轮出现相同短文本（例如多次回复同一指令）并压缩两次，后几轮就会错认成第一轮而覆盖时间戳或吞掉写入。提交 `54ef3580` 在 `uid_carry.py` 的 `_carry_uid_timestamps` 中严格按消息 UID 继承原时间戳，确保每条消息逐 UID 仅写入一次且原时间不变（`test_compaction_carry_timestamp.py` 静态核验，不泛化旧数据库迁移）。',
       ],
       evidence: ['hermes-uid-carry-timestamps', 'test-hermes-uid-carry'],
     },
+    {
+      heading: "发送身份随承载正文的消息一起迁移",
+      body: [
+        "`a931b0f4` 合并多条消息时，保留承载原文的每次发送 ID。首个进入 `submission_id`，有多项时再带完整 `submission_ids`。测试把同一请求经两次压缩写入两个会话，两个版本的本地回读都只有一条携带 `send-1` 的请求。"
+      ],
+      evidence: [
+        "carry-submit",
+        "carry-submit-test"
+      ]
+    },
+    {
+      heading: "有相同文案的孩子和父代副本要分开",
+      body: [
+        "`d7b26cd3` 的 Retry 展示按已知 UID 在各个出现该 UID 的代际保留对应编号。完全相同的问题和答案可同秒出现，子代新发内容有不同 UID，取回旧回合时保留它。测试同时比较全量和分页结果。"
+      ],
+      evidence: [
+        "copy-number",
+        "copy-number-test"
+      ]
+    },
+    {
+      heading: "分页窗口也要能放回给还没有落盘行号的请求",
+      body: [
+        "`7cc97ea` 回读更旧页时以持久行号确定是否和屏幕已有窗口重合。若旧页已定位待匹配的发送，继续寻找重叠，无更多页时也保留已定位的结果。在较新页和旧页有重叠、而请求被重新分配更大行 ID 的测试中，仍按请求、答复顺序显示。"
+      ],
+      evidence: [
+        "page-row-id",
+        "page-overlap",
+        "page-overlap-test"
+      ]
+    }
   ],
   verification: {
     input:
-      '固定提交 `9815f5c5` 与 `c87f5990` 的 `session_registry.py` 与 `test_tui_gateway_server_live_history.py`：模拟 DB 未追上、DB 已追上、重复文本未落盘以及热恢复/分支携带提示场景。',
+      '构造存储未追上或已追上、重复文本和两次压缩、继承分页重叠，以及未落盘请求与已持久旧页配对。',
     assertion:
-      'DB 未追上时保留刚发但未落盘的新消息；DB 已追上时不重复展示携带提示；热恢复与分支中的携带提示不混入实时尾部。',
+      '实时尾部保留新消息。按 UID 保留同文发送的各自时间戳与 ID；压缩两代后同一发送在一份视图中只有一个承载行。全量与分页都保留子代自己的新同文交互。',
     result:
-      '本轮未在本地安装 `hermes-agent` 依赖运行 pytest；结论基于两笔固定提交源码与单测静态核对，并通过 `npm run check:sources` 在线校验全部 3 条引用路径、行号与符号文本。',
+      '已分版本静态核对未落盘尾部合并、按 UID 继承时间戳、发送 ID 跨两代合并、回放中新旧实例及分页重叠的实现和上游断言。未运行相应 pytest 或桌面测试。',
     limit:
       '未运行本地 pytest，未覆盖多进程并发写同一 SQLite 库或进程崩溃断电时的落盘持久性。',
-    command:
-      '在 hermes-agent 仓库安装测试依赖后运行：pytest -q tests/tui_gateway/test_tui_gateway_server_live_history.py',
+    command: "# 9815f5c5 · 在上游仓库根目录运行\npytest -q tests/tui_gateway/test_tui_gateway_server_live_history.py",
   },
   invariants: [
     '合并持久化展示历史与内存实时尾部必须优先按持久 ID 锚定，禁止用纯文本匹配覆盖未落盘的同文本新输入。',
@@ -154,10 +261,29 @@ return db_display + [m for m in tail if _carried_text_key(m) not in displayed]`,
       url: 'https://github.com/NousResearch/hermes-agent/commit/54ef35800906cc22402d6ca481aeba4532da06b3',
       change: '【T-74-E1 演进】`uid_carry.py` 的 `_carry_uid_timestamps` 改按 UID 继承压缩后时间戳，多轮相同文本连续压缩两次仍逐 UID 写一次且原时间不变（静态核验）。',
     },
+    {
+      date: "2026.12",
+      ref: "a931b0f4",
+      url: "https://github.com/NousResearch/hermes-agent/commit/a931b0f4cfdf78f50cd88a7180f45c1de18613a0",
+      change: "合并进承载行的用户请求保留发送 ID。"
+    },
+    {
+      date: "2026.12",
+      ref: "d7b26cd3",
+      url: "https://github.com/NousResearch/hermes-agent/commit/d7b26cd3e20459e66c348f208a279c3d897bbf62",
+      change: "压缩继承副本与同秒新增消息按 UID 匹配。"
+    },
+    {
+      date: "2026.12",
+      ref: "7cc97ea7",
+      url: "https://github.com/NousResearch/hermes-agent/commit/7cc97ea7350a834371e3744e0aa15c27bcc770bc",
+      change: "桌面翻页优先保住已找到的发送位置。"
+    }
   ],
   engineeringChecklist: [
     '展示历史与内存实时历史合并时，务必给消息赋予持久 ID 作为对齐锚点，避免用户发两次相同短文本触发误去重。',
     '对原地压缩携带到新窗口的旧提示加独立标记键，区分“系统携带副本”和“用户重新发出的同文本消息”。',
+    "让载着已知发送 ID 的新行比答复有更大的行号，核对双页重叠时两者的显示顺序。"
   ],
   relatedLessonIds: ['context-engineering', 'agent-loop-protocol'],
   relatedArticleIds: ['anthropic-context-engineering'],
