@@ -115,6 +115,61 @@ const article: SourceTeardown = {
         494
       ],
       role: "模拟自动补投进行中 Stop 及手工重试对照"
+    },
+    {
+      id: "cron-close",
+      commitSha: "ffcf342a68c53e3c7b10436f303f7a3d91bf7ba2",
+      path: "gateway/session_unattended_unknown.py",
+      symbol: "_end_cron_run_session",
+      lines: [
+        94,
+        145
+      ],
+      role: "启动恢复结束 cron run 会话"
+    },
+    {
+      id: "cron-drain",
+      commitSha: "ffcf342a68c53e3c7b10436f303f7a3d91bf7ba2",
+      path: "gateway/session_unattended_unknown.py",
+      symbol: "_end_cron_run_session",
+      lines: [
+        279,
+        296
+      ],
+      role: "运行中 drain 收尾"
+    },
+    {
+      id: "cron-close-tests",
+      commitSha: "ffcf342a68c53e3c7b10436f303f7a3d91bf7ba2",
+      path: "tests/gateway/test_session_inbox.py",
+      symbol: "test_interrupted_cron_admission_settled_at_boot_ends_run_session_and_clears_inbox_running",
+      lines: [
+        345,
+        409
+      ],
+      role: "两端都清除 Inbox 状态"
+    },
+    {
+      id: "cron-inbox",
+      commitSha: "ffcf342a68c53e3c7b10436f303f7a3d91bf7ba2",
+      path: "gateway/session_inbox.py",
+      symbol: "_cron_admission_terminal",
+      lines: [
+        62,
+        91
+      ],
+      role: "用终态补足缺失会话结束时间"
+    },
+    {
+      id: "cron-inbox-test",
+      commitSha: "ffcf342a68c53e3c7b10436f303f7a3d91bf7ba2",
+      path: "tests/gateway/test_session_inbox.py",
+      symbol: "test_inbox_treats_terminal_cron_admission_as_not_running_even_if_ended_at_is_null",
+      lines: [
+        413,
+        441
+      ],
+      role: "活跃保持 cron，结清允许续接"
     }
   ],
   sections: [
@@ -151,11 +206,40 @@ const article: SourceTeardown = {
         "reopen",
         "race"
       ]
+    },
+    {
+      heading: "结清自动任务后，再结束 Inbox 中的运行会话",
+      body: [
+        "`ffcf342a` 在启动恢复和运行中 drain 把 cron admission 判为终态之后，确认原会话由 cron 创建，并结束当前 lineage tip。完成时使用 `cron_complete`，其他该分支的结清使用 `cron_incomplete_no_output`。"
+      ],
+      evidence: [
+        "cron-close",
+        "cron-drain",
+        "cron-close-tests"
+      ]
+    },
+    {
+      heading: "读到旧记录也能还原终态",
+      body: [
+        "Inbox 检查会话自身的 cron admissions 是否均已终止。测试先让活跃项保持 `running=true` 及 cron 绑定，直接结清后保留空的会话结束时间，列表仍清除运行标志，手动续对话可接为 GUI 绑定。"
+      ],
+      evidence: [
+        "cron-inbox",
+        "cron-inbox-test"
+      ]
+    }
+  ],
+  evolutionLog: [
+    {
+      date: "2026.12",
+      ref: "ffcf342a",
+      url: "https://github.com/NousResearch/hermes-agent/commit/ffcf342a68c53e3c7b10436f303f7a3d91bf7ba2",
+      change: "结清 cron admission 后收束对应运行会话，兼容缺失结束时间的 Inbox 旧记录。"
     }
   ],
   verification: {
     input: "模拟派发前离线、模型已启动后 Gateway 重启、同线程新消息及自动补投途中 Stop。",
-    assertion: "前置离线出现 deferred，执行中重启不再跑旧任务，后续可准入；补投原代后发现 Stop，任务达到 cancelled。",
+    assertion: "前置离线出现 deferred，执行中重启不再跑旧任务，后续可准入；补投原代后发现 Stop，任务达到 cancelled。 启动恢复和运行时 drain 均结束丢失的 cron run，Inbox 据终态清除运行标志。",
     result: "仅静态核对固定版本源码与上游测试断言，未本地执行上游测试。",
     limit: "上游含本地 daemon 和假 peer 两种夹具，本轮均未运行。不同阶段属于三个固定提交，未验证跨机器恰好一次。"
   },
@@ -166,7 +250,8 @@ const article: SourceTeardown = {
   engineeringChecklist: [
     "把 Gateway 断点分别放到能力探针和模型已启动之后，核对旧任务实际执行计数。",
     "故意让补投回执晚于 Stop，确认同一执行代随后收到取消。",
-    "把房间自动启动的任务与真实人的 GUI 回合分别重启，核对队头是否按所有者规则释放。"
+    "把房间自动启动的任务与真实人的 GUI 回合分别重启，核对队头是否按所有者规则释放。",
+    "结束 cron admission，并保留空的会话结束时间，核对 Inbox 状态及继续对话资格。"
   ]
 };
 
