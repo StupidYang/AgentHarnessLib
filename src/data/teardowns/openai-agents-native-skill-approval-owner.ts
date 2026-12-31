@@ -151,7 +151,23 @@ const article: SourceTeardown = {
         453
       ],
       role: "父任务 queued 后后台仍拥有沙箱清理职责"
-    }
+    },
+    {
+      id: "agent-identity-map",
+      path: "src/agents/run_state.py",
+      commitSha: "86c7f97c417e828d0646f51403ef2d06dcd9d1cc",
+      symbol: "_build_agent_identity_map",
+      lines: [5119, 5149],
+      role: "构建身份映射并校验技能目录与 MCP 审批策略，再解析快照中的当前代理",
+    },
+    {
+      id: "duplicate-agent-name",
+      path: "tests/test_run_state_agent_identity.py",
+      commitSha: "86c7f97c417e828d0646f51403ef2d06dcd9d1cc",
+      symbol: "test_from_json_restores_duplicate_name_current_agent_with_reordered_graph",
+      lines: [306, 335],
+      role: "交换同名 Alpha 和 Beta 的交接顺序，断言当前代理仍恢复为 Beta",
+    },
   ],
   sections: [
     {
@@ -193,11 +209,19 @@ const article: SourceTeardown = {
         "parent-cancel",
         "detached-test"
       ]
-    }
+    },
+    {
+      heading: "没有 Skill 的同名代理仍需要稳定身份",
+      body: [
+        "恢复时先建 identity map 并校验 Skill 目录 pin，再还原 current agent。回归把两个同名 `sandbox` 代理的 handoff 排列反过来，工具与指令继续区分两个代理，恢复仍选 `Beta` 对应的新实例。Skill 审批另需要原目录与 owner。",
+      ],
+      evidence: ["agent-identity-map", "duplicate-agent-name"],
+    },
   ],
   verification: {
+
     input: "同名 Agent 交接后恢复原或替换目录，切换 fake sandbox staging 策略，分别让取消与后台任务停在 delete。",
-    assertion: "换目录或扩宽 staging 拒绝；原路径触发原工具；取消等 delete，父 queued 时后台仍可继续清理。",
+    assertion: "换目录或扩宽 staging 拒绝；原路径触发原工具；取消等 delete，父 queued 时后台仍可继续清理。 无 Skill 的重名代理交换遍历顺序时仍按保存的当前代理身份恢复。",
     result: "仅静态核对固定版本源码与对应测试断言，未本地执行上游测试。",
     limit: "仅 fake 模型与 fake sandbox 测试静态核对，未运行脚本、真实提供方或账本服务。"
   },
@@ -205,7 +229,16 @@ const article: SourceTeardown = {
     "用于恢复的同名 Agent 必须能按运行时声明定位其实际 owner。",
     "预授权快照、脚本材料和后台作业的资源所有权需要分别校对。"
   ],
+  evolutionLog: [
+    {
+      date: "2026.12",
+      ref: "86c7f97c417e",
+      url: "https://github.com/openai/openai-agents-python/commit/86c7f97c417e828d0646f51403ef2d06dcd9d1cc",
+      change: "没有 Skill 的同名代理仍需要稳定身份",
+    },
+  ],
   engineeringChecklist: [
+    "构造同名但不同定义的两个代理并交换顺序，验证当前所有者的绑定。",
     "同名代理的恢复测试分别重排声明和交换技能，记录哪一个实际执行工具。",
     "在 fake sandbox 的 create、close、delete 分别设置闸门，比较普通取消返回与后台 queued 的时间线。"
   ]
