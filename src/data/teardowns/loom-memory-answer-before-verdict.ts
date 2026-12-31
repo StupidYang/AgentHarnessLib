@@ -17,6 +17,7 @@ const teardown: SourceTeardown = {
   keyFindings: [
     '符合条件的新 ClickHouse key 可以先保存文本并响应，索引和冲突处理另行完成。',
     '切换权威存储时，幂等回执需要保留 body 之外的授权检查、namespace 及已服务文档。',
+    '`e3c315e8` 把内容请求的有效受众加入幂等请求标识，别名解析人与读取收窄状态影响能否返回旧回执。',
   ],
   sourceFiles: [
     {
@@ -70,6 +71,30 @@ const teardown: SourceTeardown = {
       role: '回执经 seal 后读回，逐项核对返回和服务证据',
       commitSha: '7c0b9b22ee9b0f8502b817f5998853b0a9bca4ec',
     },
+    {
+      id: 'audience-hash',
+      path: 'server/core/idempotency.py',
+      symbol: 'request_hash',
+      lines: [268, 314],
+      role: '将有效受众纳入幂等请求标识',
+      commitSha: 'e3c315e8e7fcca8861ebfb3d0826a97f36f3fc12',
+    },
+    {
+      id: 'audience-logical',
+      path: 'tests/unit/test_idempotency_transport.py',
+      symbol: 'test_the_audience_a_call_reads_for_is_part_of_the_hash',
+      lines: [433, 458],
+      role: '受众输入形态对照',
+      commitSha: 'e3c315e8e7fcca8861ebfb3d0826a97f36f3fc12',
+    },
+    {
+      id: 'audience-replay',
+      path: 'tests/unit/test_idempotency_transport.py',
+      symbol: 'test_a_keyed_call_sent_again_for_a_person_audience_that_resolves_or_narrows_otherwise_is_a_conflict',
+      lines: [540, 624],
+      role: '同键受众改变冲突',
+      commitSha: 'e3c315e8e7fcca8861ebfb3d0826a97f36f3fc12',
+    },
   ],
   sections: [
     {
@@ -88,15 +113,34 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['migrate', 'replay-test'],
     },
+    {
+      heading: '重用同一个幂等键，拿到答案的还是同一个人吗？',
+      body: [
+        '旧回执能完整搬到新存储，还要看这次能否把内容交给请求者。`e3c315e8` 处理了一个具体例子。第一次按个人地址返回答案，第二次带上完全相同的请求和幂等键，那个地址却已经指向另一个人。此时即使旧答案仍在，也不能原样重放。',
+        '请求散列在内容调用上纳入有效受众。个人受众还记录原写法、解析人的身份和是否收窄。夹具在相同 scope key 下断言 `(conflict, hit, in_progress) = (True, None, False)`，恢复首次上下文才能命中原正文；同群组受众从 header 改为等价字段仍是同一请求。',
+      ],
+      evidence: ['audience-hash', 'audience-logical', 'audience-replay'],
+    },
   ],
   verification: {
-    input: '用新短文本触发 pending，再提交相近的第二条；独立迁移一条带角色检查和两份文档引用的未过期回执。',
-    assertion: '按键立即读回相同版本；冲突状态在后续发布；迁移前后的重放保留 response 和附件证据。',
-    result: '仅静态核对固定提交的源码与测试断言，未本地执行。核对了首次回读、等待判定和已经迁移的回执断言。',
-    limit: '未运行存储和向量后端，未复测实时双写、PG 故障切换或迁移进行中的挂起步骤。',
+    input: '用新短文本触发 pending，再提交相近的第二条；独立迁移一条带角色检查和两份文档引用的未过期回执。 另在 `e3c315e8` 的幂等门禁夹具中用同 key 与同请求体变更解析受众。',
+    assertion: '按键立即读回相同版本；冲突状态在后续发布；迁移前后的重放保留 response 和附件证据。 解析身份或收窄变动产生冲突，复原受众后命中，等价来源保持一致。',
+    result: '仅静态核对固定提交的源码与测试断言，未本地执行。核对了首次回读、等待判定和已经迁移的回执断言。 新增仅静态读传输与门禁夹具，未执行真实 HTTP/MCP。',
+    limit: '未运行存储和向量后端，未复测实时双写、PG 故障切换或迁移进行中的挂起步骤。 未测试真实别名目录更新与权威存储切换同时发生。',
   },
   invariants: ['写响应中的 pending 表示某些后处理仍可能未完成。', '迁移时只有能由目标存储表示的未过期回执可供继续重放。'],
-  engineeringChecklist: ['分别记录写回执、立即 get 及等待后的搜索和 conflict 列表，用同一 ID/版本串起三时点。', '迁移回执用授权检查和已服务文档做差异检查，至少带一条不含正文的回执作对照。'],
+  evolutionLog: [
+    {
+      date: '2026.12.31',
+      ref: 'e3c315e8',
+      url: 'https://github.com/ClickHouse/loom/commit/e3c315e8e7fcca8861ebfb3d0826a97f36f3fc12',
+      change: '`e3c315e8` 把内容请求的有效受众加入幂等请求标识，别名解析人与读取收窄状态影响能否返回旧回执。',
+    },
+  ],
+  engineeringChecklist: [
+    '分别记录写回执、立即 get 及等待后的搜索和 conflict 列表，用同一 ID/版本串起三时点。', '迁移回执用授权检查和已服务文档做差异检查，至少带一条不含正文的回执作对照。',
+    '保留请求体和 key，分别变更受众来源、地址绑定的人和收窄状态，再回到首次上下文，检查冲突及命中。',
+  ],
 };
 
 export default teardown;
