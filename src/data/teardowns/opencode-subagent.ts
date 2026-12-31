@@ -47,6 +47,14 @@ const teardown: SourceTeardown = {
       lines: [132, 175],
       role: '重启后按原通知 ID 交付一次',
     },
+    { id: 'closed-child-guard', commitSha: 'e84361a1f0139c984e5914661f491aaef3bb3464', path: 'packages/core/src/tool/plugin/subagent.ts', symbol: 'CodeModeAgents.isClosedWorker', lines: [130, 150], role: '关闭判定早于模型解析及代理状态变更' },
+    { id: 'closed-child-test', commitSha: 'e84361a1f0139c984e5914661f491aaef3bb3464', path: 'packages/core/test/tool-subagent.test.ts', symbol: 'is a closed Code Mode', lines: [802, 818], role: '拒绝继续时核对子会话代理与模型' },
+    { id: 'report-pending-inbox', commitSha: '656bd9ea8a6999afca840f9c10939559e63316c2', path: 'packages/core/src/session/background.ts', symbol: 'skipIdleNotices', lines: [156, 185], role: '查询子树时保留用户记录和仍需处理的通知' },
+    { id: 'leftover-notice-test', commitSha: '656bd9ea8a6999afca840f9c10939559e63316c2', path: 'packages/core/test/subagent-report.test.ts', symbol: 'does not hold a report', lines: [955, 987], role: '可交付报告与未消费遗留通知同时存在' },
+    { id: 'report-without-cursor', commitSha: 'b12e47f12dbdc79f2f879445a3fc6617f7fd1011', path: 'packages/core/src/session/execution/subagent-report.ts', symbol: 'assistants.success.slice(-1)', lines: [115, 133], role: '旧记录缺游标时保守选最新终答' },
+    { id: 'report-cursorless-test', commitSha: 'b12e47f12dbdc79f2f879445a3fc6617f7fd1011', path: 'packages/core/test/subagent-join-restart.test.ts', symbol: 'reports only the latest assistant', lines: [341, 383], role: '三次委派历史只报告最新结果' },
+    { id: 'client-child-transcript-eviction', commitSha: '764dd5bd9777733636f92bdc30573b3d196bc4b6', path: 'packages/client/src/solid/retention.ts', symbol: 'session.message.evict', lines: [14, 34], role: '仅清理空闲子线程的本地正文缓存' },
+    { id: 'client-parent-topology', commitSha: '764dd5bd9777733636f92bdc30573b3d196bc4b6', path: 'packages/tui/test/context/session-retention.test.ts', symbol: 'scope.data.session.family', lines: [239, 272], role: '正文移出缓存后家族索引仍在且可重新打开' },
   ],
   sections: [
     {
@@ -72,12 +80,35 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['ref-3'],
     },
+    {
+      heading: '继续子会话之前校验存续资格',
+      body: [
+        '调用方带着子会话 ID 要继续，还可能换代理和模型。工具先确认目标确实属于当前父会话，随后拒绝已结束或正在停止的 Code Mode worker，再解析模型和切换代理。已结束子会话的测试要求返回可行动的错误，旧代理和旧模型保持不变。',
+      ],
+      evidence: ['closed-child-guard', 'closed-child-test'],
+    },
+    {
+      heading: '父任务等待有待处理的工作，恢复报告用这次委派的游标',
+      body: [
+        '等待父任务报告时，会查子树中可交付的 inbox 记录。启用 `skipIdleNotices` 后，用户输入、仍有待交付工作的条目和当前会话的通知都保留。闲置后代遗留的合成通知可从等待判断排除，仍留在 inbox。回归对照后代会阻塞的通知和闲置后代的遗留通知。',
+        '进程重启后，有些持有任务带着 `afterSeq`，报告从该游标之后收集助手最终答复。缺游标的成功旧记录只选最近一条，避免把此前委派结果串进父报告。回归断言父会话收到一封合成消息、正文只含最新委派结果，随后子任务记录为空。',
+      ],
+      evidence: ['report-pending-inbox', 'leftover-notice-test', 'report-without-cursor', 'report-cursorless-test'],
+    },
+    {
+      heading: '客户端可把历史正文从视图缓存移出',
+      body: [
+        '一个会话家族仍被留在最近打开列表时，久未活动的子线程正文也能从客户端缓存移出。前端 sweep 保留正在看的分支及其祖先、保留项和仍运行或等待交互的线程，过了空闲窗口才逐出消息正文。',
+        '测试对照同一家族的多个子会话，断言被逐出正文的节点仍有父 ID、仍在家族索引，打开之后会再载入。这个缓存动作和前两节的服务端关闭、恢复报告各有自己的入口和数据。',
+      ],
+      evidence: ['client-child-transcript-eviction', 'client-parent-topology'],
+    },
   ],
   verification: {
-    input: '成功结果仍有阻塞项；另用已有 notificationID 的记录模拟重启。',
-    assertion: '符合等待条件时保留结果，重启用例最终产出一条使用原 ID 的完成通知。',
-    result: '已在固定版本 f7b038c1、4e97712e 核对 shouldHoldOutcome、holdEligible、rehydrates an unclaimed held subagent。 基准 d916b9a7 的 deliver 仅用于对照原路径。',
-    limit: '本次未运行上游测试。两个版本分别核对等待和恢复，未验证任意外部队列的去重能力。',
+    input: "让成功结果遇到阻塞项，并用已有 notificationID 的记录模拟重启。另试关闭的 Code Mode 子会话、无游标旧报告、闲置后代通知及前端历史淘汰。",
+    assertion: "符合等待条件时保留结果，重启只交付一条使用原 ID 的完成通知。关闭的子会话不能继续，原代理与模型保留。无游标报告只含最新终答，闲置后代遗留通知不阻塞报告，前端逐出正文后仍保有父子索引。",
+    result: "按各固定提交静态核对 server 和 TUI 分支及回归，未运行测试。",
+    limit: "等待和重启来自独立版本。前端计时器仅覆盖本地消息缓存，未验证任意外部队列去重。",
   },
   invariants: ['子代理生成答案与父会话收到报告之间还隔着交付条件。'],
   evolutionLog: [
@@ -117,8 +148,32 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/anomalyco/opencode/commit/d916b9a71b96bc1228586c0efe189ced59dc0bfe',
       change: '暂存成功结果需要 join、成功状态和报告资格同时成立，恢复时复用通知标识。',
     },
+    {
+      date: '2026.12.31',
+      ref: 'Code Mode 子会话资格',
+      url: 'https://github.com/anomalyco/opencode/commit/e84361a1f0139c984e5914661f491aaef3bb3464',
+      change: '在切换代理模型前拒绝继续已关闭的工作者。',
+    },
+    {
+      date: '2026.12.31',
+      ref: '重启后的旧任务游标',
+      url: 'https://github.com/anomalyco/opencode/commit/b12e47f12dbdc79f2f879445a3fc6617f7fd1011',
+      change: '在无游标旧记录下只报告最近一条助手终答。',
+    },
+    {
+      date: '2026.12.31',
+      ref: '父任务报告等待条件',
+      url: 'https://github.com/anomalyco/opencode/commit/656bd9ea8a6999afca840f9c10939559e63316c2',
+      change: '排除闲置后代的遗留合成通知。',
+    },
+    {
+      date: '2026.12.31',
+      ref: '客户端正文保留',
+      url: 'https://github.com/anomalyco/opencode/commit/764dd5bd9777733636f92bdc30573b3d196bc4b6',
+      change: '按空闲与交互状态裁剪缓存，同时保留会话族谱。',
+    },
   ],
-  engineeringChecklist: ['让成功结果仍有关联任务，观察是否暂缓报告。', '模拟重启并核对通知 ID、父会话消息数以及子任务残留记录。'],
+  engineeringChecklist: ['让成功结果仍有关联任务，观察是否暂缓报告。', '模拟重启并核对通知 ID、父会话消息数以及子任务残留记录。', '尝试继续已关闭子会话并同时指定新代理或模型，检查原配置。', '重启测试分别覆盖持有游标、缺游标与仅有闲置后代通知。'],
   relatedLessonIds: ['multi-agent-and-harness2', 'background-tasks'],
   relatedArticleIds: ['anthropic-building-effective-agents', 'anthropic-harness-long-running-apps'],
 };
