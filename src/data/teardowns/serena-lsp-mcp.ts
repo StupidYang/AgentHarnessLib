@@ -37,6 +37,12 @@ const teardown: SourceTeardown = {
       id: 'ref-3',
       lines: [433, 455],
     },
+    { id: 'symbol-cache-version', commitSha: '3e3504ad4398976d1a3ba84a73edce36cb31ab0f', path: 'src/solidlsp/ls.py', symbol: 'def _document_symbols_cache_version', lines: [3098, 3162], role: '高层符号与原始响应的版本合成' },
+    { id: 'symbol-cache-envelope', commitSha: '3e3504ad4398976d1a3ba84a73edce36cb31ab0f', path: 'src/solidlsp/util/cache.py', symbol: 'saved_version != version', lines: [17, 34], role: '版本变化拒绝载入当前持久缓存' },
+    { id: 'symbol-build-context-test', commitSha: '3e3504ad4398976d1a3ba84a73edce36cb31ab0f', path: 'test/solidlsp/test_document_symbol_cache.py', symbol: 'test_document_symbol_cache_respects_build_context', lines: [16, 44], role: '同设置重启命中，两种语言服务器更改设置后重新查询' },
+    { id: 'symbol-full-prune', commitSha: '3d1d7aafe37d19269ca3fa65a0d7578fe6d01e54', path: 'src/solidlsp/ls.py', symbol: 'prune_stale_entries', lines: [2336, 2358], role: '全量分支把已扫描路径传给两层缓存' },
+    { id: 'symbol-file-exists', commitSha: '3d1d7aafe37d19269ca3fa65a0d7578fe6d01e54', path: 'src/solidlsp/util/cache.py', symbol: 'def prune_stale_entries', lines: [124, 142], role: '扫描缺席并且磁盘缺失才剔除' },
+    { id: 'symbol-prune-test', commitSha: '3d1d7aafe37d19269ca3fa65a0d7578fe6d01e54', path: 'test/solidlsp/test_document_symbol_cache.py', symbol: 'test_full_symbol_tree_prunes_only_deleted_files', lines: [48, 74], role: '对照未遍历文件命中与同内容恢复文件重查' },
   ],
   sections: [
     {
@@ -54,6 +60,22 @@ const teardown: SourceTeardown = {
         '接入时要检查具体工具和实际配置。没有返回诊断不能证明代码已通过编译。',
       ],
       evidence: ['ref-3'],
+    },
+    {
+      heading: '构建设置变化时，原文件的符号也要重新请求',
+      body: [
+        '文件没改过，却换了编译数据库目录或 Go 构建标签。Serena 的持久文档符号缓存版本把语言服务器提供的 fingerprint 并入原始响应的版本，并在加工后符号的版本中纳入原始响应版本。载入时版本必须与已落盘的相同，文件内容命中才有意义。',
+        '测试用 C++ 和 Go 两组设置。第一次读取后落盘，同样设置重启时断言不发 `document_symbol` 请求。第三次只改设置，对未变文件断言发请求。符号名都含 main，断言重点是请求次数和失效条件。',
+      ],
+      evidence: ['symbol-cache-version', 'symbol-cache-envelope', 'symbol-build-context-test'],
+    },
+    {
+      heading: '让全量扫描只清除确认删除的文档符号',
+      body: [
+        '无路径参数的完整遍历会收集在各工作区根实际发现的文件。扫描结束时把集合交给两层文档符号缓存。对于集合外的键，还要检查文件确实已经不在磁盘上才删除，避免把未扫描工作区外现存文件误判为删除。',
+        '回归预热工作区内要删除的文件及扫描目录外的保留文件，删除后扫描并保存缓存。随后用原字节恢复被删的文件，重启后目录外文件仍命中，被恢复文件发出新的符号请求。',
+      ],
+      evidence: ['symbol-full-prune', 'symbol-file-exists', 'symbol-prune-test'],
     },
   ],
   invariants: ['工具没有附带诊断不代表编译成功。'],
@@ -82,15 +104,27 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/oraios/serena/commit/46f5dca7a0847be965bee988b4efa3ca14cedb3b',
       change: '编辑诊断基类的 ENABLE_DIAGNOSTICS 默认为 False，原稿把可选能力写成了默认行为。',
     },
+    {
+      date: '2026.12.31',
+      ref: '构建上下文与版本',
+      url: 'https://github.com/oraios/serena/commit/3e3504ad4398976d1a3ba84a73edce36cb31ab0f',
+      change: '缓存资格纳入语言服务器构建设置变化。',
+    },
+    {
+      date: '2026.12.31',
+      ref: '精准剔除删除项',
+      url: 'https://github.com/oraios/serena/commit/3d1d7aafe37d19269ca3fa65a0d7578fe6d01e54',
+      change: '完整遍历结束后按发现集合和磁盘存在性剪掉历史记录。',
+    },
   ],
-  engineeringChecklist: ['准备两个同名方法，比较文件概览与指定名称路径的结果。', '切换 include_body 并核对诊断开关，独立运行项目的编译检查。'],
+  engineeringChecklist: ['准备两个同名方法，比较文件概览与指定名称路径的结果。', '切换 include_body 并核对诊断开关，独立运行项目的编译检查。', '重启前后保持文件字节不变，对照设置是否变化及 LSP 调用次数。', '对工作区过滤保留文件，和删除后原样重建的文件分别做命中测试。'],
   relatedLessonIds: ['tools-and-mcp', 'context-engineering'],
   relatedArticleIds: ['anthropic-claude-code-best-practices', 'openai-harness-engineering'],
   verification: {
-    input: '同名方法位于两个类里，先查概览，再限定名称路径并要求返回正文。',
-    assertion: '是否返回方法正文受 include_body 控制；编辑基类的诊断开关默认关闭。',
-    result: '已在固定版本 46f5dca7 核对 GetSymbolsOverviewTool、FindSymbolTool、ENABLE_DIAGNOSTICS。',
-    limit: '本次未运行上游测试。未启动语言服务器，具体语言支持程度取决于相应实现。',
+    input: "两个类含同名方法，先查概览再按名称路径请求正文。另对不改文件的 C++ 和 Go 变更构建设置，并删去一个已缓存文件后全量扫描再原样恢复。",
+    assertion: "名称路径限定目标，include_body 控制是否返回正文，诊断默认关闭。相同设置重启仍命中，变更设置后重新请求符号。全量扫描剔除确实不存在的文件，扫描外文件继续命中。",
+    result: "静态核对基准版工具入口、诊断配置和后续缓存机制及回归断言，未启动语言服务器或执行上游测试。",
+    limit: "构建设置和删除回归只覆盖指定语言服务与工作区场景，其他语言依赖各自提供的 fingerprint。",
   },
 };
 
