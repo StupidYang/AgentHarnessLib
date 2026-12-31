@@ -10,14 +10,15 @@ const teardown: SourceTeardown = {
   analyzedDate: '2026.12',
   sortOrder: 20261215,
   title: 'OpenHands 写完轨迹却没收到回执，重试会多记一条吗？',
-  subtitle: '用本地 SQLite 看事件 ID 与顺序号各自的职责，再追踪缺口和上传确认。',
+  subtitle: "从 SQLite 顺序号到 Server 的重送，分别看落盘与是否再次启动。",
   difficulty: '进阶',
-  readMinutes: 8,
+  readMinutes: 7,
   oneLiner: '假设第一条工具结果已经写进 SQLite。就在写入函数返回前，调用方收到一次 I/O 错误。再写一次，可能多记一条。跳过它，又可能漏掉一条。要解决这个问题，先得让同一条事件在重试时仍能被认出来。',
   keyFindings: [
     '同一次事件重试要复用 ID。两次独立操作即使内容相同，也应该各有一个 ID。',
     '写入端先检查 ID，再分配下一个顺序号。这样第一次实际已提交时，第二次不会多占一个位置。',
     '日志写入、远端确认和轨迹完整是三个问题。采集失败时，能写出缺口标记比悄悄补一个结束标记更有用。',
+    "消息事件去重不能判断是否欠一次运行。Agent Server 只在 idle 且该消息仍是最新模型可见事件时允许补启动。",
   ],
   sourceFiles: [
     {
@@ -75,6 +76,50 @@ const teardown: SourceTeardown = {
       symbol: 'test_exhausted_write_retries_record_the_gap_before_the_end',
       lines: [605, 641],
       role: '对照暂时失败与持续不可写时的缺口和结束行为。',
+    },
+    {
+      id: "server-resend",
+      path: "openhands-agent-server/openhands/agent_server/event_service.py",
+      symbol: "async def send_message",
+      lines: [
+        1026,
+        1073
+      ],
+      role: "遇到既有事件 ID 时，先查是否还欠一次运行",
+      commitSha: "e463c498dae8d12e183b221efa39d0b2d140d67a"
+    },
+    {
+      id: "server-unread",
+      path: "openhands-agent-server/openhands/agent_server/event_service.py",
+      symbol: "_is_unread_sync",
+      lines: [
+        1156,
+        1166
+      ],
+      role: "只让 idle 且仍为最新模型可见事件的消息补启动",
+      commitSha: "e463c498dae8d12e183b221efa39d0b2d140d67a"
+    },
+    {
+      id: "server-dedup",
+      path: "tests/agent_server/test_message_id.py",
+      symbol: "test_resend_after_the_run_saves_and_runs_nothing",
+      lines: [
+        70,
+        109
+      ],
+      role: "同 ID 已完成与被容量拒绝的对照",
+      commitSha: "e463c498dae8d12e183b221efa39d0b2d140d67a"
+    },
+    {
+      id: "server-other-input",
+      path: "tests/agent_server/test_message_id.py",
+      symbol: "test_resend_of_a_handled_message_leaves_a_later_one_alone",
+      lines: [
+        135,
+        150
+      ],
+      role: "旧消息重送不启动更新的另一条消息",
+      commitSha: "e463c498dae8d12e183b221efa39d0b2d140d67a"
     },
   ],
   diagramTitle: '同一个 ID 发起两次写入，只占一个序号',
@@ -134,13 +179,26 @@ const teardown: SourceTeardown = {
       ],
       evidence: ['enable'],
     },
+    {
+      heading: "同一条消息只保存一次，补运行仍要再判断",
+      evidence: [
+        "server-resend",
+        "server-unread",
+        "server-dedup",
+        "server-other-input"
+      ],
+      body: [
+        "从轨迹表切换到后续版本的 Agent Server。先送 ID=A 的消息且 `run=true`，得到回答后再送 A。事件仍只有一条用户输入和一条回复，运行任务为空，假模型请求数保持 1。另一个夹具占满唯一运行名额，两次发送 A 都收到容量异常，却已落盘；名额恢复后，重送 A 可以启动一次，而不会追加另一份输入。",
+        "Server 先问事件是否存在。若已存在且本次没有要求运行、当前已经运行中，或会话并非 idle / 最新的模型可转换事件不是 A，直接返回。若落盘的 A 仍是 idle 会话里最后待消费的事件，才进入启动路径。测试额外在 A 已完成后送只保存的 B，再重送 A，断言 B 还停在最新待输入且模型请求数仍是 1。这组回归只统计消息与模型请求。要验证带工具任务的重复执行，还需要另数实际工具派发。"
+      ]
+    },
   ],
   verification: {
-    input: '临时 SQLite 文件，模拟提交后丢回执、连续两次写前失败和同内容的新事件。',
-    assertion: '重试复用旧 ID，不产生多余序号。独立事件 ID 不同，即使内容一样也都应保留。',
-    result: '在 Windows 直接调用 Journal.write 与 JournalWriter._commit 的隔离实验通过。上游四项采集测试因当前平台未启用采集器而失败，未将其计入通过数。',
-    limit: '隔离实验使用单写者、临时文件和模拟错误，未验证跨进程文件锁、后台采集线程与云端上传。下方是支持采集的平台上可复跑的上游测试命令。',
-    command: 'python -m pytest -q tests/sdk/trajectory/test_capture.py -k \'transient_write_fault or ambiguous_commit or exhausted_write_retries or loss_markers\'',
+    input: "基准临时 SQLite，提交后丢回执、重复 ID 与序号缺口。后续 Agent Server 对照已回答、容量耗尽及较新未运行消息。",
+    assertion: "轨迹重送保留原 ID 和序号。Server 的已处理 A 不会再请求模型，保存后未能运行的 A 可在恢复容量后补启动，无多余输入。",
+    result: "原文 Windows 的 Journal.write 与 JournalWriter._commit 隔离实验通过，四项采集测试因平台采集器未启用而失败。新增 Server 证据仅静态核对。",
+    limit: "基准隔离实验未覆盖云端和真实跨进程锁。新增假模型用例未运行，也未验证外部工具副作用幂等。",
+    command: "# 两组命令分别对应不同提交，请在各自的检出目录中单独运行。\n# 861f3475 · 在上游仓库根目录运行\npython -m pytest -q tests/sdk/trajectory/test_capture.py\n\n# e463c498 · 在上游仓库根目录运行\npython -m pytest -q tests/agent_server/test_message_id.py"
   },
   invariants: ['单次重试传回同一批行和原始 ID。', '已存在的 ID 在分配新顺序号以前跳过。', '读到结束标记仍要查找已记录的缺口。'],
   codeExcerpts: [
@@ -165,8 +223,19 @@ const teardown: SourceTeardown = {
       url: 'https://github.com/OpenHands/software-agent-sdk/commit/861f3475886c2690c0e05b2d45f91276f0473b21',
       change: '核对日志写入、重试时的行身份、缺口顺序和上传确认，单列当前 Windows 的采集限制。',
     },
+    {
+      date: "2026.12.31",
+      ref: "e463c498",
+      url: "https://github.com/OpenHands/software-agent-sdk/commit/e463c498dae8d12e183b221efa39d0b2d140d67a",
+      change: "补充 Agent Server 的事件去重与运行启动分离，覆盖已回答、已落盘未运行、以及旧消息重送遇到较新消息。"
+    },
   ],
-  engineeringChecklist: ['把故障点分别放在提交前和提交后。', '额外投递一条内容相同、ID 不同的合法事件。', '轨迹进入评测集前核对起止标记、缺口、序号和上传确认。'],
+  engineeringChecklist: [
+    "把故障点分别放在提交前和提交后。",
+    "额外投递一条内容相同、ID 不同的合法事件。",
+    "轨迹进入评测集前核对起止标记、缺口、序号和上传确认。",
+    "占满一次运行名额后用同 ID 重送，分别读取持久事件数、运行任务和模型调用次数。再用已处理的旧 ID 对照，确认不会启动只保存的新消息。"
+  ],
   relatedLessonIds: ['evals-and-verification', 'memory-and-long-running'],
   relatedArticleIds: ['openai-improvement-loop', 'langchain-docs-agent-trace-eval'],
 };
