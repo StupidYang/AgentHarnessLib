@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-31",
+  "updatedAt": "2027-01-02",
   "livenessPolicy": {
     "hotMaxDays": 14,
     "staleAfterDays": 90,
@@ -342,6 +342,41 @@
       "language": "TypeScript",
       "subsystems": ["runtime-protocol", "compaction", "memory", "sandbox", "subagent", "evals-observability"],
       "pathPrefixes": ["src/core", "src/strategy", "src/sandbox", "src/mcp", "src/sdk"]
+    },
+    {
+      "repo": "xiangziyou7/agent-eval-harness",
+      "track": "evals-observability",
+      "language": "Python",
+      "subsystems": ["evals-observability", "runtime-protocol"],
+      "pathPrefixes": ["src/agent_eval_harness"]
+    },
+    {
+      "repo": "openharness-research/OpenHarness",
+      "track": "harness",
+      "language": "TypeScript",
+      "subsystems": ["runtime-protocol", "memory", "subagent"],
+      "pathPrefixes": ["packages/core/src"]
+    },
+    {
+      "repo": "srpadmanabhuni/agentest",
+      "track": "evals-observability",
+      "language": "Python",
+      "subsystems": ["evals-observability", "runtime-protocol"],
+      "pathPrefixes": ["src/agentest/standards", "src/agentest/api.py"]
+    },
+    {
+      "repo": "farena-ai/noetrel",
+      "track": "harness",
+      "language": "TypeScript",
+      "subsystems": ["runtime-protocol", "evals-observability", "memory"],
+      "pathPrefixes": ["src/preservation", "src/agent-boundary.ts", "src/agent-bridge.ts"]
+    },
+    {
+      "repo": "endless-frontic/endless-memory",
+      "track": "memory-context",
+      "language": "JavaScript",
+      "subsystems": ["memory", "compaction"],
+      "pathPrefixes": ["lib", "profiles/joint/lib", "profiles/stable/lib"]
     }
   ]
 }
